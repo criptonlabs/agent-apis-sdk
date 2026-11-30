@@ -23,6 +23,15 @@ const transferMint = z
   .string()
   .describe('Asset to send: a base58 SPL mint address or "SOL" for native SOL.');
 const amount = (what: string) => z.string().describe(`${what}: a decimal string, never a float.`);
+const count = (min: number, max: number, what: string) =>
+  z
+    .number()
+    .int()
+    .min(min)
+    .max(max)
+    .optional()
+    .describe(`${what}, ${min} to ${max} (API default 1).`);
+const RUNS_ON_REQUEST = "Runs only when called: the kit never calls it on its own.";
 
 /** Drops undefined fields so optional kit parameters stay absent (exactOptionalPropertyTypes). */
 function strip<R extends object>(value: object): R {
@@ -113,7 +122,7 @@ function purchaseTool(kit: SolanaAgentKit, maxAmount: string): ToolDefinition<un
 }
 
 /**
- * The 7 Solana tools, plus `solana_credits_topup` only when `options.topup` is given and the kit
+ * The 13 Solana tools, plus `solana_credits_topup` only when `options.topup` is given and the kit
  * has tier pro, a wallet and a top-up budget.
  */
 export function createSolanaTools(
@@ -169,6 +178,86 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
       "Builds an unsigned Solana transfer description (instructions, readiness and token account creation cost) after checking readiness. A not_ready verdict fails with transfer-not-ready (details.reasons, details.warnings); an unknown or any other verdict fails with transfer-readiness-unknown (also details.checksFailed). Returns the unsigned transfer description only; it never signs or sends a transaction. Read-only.",
       transfer,
       async (i) => kit.prepareTransfer(i),
+    ),
+    define(
+      "solana_address_kind",
+      "Kind of a Solana address, to decide whether a payment should go to it: a wallet, or a token account or program. Carried by kind, payment_hints and token_owner, as the API sends them. Read-only.",
+      z.object({ address: address("Address to classify") }),
+      async (i) => unwrap(await data.addressKind(i.address)),
+    ),
+    define(
+      "solana_stablecoin",
+      "Whether a Solana mint is the canonical stablecoin it claims to be. Carried by canonical, posture_matches_registry and posture_differences, as the API sends them. Read-only.",
+      z.object({ mint: address("Mint to check (SOL is not a mint)") }),
+      async (i) => unwrap(await data.stablecoin(i.mint)),
+    ),
+    define(
+      "solana_payment_verify",
+      `After a Solana payment settles: was the expected amount delivered to the recipient? Carried by verdict, delivered, excess and failure_code, as the API sends them; every verdict is a result, never an error. ${RUNS_ON_REQUEST} Read-only.`,
+      z.object({
+        signature: z
+          .string()
+          .describe(
+            "Transaction signature of the payment to verify: base58, 64 bytes once decoded.",
+          ),
+        recipient: address("Wallet the payment had to reach (not its token account)"),
+        mint: z
+          .string()
+          .describe(
+            'Asset the payment had to deliver: "SOL" for native SOL, or the mint address of the SPL Token or Token-2022 token.',
+          ),
+        amount: amount(
+          "Amount the payment had to deliver, in the asset's units (not lamports or base units; at most 9 decimals for SOL)",
+        ),
+        reference: z
+          .string()
+          .optional()
+          .describe(
+            "Reference key the payment had to carry among its account keys (the Solana Pay marker); without it the reference is not compared.",
+          ),
+        source: address(
+          "Wallet the payment had to be signed by; without it the sender is not compared",
+        ).optional(),
+      }),
+      async (i) => unwrap(await data.paymentVerify(strip(i))),
+    ),
+    define(
+      "solana_fee_readiness",
+      "Whether a fee payer can pay the base fees of a number of transactions now. Carried by verdict, reasons and required_fee_sol; the verdict is the API's, passed through unchanged. Read-only.",
+      z.object({
+        address: address("Fee-payer account"),
+        transactionCount: count(1, 1000, "Number of transactions to pay for"),
+        signatures: count(1, 10, "Signatures per transaction"),
+      }),
+      async (i) => {
+        const { address: payer, ...query } = i;
+        return unwrap(await data.feeReadiness(payer, strip(query)));
+      },
+    ),
+    define(
+      "solana_token_hygiene",
+      "Token account hygiene of a Solana wallet, to weigh its risk (delegated or frozen token accounts) and the rent it can reclaim. Carried by verdict, reasons, the account counts (such as delegated_accounts and frozen_accounts) and reclaimable_rent_sol; the verdict is the API's, passed through unchanged. Read-only.",
+      z.object({ address: address("Owner wallet whose token accounts are scanned") }),
+      async (i) => unwrap(await data.tokenHygiene(i.address)),
+    ),
+    define(
+      "solana_x402_preflight",
+      `x402 preflight, after a 402 from any x402 server and before signing: can this payer settle this payment requirement? Carried by verdict, blockers (such as pay_to_ata_missing), warnings and readiness, as the API sends them; a block verdict is a result, never an error, and a warn carrying payer_readiness_unknown is not a cleared payment. ${RUNS_ON_REQUEST} Read-only.`,
+      z.object({
+        asset: z
+          .string()
+          .describe(
+            "Mint of the requirement, the token the payment moves: a base58 SPL mint address (SOL is not a mint).",
+          ),
+        amount: z
+          .string()
+          .describe(
+            "Amount the requirement asks for, in the mint's base units (digits only, not a decimal), exactly as the requirement states it.",
+          ),
+        payTo: address("Wallet the requirement pays (not its token account)"),
+        payer: address("Wallet that would pay"),
+      }),
+      async (i) => unwrap(await data.x402Preflight(i)),
     ),
     define(
       "solana_credits_status",

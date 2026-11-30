@@ -14,6 +14,9 @@ import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { createSolanaMcpServer, solanaMcpOptions } from "../../../src/interfaces/mcp/server.js";
 import unknownReadiness from "../../fixtures/derived/transfer-readiness-unknown.json" with { type: "json" };
+import feeReadiness from "../../fixtures/responses/fee-readiness.json" with { type: "json" };
+import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
+import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import { eurOneCreated, eurOneDevnetChallenge } from "../../support/eur-one-topup.js";
 import { startFakeSolanaRpc, type FakeSolanaRpc } from "../../support/fake-solana-rpc.js";
 import { throwawayAddress, throwawayKey, type ThrowawayKey } from "../../support/keys.js";
@@ -115,6 +118,37 @@ function textOf(result: { content?: unknown }): string {
 
 const buyEurOne = (client: Client) =>
   client.callTool({ name: "solana_credits_topup", arguments: { bundle: "eur-1" } });
+
+const VERIFY_SIGNATURE =
+  "B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF";
+const VERIFY_RECIPIENT = "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const PAY_TO = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
+const PAYER = "6vk7icY2FzdMTzMGE4aNRSzovanAmS7xsv9uHwj4YuzY";
+const FEE_ADDRESS = "83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri";
+
+/** Answers each 0.27 route by path with the recorded body (or a per-scenario override). */
+function routeFake(bodies: Record<string, object>): FakeTransport {
+  return new FakeTransport().respondWith((request) => {
+    const body = bodies[new URL(request.url).pathname];
+    return body === undefined ? { status: 404, body: {} } : { body };
+  });
+}
+
+/** Lists the tools and asserts `name` is among them before the scenario calls it. */
+async function expectListed(client: Client, name: string): Promise<void> {
+  const { tools } = await client.listTools();
+  expect(
+    tools.map((t) => t.name),
+    `${name} is listed`,
+  ).toContain(name);
+}
+
+function lastQuery(fake: FakeTransport): Record<string, string> {
+  const request = fake.requests.at(-1);
+  if (request === undefined) throw new Error("no request sent");
+  return Object.fromEntries(new URL(request.url).searchParams);
+}
 
 describe("Solana MCP server", () => {
   it("Solana MCP tool list", async () => {
@@ -391,6 +425,113 @@ describe("Solana MCP server", () => {
     const text = textOf(result);
     expect(JSON.parse(text)).toMatchObject({ bundle: "eur-1", tokenKept: false });
     expectTokenAbsent([result, text], malformed);
+  });
+
+  it("Solana payment verify tool", async () => {
+    const verified = { ...paymentVerify, verdict: "paid" };
+    const fake = routeFake({ "/v1/solana/payment/verify": verified });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_payment_verify");
+
+    const result = await client.callTool({
+      name: "solana_payment_verify",
+      arguments: {
+        signature: VERIFY_SIGNATURE,
+        recipient: VERIFY_RECIPIENT,
+        mint: "SOL",
+        amount: "0.02",
+      },
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(lastQuery(fake), "the request carries the four query parameters").toEqual({
+      signature: VERIFY_SIGNATURE,
+      recipient: VERIFY_RECIPIENT,
+      mint: "SOL",
+      amount: "0.02",
+    });
+    expect(firstJson(result)).toMatchObject({ verdict: "paid" });
+    expect(firstJson(result)).toEqual(verified);
+  });
+
+  it("Solana preflight block is a result, not an error", async () => {
+    const blocked = { ...x402Preflight, verdict: "block", blockers: ["pay_to_ata_missing"] };
+    const fake = routeFake({ "/v1/solana/x402/preflight": blocked });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_x402_preflight");
+
+    const result = await client.callTool({
+      name: "solana_x402_preflight",
+      arguments: { asset: USDC_MINT, amount: "1000000", payTo: PAY_TO, payer: PAYER },
+    });
+
+    expect(result.isError, "a block verdict is not an error").not.toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      verdict: "block",
+      blockers: ["pay_to_ata_missing"],
+    });
+  });
+
+  it("Fee readiness tool with counts", async () => {
+    const fake = routeFake({ [`/v1/solana/account/${FEE_ADDRESS}/fee-readiness`]: feeReadiness });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_fee_readiness");
+
+    const result = await client.callTool({
+      name: "solana_fee_readiness",
+      arguments: { address: FEE_ADDRESS, transactionCount: 10, signatures: 2 },
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(lastQuery(fake)).toEqual({ transaction_count: "10", signatures: "2" });
+  });
+
+  it("Transaction count out of range through MCP", async () => {
+    const fake = routeFake({});
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_fee_readiness");
+
+    // The SDK reports an input validation failure as an error result or as a rejected call.
+    const outcome = await client
+      .callTool({
+        name: "solana_fee_readiness",
+        arguments: { address: FEE_ADDRESS, transactionCount: 1001 },
+      })
+      .then(
+        (result) => ({ failed: result.isError === true, text: JSON.stringify(result.content) }),
+        (error: unknown) => ({ failed: true, text: String(error) }),
+      );
+
+    expect(outcome.failed, "the call fails").toBe(true);
+    expect(outcome.text, "the failure names transactionCount").toContain("transactionCount");
+    expect(
+      outcome.text,
+      "the input schema refuses it: the kit's own invalid-input problem would mean the handler ran",
+    ).not.toContain("invalid-input");
+    expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
+  });
+
+  it("Signature of the wrong length through MCP", async () => {
+    const fake = routeFake({ "/v1/solana/payment/verify": paymentVerify });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_payment_verify");
+
+    const result = await client.callTool({
+      name: "solana_payment_verify",
+      arguments: {
+        signature: VERIFY_RECIPIENT,
+        recipient: VERIFY_RECIPIENT,
+        mint: "SOL",
+        amount: "0.02",
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      code: "invalid-input",
+      details: { field: "signature" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
   });
 
   it("Solana MCP server name", async () => {

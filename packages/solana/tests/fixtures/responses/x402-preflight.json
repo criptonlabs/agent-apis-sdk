@@ -1,0 +1,41 @@
+{
+  "verdict": "block",
+  "blockers": ["pay_to_ata_missing", "payer_insufficient_balance"],
+  "warnings": [],
+  "readiness": {
+    "source": "6vk7icY2FzdMTzMGE4aNRSzovanAmS7xsv9uHwj4YuzY",
+    "destination": "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2",
+    "mint": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+    "amount": "1",
+    "amount_atomic": "1000000",
+    "source_balance": {
+      "asset": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+      "value": "0",
+      "value_atomic": "0"
+    },
+    "decimals": 6,
+    "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "source_token_account": "2cxUQZpW2N3ErXA4C58ZXdCdg2yakyeHhyrsCK33mx6F",
+    "destination_token_account": "HJEW6unDU6rmK1g2sWMHLoETYEA3APoWJHYCkSXkg2K2",
+    "verdict": "not_ready",
+    "reasons": ["insufficient_balance"],
+    "warnings": [],
+    "checks_failed": [],
+    "requires_ata_creation": true,
+    "ata_creation_lamports": "1600200",
+    "transfer_fee_atomic": "0",
+    "net_amount_atomic": "1000000",
+    "destination_kind": "not_found",
+    "ui_multiplier": null,
+    "interest_rate_pct": null,
+    "transfer_fee_next": null
+  },
+  "meta": {
+    "slot": 456943158,
+    "commitment": "finalized",
+    "as_of": "2026-10-14T12:00:03.000Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

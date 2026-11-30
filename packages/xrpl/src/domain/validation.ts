@@ -4,6 +4,8 @@ const CLASSIC_ADDRESS = /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/;
 const MAX_DESTINATION_TAG = 4294967295;
 const MAX_DEPTH = 9007199254740991;
 const HEX_64 = /^[0-9A-Fa-f]{64}$/;
+const HEX_48 = /^[0-9A-Fa-f]{48}$/;
+const MAX_LEDGER_SEQUENCE = 4294967295;
 const MAX_CREDENTIALS = 8;
 const WINDOWS = ["1h", "24h", "7d"] as const;
 
@@ -75,6 +77,39 @@ export function assertHistoryWindow(field: string, value: unknown): "1h" | "24h"
 export function assertLimit(field: string, value: unknown, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
     throw new CriptonValidationError(field, `${field} must be an integer from ${min} to ${max}`);
+  }
+  return value;
+}
+
+export function assertTxHash(field: string, value: unknown): string {
+  if (typeof value !== "string" || !HEX_64.test(value)) {
+    throw new CriptonValidationError(field, `${field} must be 64 hexadecimal characters`);
+  }
+  return value;
+}
+
+export function assertMptIssuanceId(field: string, value: unknown): string {
+  if (typeof value !== "string" || !HEX_48.test(value)) {
+    throw new CriptonValidationError(field, `${field} must be 48 hexadecimal characters`);
+  }
+  return value;
+}
+
+export function assertLedgerSequence(field: string, value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAX_LEDGER_SEQUENCE
+  ) {
+    throw new CriptonValidationError(field, `${field} must be an integer from 1 to 4294967295`);
+  }
+  return value;
+}
+
+export function assertBoolean(field: string, value: unknown): boolean {
+  if (typeof value !== "boolean") {
+    throw new CriptonValidationError(field, `${field} must be true or false`);
   }
   return value;
 }

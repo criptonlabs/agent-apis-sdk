@@ -131,10 +131,25 @@ const FIXTURE_BY_PATH: Record<string, string> = {
   "/v1/xrpl/token/{asset}": "token",
   "/v1/xrpl/payment-readiness": "payment-readiness",
   "/v1/xrpl/paths": "paths",
+  "/v1/xrpl/address/{address}/kind": "address-kind",
+  "/v1/xrpl/stablecoin/{asset}": "stablecoin",
+  "/v1/xrpl/mpt/{mpt_issuance_id}": "mpt",
+  "/v1/xrpl/payment/verify": "payment-verify",
+  "/v1/xrpl/x402/preflight": "x402-preflight",
+  "/v1/xrpl/domain/{domain_id}/eligibility": "domain-eligibility",
+  "/v1/xrpl/account/{address}/offers": "account-offers",
+  "/v1/xrpl/account/{address}/commitments": "account-commitments",
+  "/v1/xrpl/metrics/pressure": "metrics-pressure",
+  "/v1/xrpl/metrics/peg": "metrics-peg",
+  "/v1/xrpl/metrics/fx-basis": "metrics-fx-basis",
+  "/v1/xrpl/metrics/arbitrage": "metrics-arbitrage",
+  "/v1/xrpl/metrics/liquidity-stress": "metrics-liquidity-stress",
 };
 
 // Response fields that D3 of kit-api-sync makes forward-compatible code lists, by name, with the
-// enum fields of kit-api-sync-0-27 design D2.
+// enum fields of kit-api-sync-0-27 design D2 and kit-endpoint-audit design D11. An entry matches
+// the trailing segments of the field path, so a name that is also a strict enum elsewhere is
+// qualified by its parent (`baseline.window`: the health history `window` stays strict).
 const CODE_FIELDS = [
   "verdict",
   "reasons",
@@ -155,7 +170,24 @@ const CODE_FIELDS = [
   "server_state",
   "destination_kind",
   "default_account_state",
+  "kind",
+  "payment_hints",
+  "route",
+  "figure",
+  "components.name",
+  "dex_verdict",
+  "dex_membership",
+  "credential_verdict",
+  "account_kind",
+  "valuation.flag",
+  "registry_entry.peg",
+  "baseline.window",
 ];
+
+function isCodeField(path: string[]): boolean {
+  const joined = path.join(".");
+  return CODE_FIELDS.some((entry) => joined === entry || joined.endsWith(`.${entry}`));
+}
 
 interface CodeField {
   path: string[];
@@ -168,7 +200,7 @@ function codeFieldsOf(schema: Json, parents: string[] = []): CodeField[] {
     const prop = resolve(raw);
     const leaf = prop.type === "array" ? resolve(prop.items) : prop;
     const path = [...parents, name];
-    if (CODE_FIELDS.includes(name) && Array.isArray(leaf.enum)) {
+    if (isCodeField(path) && Array.isArray(leaf.enum)) {
       found.push({ path, values: leaf.enum.filter((v: unknown) => typeof v === "string") });
     }
     found.push(...codeFieldsOf(leaf, path));
@@ -207,6 +239,14 @@ const ROUTES = XRPL_ROUTE_PATHS;
 describe("OpenAPI snapshot contract", () => {
   it("snapshot is API 0.27.0", () => {
     expect(openapi.info.version).toBe("0.27.0");
+  });
+
+  it("the route list is the snapshot's non-pro XRPL paths", () => {
+    const published = Object.keys(openapi.paths)
+      .filter((path) => path.startsWith("/v1/xrpl/"))
+      .sort((a, b) => a.localeCompare(b));
+    expect(published).toHaveLength(27);
+    expect([...XRPL_ROUTE_PATHS].sort((a, b) => a.localeCompare(b))).toEqual(published);
   });
 
   it("every OpenAPI code value is in the kit's known list", () => {
@@ -257,11 +297,6 @@ describe("OpenAPI snapshot contract", () => {
   });
 
   it("query parameters the client sends are documented", async () => {
-    const A = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
-    const B = "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH";
-    const I = "USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
-    const DOMAIN_ID = "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E";
-    const CREDENTIAL_ID = "006E72B33796BEC170F5732535B6D44E688631B83A0E2E2BBD26E82118EA8290";
     const fake = new FakeTransport().respondWith((request) => {
       const name = FIXTURE_BY_PATH[matchPath(new URL(request.url).pathname)] as string;
       return { body: JSON.parse(readFileSync(new URL(`responses/${name}.json`, here), "utf8")) };
@@ -270,43 +305,14 @@ describe("OpenAPI snapshot contract", () => {
       { network: "xrpl", productToken: "agent-apis-xrpl/0.0.0" },
       { transport: fake.transport },
     );
-    const c = createXrplDataClient(api);
-    await c.fee();
-    await c.health();
-    await c.networkHealth();
-    await c.healthHistory({ window: "24h" });
-    await c.latestLedger();
-    await c.orderbook({ base: "XRP", quote: I, depth: 10, domain: DOMAIN_ID });
-    await c.slippage({
-      base: "XRP",
-      quote: I,
-      amount: "1",
-      depth: 10,
-      side: "sell",
-      domain: DOMAIN_ID,
-    });
-    await c.amm("XRP", I);
-    await c.accountSummary(A);
-    await c.accountLines(A, { limit: 10, peer: B, marker: "m" });
-    await c.accountTransactions(A, { limit: 1, marker: "m" });
-    await c.token(I);
-    await c.paymentReadiness({
-      source: A,
-      destination: B,
-      asset: "XRP",
-      amount: "1",
-      destinationTag: 1,
-      credentials: [CREDENTIAL_ID],
-    });
-    await c.paths({
-      source: A,
-      destination: B,
-      asset: "XRP",
-      amount: "1",
-      sendMaxAsset: I,
-      sendMax: "2",
-      sourceAssets: [I],
-    });
+    const c = createXrplDataClient(api) as ClientWithNewOperations;
+    for (const name of NEW_OPERATIONS) {
+      expect(typeof (c as Partial<ClientWithNewOperations>)[name], `${name} is an operation`).toBe(
+        "function",
+      );
+    }
+    await callExistingOperations(c);
+    await callNewOperations(c);
     expect(fake.requests).toHaveLength(XRPL_ROUTE_PATHS.length);
     for (const request of fake.requests) {
       const url = new URL(request.url);
@@ -320,16 +326,143 @@ describe("OpenAPI snapshot contract", () => {
       }
     }
     // The new parameters really travel, so the documented check above cannot pass vacuously.
-    const queryOf = (route: string) =>
-      fake.requests
-        .map((request) => new URL(request.url))
-        .find((url) => url.pathname === `/v1/xrpl/${route}`)?.searchParams;
-    expect(queryOf("orderbook")?.get("domain")).toBe(DOMAIN_ID);
-    expect(queryOf("slippage")?.get("side")).toBe("sell");
-    expect(queryOf("slippage")?.get("domain")).toBe(DOMAIN_ID);
-    expect(queryOf("payment-readiness")?.get("credentials")).toBe(CREDENTIAL_ID);
+    expectParametersTravel(fake);
   });
 });
+
+const A = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
+const B = "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH";
+const I = "USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
+const DOMAIN_ID = "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E";
+const CREDENTIAL_ID = "006E72B33796BEC170F5732535B6D44E688631B83A0E2E2BBD26E82118EA8290";
+const TX_HASH = "002C12C53476173ABC1001505C40A24CCC90F642480C924C1B748E339FA1B069";
+const MPT_ID = "05FA6AB8561E39FA605779B829BB5974E82B40AF173D6AF3";
+const RLUSD_CODE = "524C555344000000000000000000000000000000";
+const RLUSD_ISSUER = "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+const RLUSD = `${RLUSD_CODE}.${RLUSD_ISSUER}`;
+const USDC = "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE";
+
+// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts).
+const NEW_OPERATIONS = [
+  "addressKind",
+  "stablecoin",
+  "mpt",
+  "paymentVerify",
+  "x402Preflight",
+  "domainEligibility",
+  "accountOffers",
+  "accountCommitments",
+  "metricsPressure",
+  "metricsPeg",
+  "metricsFxBasis",
+  "metricsArbitrage",
+  "metricsLiquidityStress",
+] as const;
+
+// Loose until the kit defines the operations (kit-endpoint-audit task 2.2), so that this file
+// compiles and fails on the assertion that each operation exists.
+type NewOperation = (...args: any[]) => Promise<unknown>;
+type ClientWithNewOperations = ReturnType<typeof createXrplDataClient> &
+  Record<(typeof NEW_OPERATIONS)[number], NewOperation>;
+
+async function callExistingOperations(c: ClientWithNewOperations): Promise<void> {
+  await c.fee();
+  await c.health();
+  await c.networkHealth();
+  await c.healthHistory({ window: "24h" });
+  await c.latestLedger();
+  await c.orderbook({ base: "XRP", quote: I, depth: 10, domain: DOMAIN_ID });
+  await c.slippage({
+    base: "XRP",
+    quote: I,
+    amount: "1",
+    depth: 10,
+    side: "sell",
+    domain: DOMAIN_ID,
+  });
+  await c.amm("XRP", I);
+  await c.accountSummary(A);
+  await c.accountLines(A, { limit: 10, peer: B, marker: "m" });
+  await c.accountTransactions(A, { limit: 1, marker: "m" });
+  await c.token(I);
+  await c.paymentReadiness({
+    source: A,
+    destination: B,
+    asset: "XRP",
+    amount: "1",
+    destinationTag: 1,
+    credentials: [CREDENTIAL_ID],
+  });
+  await c.paths({
+    source: A,
+    destination: B,
+    asset: "XRP",
+    amount: "1",
+    sendMaxAsset: I,
+    sendMax: "2",
+    sourceAssets: [I],
+  });
+}
+
+// Every new operation with every optional parameter.
+async function callNewOperations(c: ClientWithNewOperations): Promise<void> {
+  await c.addressKind(A);
+  await c.stablecoin(RLUSD);
+  await c.mpt(MPT_ID);
+  await c.paymentVerify({
+    hash: TX_HASH,
+    destination: B,
+    asset: "XRP",
+    amount: "0.00001",
+    destinationTag: 12345,
+    source: A,
+    lastLedgerSequence: 108267504,
+  });
+  await c.x402Preflight({
+    asset: RLUSD_CODE,
+    issuer: RLUSD_ISSUER,
+    amount: "1",
+    payTo: B,
+    payer: A,
+    destinationTag: 12345,
+  });
+  await c.domainEligibility(DOMAIN_ID, { account: A });
+  await c.accountOffers(A, { limit: 20, marker: "m" });
+  await c.accountCommitments(A);
+  await c.metricsPressure({ base: "XRP", quote: RLUSD });
+  await c.metricsPeg({ asset: RLUSD, against: USDC });
+  await c.metricsFxBasis();
+  await c.metricsArbitrage({ base: "XRP", quote: RLUSD, includeTriangles: true });
+  await c.metricsLiquidityStress({ asset: RLUSD });
+}
+
+function queryOf(fake: FakeTransport, route: string): Record<string, string> {
+  const url = fake.requests
+    .map((request) => new URL(request.url))
+    .find((candidate) => candidate.pathname === `/v1/xrpl/${route}`);
+  if (url === undefined) throw new Error(`no request to ${route}`);
+  return Object.fromEntries(url.searchParams);
+}
+
+function expectParametersTravel(fake: FakeTransport): void {
+  expect(queryOf(fake, "orderbook").domain).toBe(DOMAIN_ID);
+  expect(queryOf(fake, "slippage")).toMatchObject({ side: "sell", domain: DOMAIN_ID });
+  expect(queryOf(fake, "payment-readiness").credentials).toBe(CREDENTIAL_ID);
+  expect(queryOf(fake, "payment/verify")).toMatchObject({
+    destination_tag: "12345",
+    source: A,
+    last_ledger_sequence: "108267504",
+  });
+  expect(queryOf(fake, "x402/preflight")).toMatchObject({
+    issuer: RLUSD_ISSUER,
+    pay_to: B,
+    payer: A,
+    destination_tag: "12345",
+  });
+  expect(queryOf(fake, `account/${A}/offers`)).toMatchObject({ limit: "20", marker: "m" });
+  expect(queryOf(fake, "metrics/peg").against).toBe(USDC);
+  expect(queryOf(fake, "metrics/arbitrage").include_triangles).toBe("true");
+}
 
 function matchPath(pathname: string): string {
   for (const template of XRPL_ROUTE_PATHS) {

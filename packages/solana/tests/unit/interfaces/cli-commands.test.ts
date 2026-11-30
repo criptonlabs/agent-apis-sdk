@@ -11,7 +11,10 @@ import { FakeTransport } from "../../../../core/tests/support/fake-transport.js"
 import { createSolanaAgentKit } from "../../../src/index.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { solanaCommands } from "../../../src/interfaces/cli/commands.js";
+import feeReadiness from "../../fixtures/responses/fee-readiness.json" with { type: "json" };
+import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import token from "../../fixtures/responses/token.json" with { type: "json" };
+import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import { eurOneCreated, eurOneDevnetChallenge } from "../../support/eur-one-topup.js";
 import { startFakeSolanaRpc } from "../../support/fake-solana-rpc.js";
 import {
@@ -65,6 +68,25 @@ function run(argv: string[], options: RunOptions = {}) {
   const urls = () => fake.requests.map((r) => new URL(r.url));
   const json = () => JSON.parse(out.join("")) as Record<string, unknown>;
   return { done, out, err, urls, json, fake };
+}
+
+const VERIFY_SIGNATURE =
+  "B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF";
+const VERIFY_RECIPIENT = "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const PAY_TO = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
+const PAYER = "6vk7icY2FzdMTzMGE4aNRSzovanAmS7xsv9uHwj4YuzY";
+const FEE_ADDRESS = "83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri";
+
+/** A scripted 200 answer carrying `body`. */
+function answer(body: Record<string, unknown>): ResponseFixture {
+  return { status: 200, headers: {}, body };
+}
+
+/** Asserts the binary lists `name` as a command, before a scenario runs it. */
+function expectCommand(name: string): void {
+  const names = solanaCommands(() => createSolanaAgentKit({})).map((command) => command.name);
+  expect(names, `${name} is a command`).toContain(name);
 }
 
 /** How many times `needle` occurs in `text` (the count only, so a token is never printed). */
@@ -192,5 +214,92 @@ describe("Solana CLI commands map flags to requests", () => {
       `POST ${ROTATION_URL}`,
     ]);
     expect(r.fake.requests[1]?.headers["sign-in-with-x"], "the signed retry").toBeDefined();
+  });
+
+  it("Solana payment verify command", async () => {
+    expectCommand("payment-verify");
+    const verified = { ...paymentVerify, verdict: "paid" };
+    const r = run(
+      [
+        "payment-verify",
+        "--signature",
+        VERIFY_SIGNATURE,
+        "--recipient",
+        VERIFY_RECIPIENT,
+        "--mint",
+        "SOL",
+        "--amount",
+        "0.02",
+        "--json",
+      ],
+      { responses: [answer(verified)] },
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(
+      Object.fromEntries(r.urls()[0]?.searchParams ?? []),
+      "the request carries four parameters",
+    ).toEqual({
+      signature: VERIFY_SIGNATURE,
+      recipient: VERIFY_RECIPIENT,
+      mint: "SOL",
+      amount: "0.02",
+    });
+    expect(r.json()).toEqual(verified);
+  });
+
+  it("Solana preflight command with a block verdict", async () => {
+    expectCommand("x402-preflight");
+    const blocked = { ...x402Preflight, verdict: "block" };
+    const r = run(
+      [
+        "x402-preflight",
+        "--asset",
+        USDC_MINT,
+        "--amount",
+        "1000000",
+        "--pay-to",
+        PAY_TO,
+        "--payer",
+        PAYER,
+        "--json",
+      ],
+      { responses: [answer(blocked)] },
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.json()).toMatchObject({ verdict: "block" });
+  });
+
+  it("Fee readiness command with counts", async () => {
+    expectCommand("fee-readiness");
+    const r = run(
+      ["fee-readiness", FEE_ADDRESS, "--transaction-count", "10", "--signatures", "2", "--json"],
+      { responses: [answer(feeReadiness)] },
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    const url = r.urls()[0];
+    expect(
+      url?.searchParams.get("transaction_count"),
+      "the request carries transaction_count",
+    ).toBe("10");
+    expect(url?.searchParams.get("signatures"), "the request carries signatures").toBe("2");
+  });
+
+  it("Preflight command with SOL as the asset", async () => {
+    expectCommand("x402-preflight");
+    const r = run([
+      "x402-preflight",
+      "--asset",
+      "SOL",
+      "--amount",
+      "1000000",
+      "--pay-to",
+      PAY_TO,
+      "--payer",
+      PAYER,
+      "--json",
+    ]);
+    expect(await r.done).toBe(2);
+    expect(r.json()).toMatchObject({ code: "invalid-input", details: { field: "asset" } });
+    expect(r.urls()).toHaveLength(0);
   });
 });

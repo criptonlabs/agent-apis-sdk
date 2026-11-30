@@ -1,0 +1,36 @@
+{
+  "verdict": "paid",
+  "failure_code": null,
+  "expected": {
+    "asset": "XRP",
+    "value": "0.00001"
+  },
+  "delivered": {
+    "asset": "XRP",
+    "value": "0.00001"
+  },
+  "excess": {
+    "asset": "XRP",
+    "value": "0"
+  },
+  "sender": "rEPak6n2CEsQmowqsTMnkooskcLaGW9MzE",
+  "partial_payment": false,
+  "transaction_destination_tag": null,
+  "invoice_id": null,
+  "ledger_index": 108267406,
+  "settled_at": "2026-11-11T20:15:52.000Z",
+  "valuation": null,
+  "hash": "002C12C53476173ABC1001505C40A24CCC90F642480C924C1B748E339FA1B069",
+  "destination": "rfaecmugiPaAkFpBT9Bmq8f3n42oXe6m1C",
+  "destination_tag": null,
+  "source": null,
+  "last_ledger_sequence": null,
+  "meta": {
+    "ledger_index": 108267406,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T14:11:20.010Z",
+    "age_seconds": 4647,
+    "cache": "hit",
+    "stale": false
+  }
+}

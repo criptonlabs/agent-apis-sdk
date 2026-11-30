@@ -205,3 +205,41 @@ describe("prepareTransfer", () => {
     ]);
   });
 });
+
+describe("Transfer intents refused locally like the API", () => {
+  async function refusal(intent: TransferIntent) {
+    const fake = new FakeDataPort(solReadiness());
+    const builder = new RecordingBuilder();
+    const error = await prepareTransfer(fake.port, builder, intent).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    return { error, fake, builder };
+  }
+
+  it("Transfer to the source refused before readiness", async () => {
+    const { error, fake, builder } = await refusal({
+      source: "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+      destination: "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+      mint: "SOL",
+      amount: "0.01",
+    });
+
+    expect(error).toBeInstanceOf(CriptonValidationError);
+    expect(error).toMatchObject({ code: "invalid-input", field: "destination" });
+    expect(fake.readinessQueries).toEqual([]);
+    expect(builder.plans).toEqual([]);
+  });
+
+  it("SOL amount above the u64 bound refused before readiness", async () => {
+    const { error, fake, builder } = await refusal({
+      ...solIntent,
+      amount: "18446744073.709551616",
+    });
+
+    expect(error).toBeInstanceOf(CriptonValidationError);
+    expect(error).toMatchObject({ code: "invalid-input", field: "amount" });
+    expect(fake.readinessQueries).toEqual([]);
+    expect(builder.plans).toEqual([]);
+  });
+});

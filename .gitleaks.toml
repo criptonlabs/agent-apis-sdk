@@ -67,8 +67,12 @@ regexes = [
   '''^HJEW6unDU6rmK1g2sWMHLoETYEA3APoWJHYCkSXkg2K2$''',
   # Public token account owner, token_owner example
   '''^fr6yQkDmWy6R6pecbUsxXaw6EvRJznZ2HsK5frQgud8$''',
+  # Public PYUSD Token-2022 token account (kind token_account), Solana address kind example
+  '''^Ffeie177PRngys3SwNH44AYdT9yExm63GAmTXHdmL1k1$''',
   # Public XRPL RegularKey of the Bitstamp example (regular_key)
   '''^rUUs1jns6tdUQwAABDJyHMUHvdGNvNADvJ$''',
+  # Public XRPL RegularKey of the GateHub address-kind fixture (regular_key)
+  '''^rregCwVvZRdQPdNKXD5bpFq3esu9hreK3$''',
   # 87-character example transaction signature, Solana payment verify parameter
   '''^B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF$''',
   # Public SPL token account (source) of the recorded Solana transfer-readiness fixture

@@ -1,6 +1,6 @@
 ---
 name: agent-apis-solana
-description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 7 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase tool.
+description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 13 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase tool.
 ---
 
 # Criptonlabs Agent APIs: Solana
@@ -24,7 +24,24 @@ Typed, read-only access to the hosted Criptonlabs Agent APIs for Solana. The kit
 - `solana_credits_status`: whether a credit token is configured, whether SIWX spending is on, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
 - `solana_credits_topup` (opt-in, listed only when the operator configured the purchase limits): buys one credit bundle (`bundle`, an id from the API's prepaid credits offer) with the wallet. It is the only tool that is not read-only: each call is a new purchase. It returns the purchase without the token (see Purchase limits).
 
+Decision tools: each informs one decision and passes the API's answer through unchanged. Verdicts, reasons and codes are the API's; a verdict such as `block`, `underpaid`, `not_ready` or `risk` is a result, never an error.
+
+- `solana_address_kind`: should a payment go to this address, a wallet, or a token account or program? Carried by `kind`, `payment_hints`, `token_owner`.
+- `solana_stablecoin`: is this mint the canonical stablecoin? Carried by `canonical`, `posture_matches_registry`, `posture_differences`.
+- `solana_payment_verify`: after settlement, was the expected amount delivered to the recipient? Carried by `verdict`, `delivered`, `excess`, `failure_code`.
+- `solana_fee_readiness`: can this fee payer pay N transactions now? Carried by `verdict`, `reasons`, `required_fee_sol`.
+- `solana_token_hygiene`: wallet risk (delegates, frozen accounts) and reclaimable rent. Carried by `verdict`, `reasons`, the account counts (such as `delegated_accounts` and `frozen_accounts`), `reclaimable_rent_sol`.
+- `solana_x402_preflight`: after a 402 from any x402 server, before signing, can this payer settle this requirement? Carried by `verdict`, `blockers` (including `pay_to_ata_missing`), `warnings`, `readiness`.
+
+The kit calls `solana_payment_verify` and `solana_x402_preflight` only when asked and never on its own: no payment, top-up or other tool triggers them. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
+
 Transfer inputs are `source`, `destination`, `mint` (a base58 mint address or `"SOL"`) and `amount`. Addresses and mints are base58 and must decode to 32 bytes. Amounts are decimal strings in the asset's units, never floats; SOL amounts have at most 9 decimals. Invalid inputs are rejected before any request.
+
+Decision tool inputs:
+
+- `solana_payment_verify`: `signature` (base58, 64 bytes once decoded), `recipient` (the wallet, not its token account), `mint` (a mint address or `"SOL"`) and `amount` in the asset's units (at most 9 decimals for SOL); optional `reference` (the Solana Pay reference key) and `source`.
+- `solana_fee_readiness`: `address`, optional `transactionCount` (1 to 1000) and `signatures` (1 to 10), each 1 when omitted.
+- `solana_x402_preflight`: `asset` is the mint of the requirement (`SOL` is not a mint), `amount` is in the mint's base units (digits only), `payTo` and `payer` are wallets.
 
 ## Prepared transfers
 

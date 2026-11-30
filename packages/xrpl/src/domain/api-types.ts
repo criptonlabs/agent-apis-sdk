@@ -488,7 +488,7 @@ export type TokenResponse = {
   };
 };
 
-export type ReadinessResponse = {
+type ReadinessFields = {
   verdict: "ready" | "not_ready" | "unknown" | (string & {});
   reasons: Array<
     | "source_not_found"
@@ -572,6 +572,9 @@ export type ReadinessResponse = {
   amount: string | null;
   destination_tag: number | null;
   credentials: Array<string> | null;
+};
+
+export type ReadinessResponse = ReadinessFields & {
   meta: {
     ledger_index: number | null;
     ledger_state: "validated" | "open" | (string & {});
@@ -617,6 +620,589 @@ export type PathsResponse = {
   source_assets: Array<string> | null;
   meta: {
     ledger_index: number | null;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type AddressKindResponse = {
+  address: string;
+  kind: "not_found" | "amm" | "vault" | "loan_broker" | "account" | (string & {});
+  amm_id: string | null;
+  vault_id: string | null;
+  loan_broker_id: string | null;
+  flags: {
+    require_dest_tag: boolean;
+    deposit_auth: boolean;
+    disallow_xrp: boolean;
+    disallow_incoming: {
+      check: boolean;
+      nftoken_offer: boolean;
+      paychan: boolean;
+      trustline: boolean;
+    };
+    require_auth: boolean;
+    default_ripple: boolean;
+    global_freeze: boolean;
+    no_freeze: boolean;
+    allow_clawback: boolean;
+    disable_master: boolean;
+    allow_trustline_locking: boolean;
+  } | null;
+  regular_key: string | null;
+  signer_list_set: boolean | null;
+  blackholed: boolean | null;
+  payment_hints: Array<
+    | "destination_tag_required"
+    | "deposit_preauth_required"
+    | "xrp_not_wanted"
+    | "pseudo_account_rejects_payments"
+    | "blackholed_account"
+    | (string & {})
+  >;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type StablecoinResponse = {
+  asset: string;
+  asset_currency_ascii?: string | null;
+  canonical: boolean;
+  registry_entry: {
+    symbol: string;
+    peg: "USD" | "EUR" | (string & {});
+    issuer_name: string;
+    source_url: string;
+  } | null;
+  posture: {
+    global_freeze: boolean;
+    allow_clawback: boolean;
+    require_auth: boolean;
+    no_freeze: boolean;
+    transfer_fee_pct: string;
+  } | null;
+  issuer_key_control: {
+    disable_master: boolean;
+    regular_key: string | null;
+    signer_list_set: boolean;
+  } | null;
+  posture_matches_registry: boolean | null;
+  posture_differences: Array<string>;
+  snapshot_date: string | null;
+  impersonation_risk: boolean;
+  canonical_issuer: string | null;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type MptResponse = {
+  mpt_issuance_id: string;
+  issuer: string;
+  asset_scale: number;
+  maximum_amount: string | null;
+  maximum_amount_atomic: string | null;
+  outstanding_amount: string;
+  outstanding_amount_atomic: string;
+  confidential_outstanding_amount: string;
+  confidential_outstanding_amount_atomic: string;
+  locked_amount: string | null;
+  locked_amount_atomic: string | null;
+  transfer_fee_pct: string;
+  flags: {
+    locked: boolean;
+    can_lock: boolean;
+    require_auth: boolean;
+    can_escrow: boolean;
+    can_trade: boolean;
+    can_transfer: boolean;
+    can_clawback: boolean;
+    can_hold_confidential_balance: boolean;
+  };
+  immutable_flags: {
+    can_lock: boolean;
+    require_auth: boolean;
+    can_escrow: boolean;
+    can_trade: boolean;
+    can_transfer: boolean;
+    can_clawback: boolean;
+    can_hold_confidential_balance: boolean;
+    metadata: boolean;
+    transfer_fee: boolean;
+  };
+  utilization_ratio: string | null;
+  headroom: string;
+  headroom_atomic: string;
+  transferable: boolean;
+  metadata_present: boolean;
+  issuer_encryption_key_present: boolean;
+  auditor_encryption_key_present: boolean;
+  domain_id: string | null;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type PaymentVerifyResponse = {
+  verdict:
+    | "not_found"
+    | "not_found_recent"
+    | "beyond_history"
+    | "not_final"
+    | "not_a_payment"
+    | "failed"
+    | "wrong_recipient"
+    | "wrong_sender"
+    | "wrong_destination_tag"
+    | "unverifiable"
+    | "wrong_asset"
+    | "underpaid"
+    | "paid"
+    | (string & {});
+  failure_code: string | null;
+  expected: {
+    asset: string;
+    value: string | null;
+    value_atomic?: string;
+    currency_ascii?: string | null;
+  };
+  delivered: {
+    asset: string;
+    value: string | null;
+    value_atomic?: string;
+    currency_ascii?: string | null;
+  } | null;
+  excess: {
+    asset: string;
+    value: string | null;
+    value_atomic?: string;
+    currency_ascii?: string | null;
+  } | null;
+  sender: string | null;
+  partial_payment: boolean | null;
+  transaction_destination_tag: number | null;
+  invoice_id: string | null;
+  ledger_index: number | null;
+  settled_at: string | null;
+  valuation: {
+    value_usd: string;
+    value_eur: string;
+    usd_per_eur: string;
+    fx_rate_date: string;
+    flag: "assumed_parity" | "eur_parity" | (string & {});
+    data_source: string;
+    note: string;
+  } | null;
+  hash: string;
+  destination: string;
+  destination_tag: number | null;
+  source: string | null;
+  last_ledger_sequence: number | null;
+  meta: {
+    ledger_index: number | null;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type X402PreflightResponse = {
+  verdict: "ok" | "warn" | "block" | (string & {});
+  blockers: Array<string>;
+  warnings: Array<string>;
+  readiness: ReadinessFields;
+  meta: {
+    ledger_index: number | null;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type DomainEligibilityResponse = {
+  domain_id: string;
+  account: string;
+  permissioned_domain: {
+    owner: string;
+    accepted_credentials: Array<{
+      issuer: string;
+      credential_type: string;
+      credential_type_ascii: string | null;
+    }>;
+  };
+  dex_verdict: "eligible" | "not_eligible" | "unknown" | (string & {});
+  dex_membership: "owner" | "credential" | (string & {}) | null;
+  credential_verdict: "eligible" | "not_eligible" | "unknown" | (string & {});
+  matched_credential: {
+    issuer: string;
+    credential_type: string;
+    credential_type_ascii: string | null;
+    credential_id: string;
+    expires_at: string | null;
+    uri: string | null;
+  } | null;
+  credentials: Array<{
+    issuer: string;
+    credential_type: string;
+    credential_type_ascii: string | null;
+    status: "missing" | "not_accepted" | "expired" | "valid" | "unknown" | (string & {});
+    credential_id: string | null;
+    expires_at: string | null;
+    uri: string | null;
+  }>;
+  checks_failed: Array<string>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type AccountOffersResponse = {
+  address: string;
+  limit: number;
+  offers: Array<{
+    seq: number;
+    sells: {
+      asset: string;
+      value: string | null;
+      value_atomic?: string;
+      currency_ascii?: string | null;
+    };
+    buys: {
+      asset: string;
+      value: string | null;
+      value_atomic?: string;
+      currency_ascii?: string | null;
+    };
+    price: string | null;
+    funded_ratio: string | null;
+    expires_at: string | null;
+    expired: boolean | null;
+    passive: boolean;
+    sell: boolean;
+    hybrid: boolean;
+  }>;
+  totals: {
+    offer_count: number;
+    unfunded: number;
+  };
+  marker: string | null;
+  checks_failed: Array<string>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type AccountCommitmentsResponse = {
+  address: string;
+  escrows: {
+    out: {
+      count: number;
+      asset_totals: Array<{
+        asset: string;
+        value: string | null;
+        value_atomic?: string;
+        currency_ascii?: string | null;
+      }>;
+      next_release_at: string | null;
+      finishable_now: number | null;
+      cancelable_now: number | null;
+    };
+    in: {
+      count: number;
+      asset_totals: Array<{
+        asset: string;
+        value: string | null;
+        value_atomic?: string;
+        currency_ascii?: string | null;
+      }>;
+      next_release_at: string | null;
+      finishable_now: number | null;
+      cancelable_now: number | null;
+    };
+  };
+  payment_channels: {
+    out: {
+      count: number;
+      remaining_xrp: string;
+      closing_within_24h: number | null;
+    };
+    in: {
+      count: number;
+      remaining_xrp: string;
+      closing_within_24h: number | null;
+    };
+  };
+  checks: {
+    out: {
+      count: number;
+      asset_totals: Array<{
+        asset: string;
+        value: string | null;
+        value_atomic?: string;
+        currency_ascii?: string | null;
+      }>;
+      expiring_within_24h: number | null;
+      expired_count: number | null;
+    };
+    in: {
+      count: number;
+      asset_totals: Array<{
+        asset: string;
+        value: string | null;
+        value_atomic?: string;
+        currency_ascii?: string | null;
+      }>;
+      expiring_within_24h: number | null;
+      expired_count: number | null;
+    };
+  };
+  deposit_preauths: {
+    by_account: number;
+    by_credentials: number;
+  };
+  tickets: number | null;
+  owner_reserve_xrp: string | null;
+  deletion_blockers: {
+    total: number;
+    by_type: Record<string, number>;
+    lower_bound: boolean;
+  };
+  truncated: boolean;
+  checks_failed: Array<string>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+type MetricsBaseline = {
+  window: "7d" | (string & {});
+  figures: Array<{
+    figure:
+      | "spread_bps"
+      | "depth_bid_10"
+      | "depth_ask_10"
+      | "depth_bid_50"
+      | "depth_ask_50"
+      | "depth_bid_100"
+      | "depth_ask_100"
+      | (string & {});
+    points: number;
+    gaps: number;
+    median: string | null;
+    mean: string | null;
+    stddev: string | null;
+    live: string | null;
+    zscore: string | null;
+  }>;
+};
+
+export type MetricsPressureResponse = {
+  base: string;
+  base_currency_ascii?: string | null;
+  quote: string;
+  quote_currency_ascii?: string | null;
+  best_bid: string | null;
+  best_ask: string | null;
+  mid: string | null;
+  spread_bps: string | null;
+  bands: Array<{
+    half_width_bps: string;
+    bid_depth: string;
+    ask_depth: string;
+    imbalance_ratio: string | null;
+  }> | null;
+  score: number | null;
+  band: "sell_pressure" | "balanced" | "buy_pressure" | (string & {}) | null;
+  baseline: MetricsBaseline | null;
+  reasons: Array<
+    | "one_sided_book"
+    | "no_depth_within_band"
+    | "warming_up"
+    | "not_tracked"
+    | "baseline_unavailable"
+    | (string & {})
+  >;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type MetricsPegResponse = {
+  asset: string;
+  asset_currency_ascii?: string | null;
+  against: string;
+  against_currency_ascii?: string | null;
+  expected_price: string | null;
+  routes: Array<{
+    route: "clob_direct" | "amm_direct" | "via_xrp" | (string & {});
+    observed_price: string;
+    deviation_bps: string | null;
+  }>;
+  deviation_bps: string | null;
+  status: "on_peg" | "drifting" | "off_peg" | "unknown" | (string & {});
+  bid_depth_at_peg_50: string | null;
+  ask_depth_at_peg_50: string | null;
+  depth_at_peg_50: string | null;
+  reference_rate: {
+    rate_date: string;
+    usd_per_eur: string;
+    age_days: number;
+    data_source: string;
+  } | null;
+  baseline: MetricsBaseline | null;
+  reasons: Array<"warming_up" | "not_tracked" | "baseline_unavailable" | (string & {})>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type MetricsFxBasisResponse = {
+  legs: Array<{
+    usd_asset: string;
+    usd_asset_currency_ascii?: string | null;
+    implied_usd_per_eur: string | null;
+    routes: Array<{
+      route: "clob_direct" | "amm_direct" | "via_xrp" | (string & {});
+      observed_price: string;
+      deviation_bps: string | null;
+    }>;
+    basis_bps: string | null;
+  }>;
+  usd_leg_spread_bps: string | null;
+  reference_rate: {
+    rate_date: string;
+    usd_per_eur: string;
+    age_days: number;
+    data_source: string;
+  } | null;
+  warnings: Array<"stale_reference" | (string & {})>;
+  reasons: Array<"no_route" | "reference_rate_unavailable" | (string & {})>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type MetricsArbitrageResponse = {
+  base: string;
+  base_currency_ascii?: string | null;
+  quote: string;
+  quote_currency_ascii?: string | null;
+  amm_spot_price: string | null;
+  trading_fee_pct: string | null;
+  amm_to_clob: {
+    status: "open" | "no_opportunity" | (string & {});
+    best_bid: string | null;
+    gap_bps: string | null;
+    executable_base: string;
+    net_quote_profit: string | null;
+  };
+  clob_to_amm: {
+    status: "open" | "no_opportunity" | (string & {});
+    best_ask: string | null;
+    gap_bps: string | null;
+    executable_base: string;
+    net_quote_profit: string | null;
+  };
+  triangles?: Array<{
+    path: Array<string>;
+    legs: Array<{
+      input_asset: string;
+      input_asset_currency_ascii?: string | null;
+      output_asset: string;
+      output_asset_currency_ascii?: string | null;
+      price_after_fees: string | null;
+    }>;
+    gap_bps: string | null;
+    top_size_xrp: string | null;
+  }>;
+  meta: {
+    ledger_index: number;
+    ledger_state: "validated" | "open" | (string & {});
+    as_of: string;
+    age_seconds: number;
+    cache: "hit" | "miss" | "stale" | (string & {});
+    stale: boolean;
+  };
+};
+
+export type MetricsLiquidityStressResponse = {
+  asset: string;
+  asset_currency_ascii?: string | null;
+  components: Array<{
+    name: "peg" | "spread" | "depth" | "amm_gap" | (string & {});
+    input_bps: string | null;
+    input_depth: string | null;
+    input_missing: boolean;
+    value_ratio: string;
+    weight: number;
+    contribution: string;
+  }>;
+  score: number | null;
+  band: "low" | "elevated" | "high" | "severe" | (string & {}) | null;
+  baseline: MetricsBaseline | null;
+  reasons: Array<
+    | "issuer_global_freeze"
+    | "no_route"
+    | "warming_up"
+    | "not_tracked"
+    | "baseline_unavailable"
+    | (string & {})
+  >;
+  meta: {
+    ledger_index: number;
     ledger_state: "validated" | "open" | (string & {});
     as_of: string;
     age_seconds: number;

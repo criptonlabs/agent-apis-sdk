@@ -84,6 +84,21 @@ Every tool except `solana_credits_topup` is read-only. `solana_credits_topup` is
 
 Transfer readiness answers `verdict` `not_ready` on any blocking code in `reasons`, else `unknown` when `checks_failed` names a source or destination token account that exists but cannot be decoded, else `ready`. Base-unit amounts carry the `_atomic` names; `transfer_fee_atomic` is the Token-2022 transfer fee (`null` without one) and `net_amount_atomic` what the destination receives. The token `supply` is in display units (`supply_atomic` / 10^`decimals`) and `supply_atomic` in base units; the token `verdict` is the highest level matched (`safe`, `warn` or `danger`).
 
+### Decision tools
+
+Each tool below informs one decision and passes the API's answer through unchanged. Verdicts, reasons and codes are the API's; a verdict such as `block`, `underpaid`, `not_ready` or `risk` is a result, never an error.
+
+| Tool                    | Decision it informs                                                                       | Members that carry it                                                                                                 | Main inputs                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `solana_address_kind`   | Should a payment go to this address: a wallet, or a token account or program?             | `kind`, `payment_hints`, `token_owner`                                                                                | `address`                                                           |
+| `solana_stablecoin`     | Is this mint the canonical stablecoin?                                                    | `canonical`, `posture_matches_registry`, `posture_differences`                                                        | `mint`                                                              |
+| `solana_payment_verify` | After settlement: was the expected amount delivered to the recipient?                     | `verdict`, `delivered`, `excess`, `failure_code`                                                                      | `signature`, `recipient`, `mint`, `amount`, `reference?`, `source?` |
+| `solana_fee_readiness`  | Can this fee payer pay N transactions now?                                                | `verdict`, `reasons`, `required_fee_sol`                                                                              | `address`, `transactionCount?`, `signatures?`                       |
+| `solana_token_hygiene`  | Wallet risk (delegates, frozen accounts) and reclaimable rent                             | `verdict`, `reasons`, the account counts (such as `delegated_accounts` and `frozen_accounts`), `reclaimable_rent_sol` | `address`                                                           |
+| `solana_x402_preflight` | After a 402 from any x402 server, before signing: can this payer settle this requirement? | `verdict`, `blockers` (including `pay_to_ata_missing`), `warnings`, `readiness`                                       | `asset`, `amount`, `payTo`, `payer`                                 |
+
+The kit calls `solana_payment_verify` and `solana_x402_preflight` only when asked and never on its own: no payment, top-up or other tool triggers them. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment. The `asset` of `solana_x402_preflight` is the mint of the requirement (`SOL` is not a mint) and its `amount` is in the mint's base units (digits only). The `amount` of `solana_payment_verify` is in the asset's units (at most 9 decimals for SOL), and its `mint` is a mint address or `"SOL"`. `transactionCount` is an integer from 1 to 1000 and `signatures` from 1 to 10, each 1 when omitted; a value out of range is refused before the request.
+
 ### Prepared transfer
 
 `prepareTransfer` (and `solana_prepare_transfer`) checks readiness first and verifies the answer against the intent before using it:
@@ -120,19 +135,25 @@ SOL uses a System transfer. SPL tokens use `TransferChecked` on the mint's token
 
 `agent-apis-solana <command> [options]`. Add `--json` for compact JSON output (errors also go to stdout as JSON). Secrets are rejected as arguments.
 
-| Command                                        | Purpose                                 |
-| ---------------------------------------------- | --------------------------------------- |
-| `mcp`                                          | Start the stdio MCP server              |
-| `slot`                                         | Latest slot and block time              |
-| `health`                                       | Network health summary                  |
-| `token <mint>`                                 | SPL token mint data                     |
-| `readiness --from --to --mint --amount`        | Transfer readiness                      |
-| `prepare-transfer --from --to --mint --amount` | Unsigned transfer description           |
-| `topup <bundle> --max <amount>`                | Buy a prepaid credit bundle             |
-| `rotate-token`                                 | Issue a new credit token for the wallet |
-| `credits`                                      | Credit status                           |
+| Command                                                                         | Purpose                                 |
+| ------------------------------------------------------------------------------- | --------------------------------------- |
+| `mcp`                                                                           | Start the stdio MCP server              |
+| `slot`                                                                          | Latest slot and block time              |
+| `health`                                                                        | Network health summary                  |
+| `token <mint>`                                                                  | SPL token mint data                     |
+| `readiness --from --to --mint --amount`                                         | Transfer readiness                      |
+| `prepare-transfer --from --to --mint --amount`                                  | Unsigned transfer description           |
+| `address-kind <address>`                                                        | Address kind and payment hints          |
+| `stablecoin <mint>`                                                             | Stablecoin check of a mint              |
+| `payment-verify --signature --recipient --mint --amount [--reference --source]` | Verify a settled payment                |
+| `fee-readiness <address> [--transaction-count --signatures]`                    | Fee readiness of a fee payer            |
+| `token-hygiene <address>`                                                       | Token account hygiene of a wallet       |
+| `x402-preflight --asset --amount --pay-to --payer`                              | x402 preflight of a payment requirement |
+| `topup <bundle> --max <amount>`                                                 | Buy a prepaid credit bundle             |
+| `rotate-token`                                                                  | Issue a new credit token for the wallet |
+| `credits`                                                                       | Credit status                           |
 
-`topup` and `rotate-token` print the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment.
+`topup` and `rotate-token` print the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (the mint's base units). An API verdict, such as a preflight `block` or a verify `underpaid`, is printed as data with exit code 0.
 
 Exit codes:
 
@@ -178,7 +199,7 @@ import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk"
 const tools = createCriptonSolanaTools(); // pass to generateText({ tools, ... })
 ```
 
-The AI SDK and Mastra maps expose the 7 read-only tools; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.
+The AI SDK and Mastra maps expose the 13 read-only tools; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.
 
 The ElizaOS plugin (`criptonlabs-solana`) exposes two actions (`PREPARE_SOLANA_TRANSFER`, `CHECK_SOLANA_TRANSFER_READINESS`) and one provider (`SOLANA_NETWORK_STATUS`).
 

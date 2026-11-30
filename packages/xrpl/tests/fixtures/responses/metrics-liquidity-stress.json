@@ -1,0 +1,54 @@
+{
+  "asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+  "asset_currency_ascii": "RLUSD",
+  "components": [
+    {
+      "name": "peg",
+      "input_bps": "0.89",
+      "input_depth": null,
+      "input_missing": false,
+      "value_ratio": "0.004431128042015057",
+      "weight": 40,
+      "contribution": "0.177245121680602287"
+    },
+    {
+      "name": "spread",
+      "input_bps": "1.53",
+      "input_depth": null,
+      "input_missing": false,
+      "value_ratio": "0.015256625734413366",
+      "weight": 20,
+      "contribution": "0.305132514688267319"
+    },
+    {
+      "name": "depth",
+      "input_bps": null,
+      "input_depth": "1105108.724636645116282",
+      "input_missing": false,
+      "value_ratio": "0",
+      "weight": 25,
+      "contribution": "0"
+    },
+    {
+      "name": "amm_gap",
+      "input_bps": "1.51",
+      "input_depth": null,
+      "input_missing": false,
+      "value_ratio": "0.015125138497584883",
+      "weight": 15,
+      "contribution": "0.22687707746377325"
+    }
+  ],
+  "score": 1,
+  "band": "low",
+  "baseline": null,
+  "reasons": ["not_tracked"],
+  "meta": {
+    "ledger_index": 108586498,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:46.054Z",
+    "age_seconds": 8,
+    "cache": "hit",
+    "stale": false
+  }
+}

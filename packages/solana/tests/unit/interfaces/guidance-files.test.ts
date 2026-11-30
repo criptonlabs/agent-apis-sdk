@@ -13,6 +13,16 @@ import { throwawayKey } from "../../support/keys.js";
 const read = (name: string): string =>
   readFileSync(new URL(`../../../${name}`, import.meta.url), "utf8");
 
+/** The 6 tools of the API 0.27 routes. */
+const ROUTE_TOOLS_027 = [
+  "solana_address_kind",
+  "solana_stablecoin",
+  "solana_payment_verify",
+  "solana_fee_readiness",
+  "solana_token_hygiene",
+  "solana_x402_preflight",
+];
+
 const TOOLS = [
   "solana_latest_slot",
   "solana_network_health",
@@ -21,6 +31,7 @@ const TOOLS = [
   "solana_transfer_readiness",
   "solana_prepare_transfer",
   "solana_credits_status",
+  ...ROUTE_TOOLS_027,
   "solana_credits_topup",
 ];
 
@@ -78,13 +89,16 @@ async function topupDescription(): Promise<string> {
 }
 
 /** The 0.21.0 names API 0.27.0 removed (whole words, case-sensitive), and the uppercase token verdicts. */
-const REMOVED_NAMES = ["blockers", "amount_raw", "net_amount", "SAFE", "WARN", "DANGER"];
+const REMOVED_NAMES = ["amount_raw", "net_amount", "SAFE", "WARN", "DANGER"];
+
+/** `blockers` is the member of the preflight answer only: a whole word, case-sensitive. */
+const BLOCKERS = /\bblockers\b/;
 
 /** `safe`, `warn` and `danger` named in that order within one sentence. */
 const TOKEN_VERDICT = /\bsafe\b[^.]*\bwarn\b[^.]*\bdanger\b/;
 
-/** The descriptions of every tool of the Solana MCP server, joined (the purchase tool is off). */
-async function toolDescriptions(): Promise<string> {
+/** The description of every tool of the Solana MCP server (the purchase tool is off). */
+async function toolDescriptionList(): Promise<string[]> {
   const server = await createSolanaMcpServer(kitOver(solanaFake()));
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -92,12 +106,21 @@ async function toolDescriptions(): Promise<string> {
     await server.connect(serverSide);
     await client.connect(clientSide);
     const { tools } = await client.listTools();
-    return tools.map((t) => t.description ?? "").join("\n");
+    return tools.map((t) => t.description ?? "");
   } finally {
     await client.close();
     await server.close();
   }
 }
+
+/** The descriptions of every tool of the Solana MCP server, joined (the purchase tool is off). */
+async function toolDescriptions(): Promise<string> {
+  return (await toolDescriptionList()).join("\n");
+}
+
+/** The members of `units` that say `blockers` without saying `preflight`. */
+const blockersOutsidePreflight = (units: readonly string[]): string[] =>
+  units.filter((unit) => BLOCKERS.test(unit) && !unit.includes("preflight"));
 
 /** The members of `phrases` that `text` lacks. */
 const lacking = (text: string, phrases: readonly string[]): string[] =>
@@ -108,6 +131,7 @@ describe("Solana guidance files", () => {
     const skill = read("SKILL.md");
     const rules = read(".cursorrules");
 
+    expect(TOOLS).toHaveLength(14);
     for (const tool of TOOLS) expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
     const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? "";
@@ -187,9 +211,38 @@ describe("Solana guidance files", () => {
     for (const name of ["SKILL.md", "README.md"]) {
       expect.soft(docs[name], `${name} names amount_atomic`).toContain("amount_atomic");
     }
+    // `blockers` only where the line (or the tool description) is about the preflight.
+    for (const [name, text] of Object.entries(docs)) {
+      const stray = blockersOutsidePreflight(text.split(/\r?\n/));
+      expect.soft(stray, `${name} lines with blockers and without preflight`).toEqual([]);
+    }
+    const strayTools = blockersOutsidePreflight(await toolDescriptionList());
+    expect.soft(strayTools, "tool descriptions with blockers and without preflight").toEqual([]);
     for (const [name, text] of Object.entries(docs)) {
       const supply = lacking(text, ["supply_atomic", "display units"]);
       expect.soft(supply, `${name} lacks these supply names`).toEqual([]);
+    }
+  });
+
+  it("Solana API 0.27 routes stated in every guidance file", () => {
+    const files = { "README.md": read("README.md"), "SKILL.md": read("SKILL.md") };
+    const texts = { ...files, ".cursorrules": read(".cursorrules") };
+
+    expect(ROUTE_TOOLS_027).toHaveLength(6);
+    for (const [name, text] of Object.entries(files)) {
+      for (const tool of ROUTE_TOOLS_027) {
+        expect(text.includes(tool) ? tool : `${name} is missing ${tool}`).toBe(tool);
+      }
+    }
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of [
+        "solana_payment_verify",
+        "solana_x402_preflight",
+        "never on its own",
+        "payer_readiness_unknown",
+      ]) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
     }
   });
 });

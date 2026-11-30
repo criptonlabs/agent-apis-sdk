@@ -1,5 +1,6 @@
 import {
   ApiClient,
+  CriptonProblemError,
   CriptonResponseError,
   CriptonValidationError,
 } from "@criptonlabs/agent-apis-core";
@@ -228,5 +229,89 @@ describe("Solana responses follow API contract 0.27.0", () => {
     const { client } = setup(body);
     const result = await client.healthHistory({ window: "1h" });
     expect(result.data.buckets[0]?.uptime_pct).toBe("100");
+  });
+});
+
+describe("Transfer readiness inputs refused locally like the API", () => {
+  const SELF = "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4";
+
+  async function thrownBy(run: () => Promise<unknown>): Promise<unknown> {
+    return run().then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+  }
+
+  function expectInvalidInput(error: unknown, expectedField: string): void {
+    expect(error).toBeInstanceOf(CriptonValidationError);
+    expect(error).toMatchObject({ code: "invalid-input", field: expectedField });
+  }
+
+  it("Transfer to the source rejected locally", async () => {
+    const { fake, client } = setup(readinessFixture);
+    const error = await thrownBy(() =>
+      client.transferReadiness({ source: SELF, destination: SELF, mint: USDC, amount: "1" }),
+    );
+    expectInvalidInput(error, "destination");
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("SOL amount above the u64 bound rejected locally", async () => {
+    const { fake, client } = setup(solReadinessFixture);
+    const error = await thrownBy(() =>
+      client.transferReadiness({
+        source: SOURCE,
+        destination: DESTINATION,
+        mint: "SOL",
+        amount: "18446744073.709551616",
+      }),
+    );
+    expectInvalidInput(error, "amount");
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("SOL amount at the u64 bound sent", async () => {
+    const { fake, client } = setup(solReadinessFixture);
+    await client.transferReadiness({
+      source: SOURCE,
+      destination: DESTINATION,
+      mint: "SOL",
+      amount: "18446744073.709551615",
+    });
+    const url = sent(fake);
+    expect(fake.requests[0]?.method).toBe("GET");
+    expect(url.origin + url.pathname).toBe(`${BASE}/v1/solana/transfer-readiness`);
+    expect(url.searchParams.get("amount")).toBe("18446744073.709551615");
+  });
+
+  it("Token amount above the u64 bound left to the API", async () => {
+    const fake = new FakeTransport().respond({
+      status: 400,
+      headers: { "content-type": "application/problem+json" },
+      body: {
+        type: "https://api.criptonlabs.com/errors/invalid-parameters.md",
+        title: "Bad Request",
+        status: 400,
+        detail: "One or more parameters are invalid.",
+        instance: "/v1/solana/transfer-readiness",
+        errors: [{ field: "amount", message: "amount exceeds the u64 maximum in base units" }],
+      },
+    });
+    const client = createSolanaDataClient(
+      new ApiClient(SOLANA_DESCRIPTOR, { transport: fake.transport }),
+    );
+    const error = await thrownBy(() =>
+      client.transferReadiness({
+        source: SOURCE,
+        destination: DESTINATION,
+        mint: USDC,
+        amount: "18446744073709.551616",
+      }),
+    );
+    const url = sent(fake);
+    expect(url.origin + url.pathname).toBe(`${BASE}/v1/solana/transfer-readiness`);
+    expect(url.searchParams.get("amount")).toBe("18446744073709.551616");
+    expect(error).toBeInstanceOf(CriptonProblemError);
+    expect(error).toMatchObject({ code: "invalid-parameters", status: 400 });
   });
 });

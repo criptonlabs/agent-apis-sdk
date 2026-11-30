@@ -71,3 +71,25 @@ export function parseAsset(
   if (options?.allowMpt !== true) throw invalid(field);
   return { kind: "mpt", issuanceId: value.toUpperCase() };
 }
+
+function invalidCurrency(field: string): CriptonValidationError {
+  return new CriptonValidationError(
+    field,
+    `${field} must be XRP, a case-sensitive 3-character code or 40 hex characters, without an issuer`,
+  );
+}
+
+/**
+ * Checks a currency code alone: `XRP`, a 3-character code or 40 hex characters other than the hex
+ * form of XRP, with the rules of `parseAsset`. Returns the value as given.
+ */
+export function parseCurrencyCode(field: string, value: unknown): string {
+  if (typeof value !== "string") throw invalidCurrency(field);
+  if (value === "XRP") return value;
+  try {
+    toCurrency(field, value);
+  } catch {
+    throw invalidCurrency(field);
+  }
+  return value;
+}

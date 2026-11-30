@@ -28,6 +28,23 @@ const TOOLS = [
   "xrpl_credits_status",
 ];
 
+/** The 13 tools of the API 0.27 routes. */
+const ROUTE_TOOLS_027 = [
+  "xrpl_address_kind",
+  "xrpl_stablecoin",
+  "xrpl_mpt",
+  "xrpl_payment_verify",
+  "xrpl_x402_preflight",
+  "xrpl_domain_eligibility",
+  "xrpl_account_offers",
+  "xrpl_account_commitments",
+  "xrpl_metrics_pressure",
+  "xrpl_metrics_peg",
+  "xrpl_metrics_fx_basis",
+  "xrpl_metrics_arbitrage",
+  "xrpl_metrics_liquidity_stress",
+];
+
 const PRICE = /(?:\d+|\d+\.\d+)\s*(?:EURC|EUR|USDC|USD|RLUSD|€|\$)|(?:€|\$)\s*\d/;
 const RETIRED_PRO_PATH = /\/v1\/pro\/(?!xrpl\/|credits\/|requirements)/;
 
@@ -63,6 +80,15 @@ const ASSET_INPUTS = [
   "xrpl_prepare_payment.sourceAsset",
   "xrpl_dex_quote.base",
   "xrpl_dex_quote.quote",
+  "xrpl_stablecoin.asset",
+  "xrpl_payment_verify.asset",
+  "xrpl_metrics_pressure.base",
+  "xrpl_metrics_pressure.quote",
+  "xrpl_metrics_peg.asset",
+  "xrpl_metrics_peg.against",
+  "xrpl_metrics_arbitrage.base",
+  "xrpl_metrics_arbitrage.quote",
+  "xrpl_metrics_liquidity_stress.asset",
 ];
 
 const DEPTH_INPUTS = ["xrpl_orderbook.depth", "xrpl_slippage.depth", "xrpl_dex_quote.depth"];
@@ -114,7 +140,9 @@ describe("Guidance files", () => {
     const skill = read("SKILL.md");
     const rules = read(".cursorrules");
 
-    for (const tool of TOOLS) expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
+    expect([...TOOLS, ...ROUTE_TOOLS_027]).toHaveLength(28);
+    for (const tool of [...TOOLS, ...ROUTE_TOOLS_027])
+      expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
     expect(skill).toMatch(/^---\r?\n[\s\S]*?\bname:\s*\S[\s\S]*?\r?\n---/);
     const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? "";
@@ -250,6 +278,27 @@ describe("Guidance files", () => {
 
     for (const [name, text] of Object.entries(texts)) {
       expect(text, `${name} names no former field`).not.toMatch(FORMER_FIELD_NAME);
+    }
+  });
+
+  it("API 0.27 routes stated in every guidance file", () => {
+    const files = { "README.md": read("README.md"), "SKILL.md": read("SKILL.md") };
+    const texts = { ...files, ".cursorrules": read(".cursorrules") };
+
+    for (const [name, text] of Object.entries(files)) {
+      for (const tool of ROUTE_TOOLS_027) {
+        expect(text.includes(tool) ? tool : `${name} is missing ${tool}`).toBe(tool);
+      }
+    }
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of [
+        "xrpl_payment_verify",
+        "xrpl_x402_preflight",
+        "never on its own",
+        "payer_readiness_unknown",
+      ]) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
     }
   });
 });

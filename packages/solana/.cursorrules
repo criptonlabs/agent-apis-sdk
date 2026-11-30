@@ -6,6 +6,9 @@ Applies when writing Solana SOL or SPL token transfer code.
 - Use `solana_prepare_transfer` to get an unsigned transfer description; the kit never signs or sends it. The wallet sets the recent blockhash (`recentBlockhash` is `null`), signs and sends.
 - Check readiness first: its `verdict` is `ready`, `not_ready` or `unknown`; surface its `reasons`, `warnings` and `checks_failed`. Send only when the verdict is `ready`: `solana_prepare_transfer` refuses `not_ready` with `transfer-not-ready` and `unknown` with `transfer-readiness-unknown`.
 - Base-unit amounts carry the `_atomic` names (`amount_atomic`, `transfer_fee_atomic`, `net_amount_atomic`). `solana_token` gives `supply` in display units and `supply_atomic` in base units, and a safety verdict of `safe`, `warn` or `danger`.
+- The `solana_x402_preflight` `asset` is the mint of the requirement (`SOL` is not a mint) and its `amount` is in the mint's base units (digits only).
+- The kit calls `solana_payment_verify` and `solana_x402_preflight` only when asked and never on its own: do not wire them into a payment or top-up path. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
+- Verdicts, reasons and codes are the API's, passed through unchanged. A verdict of `solana_payment_verify`, `solana_fee_readiness`, `solana_token_hygiene` or `solana_x402_preflight` is a result, never an error.
 - Read `meta.stale` on every response and treat stale data as possibly out of date.
 - Amounts are decimal strings in the asset's units; never use floats. SOL amounts have at most 9 decimals. Addresses and mints are base58 decoding to 32 bytes; `mint` is a mint address or `"SOL"`.
 - Free routes live under `/v1/solana/*`; paid routes under `/v1/pro/solana/*` (per-call x402 in USDC or EURC, or prepaid credits; production has no credits-only route). Credit purchases and token rotation use `/v1/pro/credits/*`; the price index is `GET /v1/pro/requirements`.

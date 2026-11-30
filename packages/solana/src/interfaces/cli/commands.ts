@@ -21,6 +21,20 @@ function positional(args: Args, field: string): string {
   return value;
 }
 
+function text(args: Args, name: string): string | undefined {
+  const value = args.values[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+function num(args: Args, name: string): number | undefined {
+  const value = text(args, name);
+  return value === undefined ? undefined : Number(value);
+}
+
+function defined<R extends object>(value: object): R {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as R;
+}
+
 function transferIntent(args: Args): TransferIntent {
   return {
     source: required(args, "from"),
@@ -83,6 +97,19 @@ the amount spent on top-ups by this process. Sends no request and never prints
 the token. A fresh process has balance null.
 `;
 
+const X402_PREFLIGHT_HELP = `Usage: agent-apis-solana x402-preflight --asset <mint> --amount <base units> --pay-to <address> --payer <address> [--json]
+
+After a 402 from any x402 server and before signing: can --payer settle this
+payment requirement to --pay-to? Prints the API's preflight verdict (ok, warn
+or block), blockers, warnings and readiness; a block verdict is data, with
+exit code 0. A warn carrying payer_readiness_unknown is not a cleared payment.
+Runs only when called: the kit never calls it on its own.
+
+--asset: the mint of the requirement (SOL is not a mint).
+--amount: in the mint's base units (digits only, not a decimal), exactly as
+the requirement states it.
+`;
+
 export function solanaCommands(
   kitFactory: (env: NodeJS.ProcessEnv) => SolanaAgentKit,
 ): CliCommand[] {
@@ -132,6 +159,83 @@ export function solanaCommands(
       options: transferOptions,
       async run(args, env) {
         return kitFactory(env).prepareTransfer(transferIntent(args));
+      },
+    },
+    {
+      name: "address-kind",
+      description: "Address kind and payment hints: address-kind <address>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.addressKind(positional(args, "address"))).data;
+      },
+    },
+    {
+      name: "stablecoin",
+      description: "Stablecoin check of a mint: stablecoin <mint>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.stablecoin(positional(args, "mint"))).data;
+      },
+    },
+    {
+      name: "payment-verify",
+      description:
+        "Verify a settled payment: --signature --recipient --mint --amount [--reference --source]",
+      options: {
+        signature: str,
+        recipient: str,
+        mint: str,
+        amount: str,
+        reference: str,
+        source: str,
+      },
+      async run(args, env) {
+        const query = defined<Parameters<SolanaAgentKit["data"]["paymentVerify"]>[0]>({
+          signature: required(args, "signature"),
+          recipient: required(args, "recipient"),
+          mint: required(args, "mint"),
+          amount: required(args, "amount"),
+          reference: text(args, "reference"),
+          source: text(args, "source"),
+        });
+        return (await kitFactory(env).data.paymentVerify(query)).data;
+      },
+    },
+    {
+      name: "fee-readiness",
+      description:
+        "Fee readiness of a fee payer: fee-readiness <address> [--transaction-count --signatures]",
+      positionals: 1,
+      options: { "transaction-count": str, signatures: str },
+      async run(args, env) {
+        const query = defined<NonNullable<Parameters<SolanaAgentKit["data"]["feeReadiness"]>[1]>>({
+          transactionCount: num(args, "transaction-count"),
+          signatures: num(args, "signatures"),
+        });
+        return (await kitFactory(env).data.feeReadiness(positional(args, "address"), query)).data;
+      },
+    },
+    {
+      name: "token-hygiene",
+      description: "Token account hygiene of a wallet: token-hygiene <address>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.tokenHygiene(positional(args, "address"))).data;
+      },
+    },
+    {
+      name: "x402-preflight",
+      description: "x402 preflight of a payment requirement: --asset --amount --pay-to --payer",
+      help: X402_PREFLIGHT_HELP,
+      options: { asset: str, amount: str, "pay-to": str, payer: str },
+      async run(args, env) {
+        const query = {
+          asset: required(args, "asset"),
+          amount: required(args, "amount"),
+          payTo: required(args, "pay-to"),
+          payer: required(args, "payer"),
+        };
+        return (await kitFactory(env).data.x402Preflight(query)).data;
       },
     },
     {

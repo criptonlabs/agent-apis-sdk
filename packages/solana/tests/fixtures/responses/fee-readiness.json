@@ -1,0 +1,19 @@
+{
+  "verdict": "ready",
+  "account_kind": "system",
+  "required_fee_sol": "0.0001",
+  "rent_exempt_minimum_sol": "0.00065024",
+  "reasons": [],
+  "warnings": [],
+  "address": "83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri",
+  "transaction_count": 10,
+  "signatures": 2,
+  "meta": {
+    "slot": 474198562,
+    "commitment": "finalized",
+    "as_of": "2026-11-26T15:28:56.753Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

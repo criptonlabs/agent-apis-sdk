@@ -1,7 +1,7 @@
 import type { KitResponse, ToolDefinition } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type { XrplAgentKit } from "../../index.js";
-import { LINES_LIMIT, TX_LIMIT } from "../../infrastructure/http/xrpl-client.js";
+import { LINES_LIMIT, OFFERS_LIMIT, TX_LIMIT } from "../../infrastructure/http/xrpl-client.js";
 
 const ANNOTATIONS = {
   readOnlyHint: true,
@@ -19,6 +19,7 @@ const depth = z
   );
 const ASSET_FORMS =
   '"XRP" or "CODE.issuer", where CODE is a case-sensitive 3-character code ("usd" and "USD" are different tokens) or a 40-hex code and issuer is a classic XRPL address, for example "USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"; a longer code such as RLUSD goes in its 40-hex form, "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"';
+const ASSET_OR_MPT = `${ASSET_FORMS}; or a 48-hex MPT issuance id, for example "0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47", with amount in whole base units`;
 const asset = (what: string) => z.string().describe(`${what}: ${ASSET_FORMS}.`);
 const domain = (effect: string) =>
   z.string().optional().describe(`PermissionedDomain id (64 hex characters): ${effect}.`);
@@ -60,6 +61,7 @@ function define<S extends z.ZodType>(
 }
 
 const empty = z.object({});
+const RUNS_ON_REQUEST = "Runs only when called: the kit never calls it on its own.";
 
 export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unknown>[] {
   const { data } = kit;
@@ -164,12 +166,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
       z.object({
         source: address("Sending account"),
         destination: address("Receiving account"),
-        asset: z
-          .string()
-          .optional()
-          .describe(
-            `Asset to send: ${ASSET_FORMS}; or a 48-hex MPT issuance id, for example "0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47", with amount in whole base units.`,
-          ),
+        asset: z.string().optional().describe(`Asset to send: ${ASSET_OR_MPT}.`),
         amount: amount("Amount to send").optional(),
         destinationTag: z.number().int().optional().describe("Destination tag, 0 to 4294967295."),
         credentials: z
@@ -183,7 +180,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     ),
     define(
       "xrpl_paths",
-      "Multi-hop payment paths for a cross-currency payment: alternatives with the source amount needed. Can take up to about 20 seconds. Read-only.",
+      "Multi-hop payment paths for a cross-currency payment: alternatives with the source amount needed. Can take up to about 25 seconds. Read-only.",
       z.object({
         source: address("Sending account"),
         destination: address("Receiving account"),
@@ -231,6 +228,162 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
         maxSlippagePct: z.string().optional().describe("Refuse above this slippage percent."),
       }),
       async (i) => kit.dexQuote(strip(i)),
+    ),
+    define(
+      "xrpl_address_kind",
+      "Kind of an XRPL address, to decide whether to pay or list it: does it exist, is it a pseudo-account that rejects payments, does it need a destination tag or preauthorization. Carried by kind, payment_hints, flags and blackholed, as the API sends them. Read-only.",
+      z.object({ address: address("Address to classify") }),
+      async (i) => unwrap(await data.addressKind(i.address)),
+    ),
+    define(
+      "xrpl_stablecoin",
+      "Whether an issued token is the stablecoin it claims to be, to decide whether to accept or hold it. Carried by canonical, impersonation_risk, canonical_issuer, posture_matches_registry and posture_differences, as the API sends them. Read-only.",
+      z.object({ asset: asset("Issued token to check (XRP is not an issued asset)") }),
+      async (i) => unwrap(await data.stablecoin(i.asset)),
+    ),
+    define(
+      "xrpl_mpt",
+      "Multi-Purpose Token (MPT) issuance, to decide whether to hold or send it. Carried by transferable, flags, immutable_flags, headroom and transfer_fee_pct, as the API sends them. Read-only.",
+      z.object({
+        mptIssuanceId: z
+          .string()
+          .describe(
+            "MPT issuance id: the issuer's sequence followed by its account, 48 hex characters.",
+          ),
+      }),
+      async (i) => unwrap(await data.mpt(i.mptIssuanceId)),
+    ),
+    define(
+      "xrpl_payment_verify",
+      `After a payment settles: did the expected amount reach the expected account, and is the answer definitive? Carried by verdict, delivered, excess, failure_code and valuation, as the API sends them; every verdict is a result, never an error. ${RUNS_ON_REQUEST} Read-only.`,
+      z.object({
+        hash: z.string().describe("Transaction hash of the payment to verify: 64 hex characters."),
+        destination: address("Account the payment had to reach"),
+        asset: z.string().describe(`Asset the payment had to deliver: ${ASSET_OR_MPT}.`),
+        amount: amount("Amount the payment had to deliver, in units of asset"),
+        destinationTag: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "Destination tag the payment had to carry, 0 to 4294967295; without it the tag is not compared.",
+          ),
+        source: address(
+          "Account the payment had to come from; without it the sender is not compared",
+        ).optional(),
+        lastLedgerSequence: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "LastLedgerSequence of the transaction the payer submitted, 1 to 4294967295; pass it to get a definitive answer when the transaction is absent.",
+          ),
+      }),
+      async (i) => unwrap(await data.paymentVerify(strip(i))),
+    ),
+    define(
+      "xrpl_x402_preflight",
+      `After a 402 from any x402 server and before signing: can this payer settle this payment requirement? Carried by verdict, blockers, warnings and readiness, as the API sends them; a block verdict is a result, never an error, and a warn carrying payer_readiness_unknown is not a cleared payment. ${RUNS_ON_REQUEST} Read-only.`,
+      z.object({
+        asset: z
+          .string()
+          .describe(
+            'Currency of the requirement: "XRP", a case-sensitive 3-character code ("usd" and "USD" are different tokens) or a 40-hex code such as "524C555344000000000000000000000000000000" (RLUSD); the issuer goes in issuer, never in this input.',
+          ),
+        issuer: address(
+          "Issuer of the asset (extra.issuer of the requirement), required unless the asset is XRP",
+        ).optional(),
+        amount: amount(
+          "Amount the requirement asks for, in drops for XRP and in token units for an issued asset",
+        ),
+        payTo: address("Account the requirement pays"),
+        payer: address("Wallet that would pay"),
+        destinationTag: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "Destination tag the requirement states (extra.destinationTag), 0 to 4294967295.",
+          ),
+      }),
+      async (i) => unwrap(await data.x402Preflight(strip(i))),
+    ),
+    define(
+      "xrpl_domain_eligibility",
+      "Eligibility of an account in a permissioned domain, to decide whether to trade in it or send to it. Carried by dex_verdict, credential_verdict, matched_credential and credentials, as the API sends them. Read-only.",
+      z.object({
+        domainId: z.string().describe("PermissionedDomain id: 64 hex characters."),
+        account: address("Account to check, the subject of the credentials the domain accepts"),
+      }),
+      async (i) => unwrap(await data.domainEligibility(i.domainId, { account: i.account })),
+    ),
+    define(
+      "xrpl_account_offers",
+      "Open DEX offers of an XRPL account, to decide which to cancel or replace: which can still execute. Carried by each offer's funded_ratio, expired and the totals, as the API sends them; paginated with a marker. Read-only.",
+      z.object({
+        address: address("Account whose open offers are read"),
+        limit: ranged(OFFERS_LIMIT, "offers"),
+        marker: z.string().optional().describe("Opaque page marker from a previous response."),
+      }),
+      async (i) => {
+        const { address: account, ...query } = i;
+        return unwrap(await data.accountOffers(account, strip(query)));
+      },
+    ),
+    define(
+      "xrpl_account_commitments",
+      "Open obligations of an XRPL account, to decide whether it can be deleted or to weigh what it still owes. Carried by deletion_blockers, owner_reserve_xrp, escrows, payment_channels and checks, as the API sends them. Read-only.",
+      z.object({ address: address("Account") }),
+      async (i) => unwrap(await data.accountCommitments(i.address)),
+    ),
+    define(
+      "xrpl_metrics_pressure",
+      "Buy or sell pressure of a pair's funded order book, to time a trade. Carried by score, band, bands and spread_bps; the score and band are the API's, passed through unchanged. Read-only.",
+      z.object({
+        base: asset("Base asset of the pair"),
+        quote: asset("Quote asset of the pair, different from base"),
+      }),
+      async (i) => unwrap(await data.metricsPressure(i)),
+    ),
+    define(
+      "xrpl_metrics_peg",
+      "How far a registry stablecoin trades from its peg on the XRPL DEX, to decide whether to settle in it. Carried by status, deviation_bps, routes and depth_at_peg_50; the status is the API's, passed through unchanged. Read-only.",
+      z.object({
+        asset: asset("Stablecoin of the API's registry whose peg is measured"),
+        against: asset(
+          "USD stablecoin of the API's registry the asset is priced in; omit it for the API's peg default",
+        ).optional(),
+      }),
+      async (i) => unwrap(await data.metricsPeg(strip(i))),
+    ),
+    define(
+      "xrpl_metrics_fx_basis",
+      "The EUR/USD rate implied on the XRPL DEX against the ECB reference rate. Carried by legs, basis_bps, reference_rate and warnings, as the API sends them. Read-only.",
+      empty,
+      async () => unwrap(await data.metricsFxBasis()),
+    ),
+    define(
+      "xrpl_metrics_arbitrage",
+      "Whether a pair's AMM pool and its order book are apart after fees: is there an executable gap? Carried by amm_to_clob, clob_to_amm and, when requested, triangles, as the API sends them. Read-only.",
+      z.object({
+        base: asset("Base asset of the pair"),
+        quote: asset("Quote asset of the pair, different from base"),
+        includeTriangles: z
+          .boolean()
+          .optional()
+          .describe(
+            "true adds triangles, the cycles of the API's USD registry stablecoins via XRP; false or omitted leaves them out.",
+          ),
+      }),
+      async (i) => unwrap(await data.metricsArbitrage(strip(i))),
+    ),
+    define(
+      "xrpl_metrics_liquidity_stress",
+      "How stressed a registry stablecoin's liquidity is against its peg default, to size exposure to it. Carried by score, band and components; the score and band are the API's, passed through unchanged. Read-only.",
+      z.object({
+        asset: asset("Stablecoin of the API's registry whose liquidity stress is measured"),
+      }),
+      async (i) => unwrap(await data.metricsLiquidityStress(i)),
     ),
     define(
       "xrpl_credits_status",

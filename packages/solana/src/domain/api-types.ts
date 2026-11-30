@@ -114,7 +114,7 @@ export type TransferWarning =
   | "transfer_fee_changing"
   | (string & {});
 
-export type TransferReadinessResponse = {
+type TransferReadinessFields = {
   source: string;
   destination: string;
   mint: string;
@@ -156,5 +156,143 @@ export type TransferReadinessResponse = {
     transfer_fee_max: string;
     epoch: number;
   } | null;
+};
+
+export type TransferReadinessResponse = TransferReadinessFields & { meta: SolanaMeta };
+
+export type SolanaAddressKindResponse = {
+  address: string;
+  kind:
+    | "not_found"
+    | "wallet"
+    | "nonce"
+    | "token_account"
+    | "mint"
+    | "token_multisig"
+    | "program"
+    | "stake"
+    | "vote"
+    | "other"
+    | (string & {});
+  on_curve: boolean | null;
+  token_owner: string | null;
+  mint: string | null;
+  token_program: string | null;
+  is_ata: boolean | null;
+  frozen: boolean | null;
+  owner_program: string | null;
+  payment_hints: Array<
+    | "pay_token_owner"
+    | "not_a_payment_destination"
+    | "program_owned_destination"
+    | "pda_wallet"
+    | (string & {})
+  >;
+  meta: SolanaMeta;
+};
+
+export type SolanaStablecoinResponse = {
+  mint: string;
+  canonical: boolean;
+  registry_entry: {
+    symbol: string;
+    peg: "USD" | "EUR" | (string & {});
+    issuer_name: string;
+    source_url: string;
+  } | null;
+  posture: {
+    token_program: string;
+    mint_authority_set: boolean;
+    freeze_authority_set: boolean;
+    extensions: string[];
+  } | null;
+  mint_authority: string | null;
+  freeze_authority: string | null;
+  posture_matches_registry: boolean | null;
+  posture_differences: string[];
+  snapshot_date: string | null;
+  meta: SolanaMeta;
+};
+
+export type SolanaPaymentVerifyResponse = {
+  verdict:
+    | "not_found"
+    | "not_final"
+    | "failed"
+    | "unverifiable"
+    | "reference_mismatch"
+    | "wrong_sender"
+    | "paid"
+    | "underpaid"
+    | "wrong_asset"
+    | "wrong_recipient"
+    | (string & {});
+  failure_code: string | null;
+  expected: { asset: string; value: string; value_atomic: string | null };
+  delivered: { asset: string; value: string | null; value_atomic: string } | null;
+  excess: { asset: string; value: string; value_atomic: string } | null;
+  slot: number | null;
+  settled_at: string | null;
+  valuation: {
+    value_usd: string;
+    value_eur: string;
+    usd_per_eur: string;
+    fx_rate_date: string;
+    flag: "assumed_parity" | "eur_parity" | (string & {});
+    data_source: string;
+    note: string;
+  } | null;
+  signature: string;
+  recipient: string;
+  reference: string | null;
+  source: string | null;
+  meta: SolanaMeta;
+};
+
+export type FeeReadinessResponse = {
+  verdict: "ready" | "not_ready" | (string & {});
+  account_kind: "none" | "system" | "nonce" | "other" | (string & {});
+  required_fee_sol: string;
+  rent_exempt_minimum_sol: string | null;
+  reasons: Array<
+    "account_not_found" | "not_fee_payer" | "insufficient_sol_for_fees" | (string & {})
+  >;
+  warnings: Array<"nonce_account" | (string & {})>;
+  address: string;
+  transaction_count: number;
+  signatures: number;
+  meta: SolanaMeta;
+};
+
+export type TokenHygieneResponse = {
+  address: string;
+  token_accounts_scanned: number;
+  closable_accounts: number;
+  reclaimable_rent_sol: string;
+  close_blocked: {
+    withheld_transfer_fees: number;
+    confidential_balance: number;
+    foreign_close_authority: number;
+  };
+  delegated_accounts: number;
+  frozen_accounts: number;
+  truncated: boolean;
+  verdict: "risk" | "action_available" | "clean" | (string & {});
+  reasons: Array<
+    | "active_token_delegates"
+    | "frozen_token_accounts"
+    | "reclaimable_rent"
+    | "close_blocked"
+    | "scan_truncated"
+    | (string & {})
+  >;
+  meta: SolanaMeta;
+};
+
+export type SolanaX402PreflightResponse = {
+  verdict: "ok" | "warn" | "block" | (string & {});
+  blockers: string[];
+  warnings: string[];
+  readiness: TransferReadinessFields;
   meta: SolanaMeta;
 };

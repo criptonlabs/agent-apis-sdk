@@ -1,5 +1,7 @@
-// Environment and guards shared by the XRPL testnet end-to-end suites (CONTRIBUTING.md,
-// "End-to-end checks on the test networks"). Errors name the variable, never its value.
+import type { Transport } from "@criptonlabs/agent-apis-core";
+
+// Environment, guards and request recording shared by the XRPL testnet end-to-end suites
+// (CONTRIBUTING.md, "End-to-end checks on the test networks"). Errors name the variable, never its value.
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -38,4 +40,31 @@ export async function rejectionOf(call: Promise<unknown>): Promise<unknown> {
     () => undefined,
     (error: unknown) => error,
   );
+}
+
+/** What a recorded request carried; header values are never kept, only presence and sizes. */
+export interface SentRequest {
+  method: string;
+  path: string;
+  authorization: boolean;
+  siwx: boolean;
+  /** UTF-8 byte length of the `PAYMENT-SIGNATURE` header, `null` when absent. */
+  paymentSignatureBytes: number | null;
+}
+
+/** A transport that records each request into `log` and sends it with the global fetch. */
+export function recordingTransport(log: SentRequest[]): Transport {
+  return (url, init) => {
+    const headers = new Headers(init.headers);
+    const signature = headers.get("payment-signature");
+    log.push({
+      method: init.method ?? "GET",
+      path: new URL(url).pathname,
+      authorization: headers.has("authorization"),
+      siwx: headers.has("sign-in-with-x"),
+      paymentSignatureBytes:
+        signature === null ? null : new TextEncoder().encode(signature).byteLength,
+    });
+    return fetch(url, init);
+  };
 }

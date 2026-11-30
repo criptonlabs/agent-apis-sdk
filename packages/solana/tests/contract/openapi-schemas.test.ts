@@ -118,13 +118,25 @@ function drift(kit: Side, snap: Side, path: string): string[] {
   ];
 }
 
-const FIXTURES_BY_PATH: Record<SolanaRoutePath, string[]> = {
+const FIXTURES_BY_PATH: Record<string, string[]> = {
   "/v1/solana/slot/latest": ["slot-latest"],
   "/v1/solana/health": ["health"],
   "/v1/solana/health/history": ["health-history"],
   "/v1/solana/token/{mint}": ["token"],
   "/v1/solana/transfer-readiness": ["transfer-readiness-sol", "transfer-readiness-spl"],
+  "/v1/solana/address/{address}/kind": ["address-kind"],
+  "/v1/solana/stablecoin/{mint}": ["stablecoin"],
+  "/v1/solana/payment/verify": ["payment-verify"],
+  "/v1/solana/account/{address}/fee-readiness": ["fee-readiness"],
+  "/v1/solana/account/{address}/token-hygiene": ["token-hygiene"],
+  "/v1/solana/x402/preflight": ["x402-preflight"],
 };
+
+function fixturesOf(path: string): string[] {
+  const names = FIXTURES_BY_PATH[path];
+  if (names === undefined) throw new Error(`no fixture mapped for ${path}`);
+  return names;
+}
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(new URL(`responses/${name}.json`, here), "utf8"));
@@ -135,7 +147,9 @@ function byName(a: string, b: string): number {
 }
 
 // Response fields that D3 of kit-api-sync makes forward-compatible code lists, by name, with the
-// enum fields of kit-api-sync-0-27 design D2.
+// enum fields of kit-api-sync-0-27 design D2 and kit-endpoint-audit design D11. An entry matches
+// the trailing segments of the field path, so a name that is also a strict enum elsewhere is
+// qualified by its parent.
 const CODE_FIELDS = [
   "verdict",
   "reasons",
@@ -155,7 +169,17 @@ const CODE_FIELDS = [
   "server_state",
   "destination_kind",
   "default_account_state",
+  "kind",
+  "payment_hints",
+  "account_kind",
+  "valuation.flag",
+  "registry_entry.peg",
 ];
+
+function isCodeField(path: string[]): boolean {
+  const joined = path.join(".");
+  return CODE_FIELDS.some((entry) => joined === entry || joined.endsWith(`.${entry}`));
+}
 
 interface CodeField {
   path: string[];
@@ -168,7 +192,7 @@ function codeFieldsOf(schema: Json, parents: string[] = []): CodeField[] {
     const prop = resolve(raw);
     const leaf = prop.type === "array" ? resolve(prop.items) : prop;
     const path = [...parents, name];
-    if (CODE_FIELDS.includes(name) && Array.isArray(leaf.enum)) {
+    if (isCodeField(path) && Array.isArray(leaf.enum)) {
       found.push({ path, values: leaf.enum.filter((v: unknown) => typeof v === "string") });
     }
     found.push(...codeFieldsOf(leaf, path));
@@ -209,6 +233,14 @@ describe("OpenAPI snapshot contract", () => {
     expect(openapi.info.version).toBe("0.27.0");
   });
 
+  it("the route list is the snapshot's non-pro Solana paths", () => {
+    const published = Object.keys(openapi.paths)
+      .filter((path) => path.startsWith("/v1/solana/"))
+      .sort(byName);
+    expect(published).toHaveLength(11);
+    expect([...SOLANA_ROUTE_PATHS].sort(byName)).toEqual(published);
+  });
+
   it("every OpenAPI code value is in the kit's known list", () => {
     const fields = ROUTES.flatMap((route) =>
       codeFieldsOf(snapshotSchema(route)).map((field) => ({ route, field })),
@@ -246,7 +278,7 @@ describe("OpenAPI snapshot contract", () => {
       .sort(byName);
     expect(files).toEqual(Object.values(FIXTURES_BY_PATH).flat().sort(byName));
     const failing = SOLANA_ROUTE_PATHS.flatMap((path) =>
-      FIXTURES_BY_PATH[path].filter(
+      fixturesOf(path).filter(
         (name) => RESPONSE_SCHEMAS[path]?.safeParse(fixture(name)).success !== true,
       ),
     );
@@ -254,21 +286,20 @@ describe("OpenAPI snapshot contract", () => {
   });
 
   it("query parameters the client sends are documented", async () => {
-    const A = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
-    const B = "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4";
-    const M = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
     const fake = new FakeTransport().respondWith((request) => {
       const path = matchPath(new URL(request.url).pathname);
-      return { body: fixture(FIXTURES_BY_PATH[path][0] as string) as object };
+      return { body: fixture(fixturesOf(path)[0] as string) as object };
     });
     const c = createSolanaDataClient(
       new ApiClient(SOLANA_DESCRIPTOR, { transport: fake.transport }),
-    );
-    await c.latestSlot();
-    await c.health();
-    await c.healthHistory({ window: "24h" });
-    await c.token(M);
-    await c.transferReadiness({ source: A, destination: B, mint: M, amount: "1" });
+    ) as ClientWithNewOperations;
+    for (const name of NEW_OPERATIONS) {
+      expect(typeof (c as Partial<ClientWithNewOperations>)[name], `${name} is an operation`).toBe(
+        "function",
+      );
+    }
+    await callExistingOperations(c);
+    await callNewOperations(c);
     expect(fake.requests).toHaveLength(SOLANA_ROUTE_PATHS.length);
     for (const request of fake.requests) {
       const url = new URL(request.url);
@@ -281,8 +312,89 @@ describe("OpenAPI snapshot contract", () => {
         expect(documented, `${path} ${key}`).toContain(key);
       }
     }
+    // The new parameters really travel, so the documented check above cannot pass vacuously.
+    expectParametersTravel(fake);
   });
 });
+
+const A = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const B = "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4";
+const M = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SIGNATURE =
+  "B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF";
+const RECIPIENT = "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54";
+const REFERENCE = "A1TMhSGzQxMr1TboBKtgixKz1sS6REASMxPo1qsyTSJd";
+const PAYER = "6vk7icY2FzdMTzMGE4aNRSzovanAmS7xsv9uHwj4YuzY";
+
+// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts).
+const NEW_OPERATIONS = [
+  "addressKind",
+  "stablecoin",
+  "paymentVerify",
+  "feeReadiness",
+  "tokenHygiene",
+  "x402Preflight",
+] as const;
+
+// Loose until the kit defines the operations (kit-endpoint-audit task 5.2), so that this file
+// compiles and fails on the assertion that each operation exists.
+type NewOperation = (...args: any[]) => Promise<unknown>;
+type ClientWithNewOperations = ReturnType<typeof createSolanaDataClient> &
+  Record<(typeof NEW_OPERATIONS)[number], NewOperation>;
+
+async function callExistingOperations(c: ClientWithNewOperations): Promise<void> {
+  await c.latestSlot();
+  await c.health();
+  await c.healthHistory({ window: "24h" });
+  await c.token(M);
+  await c.transferReadiness({ source: A, destination: B, mint: M, amount: "1" });
+}
+
+// Every new operation with every optional parameter.
+async function callNewOperations(c: ClientWithNewOperations): Promise<void> {
+  await c.addressKind(A);
+  await c.stablecoin(M);
+  await c.paymentVerify({
+    signature: SIGNATURE,
+    recipient: RECIPIENT,
+    mint: "SOL",
+    amount: "0.02",
+    reference: REFERENCE,
+    source: A,
+  });
+  await c.feeReadiness(A, { transactionCount: 10, signatures: 2 });
+  await c.tokenHygiene(A);
+  await c.x402Preflight({ asset: M, amount: "1000000", payTo: B, payer: PAYER });
+}
+
+function queryOf(fake: FakeTransport, route: string): Record<string, string> {
+  const url = fake.requests
+    .map((request) => new URL(request.url))
+    .find((candidate) => candidate.pathname === `/v1/solana/${route}`);
+  if (url === undefined) throw new Error(`no request to ${route}`);
+  return Object.fromEntries(url.searchParams);
+}
+
+function expectParametersTravel(fake: FakeTransport): void {
+  expect(queryOf(fake, "payment/verify")).toEqual({
+    signature: SIGNATURE,
+    recipient: RECIPIENT,
+    mint: "SOL",
+    amount: "0.02",
+    reference: REFERENCE,
+    source: A,
+  });
+  expect(queryOf(fake, `account/${A}/fee-readiness`)).toEqual({
+    transaction_count: "10",
+    signatures: "2",
+  });
+  expect(queryOf(fake, "x402/preflight")).toEqual({
+    asset: M,
+    amount: "1000000",
+    pay_to: B,
+    payer: PAYER,
+  });
+}
 
 function matchPath(pathname: string): SolanaRoutePath {
   for (const template of SOLANA_ROUTE_PATHS) {

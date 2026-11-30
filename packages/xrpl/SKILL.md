@@ -1,6 +1,6 @@
 ---
 name: agent-apis-xrpl
-description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 15 tools of @criptonlabs/agent-apis-xrpl.
+description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 28 tools of @criptonlabs/agent-apis-xrpl.
 ---
 
 # Criptonlabs Agent APIs: XRP Ledger
@@ -27,10 +27,28 @@ Typed, read-only access to the hosted Criptonlabs Agent APIs for the XRP Ledger.
 - `xrpl_account_transactions`: recent transactions of an account, paginated with a marker.
 - `xrpl_token`: issuer, transfer fee, freeze and authorization flags, domain and outstanding obligations of an issued token.
 - `xrpl_payment_readiness`: whether a payment can succeed, with reasons; optional `credentials` (credential entry ids) for the `deposit_authorized` check.
-- `xrpl_paths`: multi-hop payment paths for a cross-currency payment (can take up to about 20 seconds).
+- `xrpl_paths`: multi-hop payment paths for a cross-currency payment (can take up to about 25 seconds).
 - `xrpl_prepare_payment`: builds an unsigned `Payment` after checking readiness, finding a path and choosing a fee. It never signs and never submits.
 - `xrpl_dex_quote`: quote for buying a base amount on the DEX; refuses above a slippage limit.
 - `xrpl_credits_status`: whether a credit token is configured, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+
+Decision tools: each informs one decision and passes the API's answer through unchanged. Verdicts, scores, bands and codes are the API's; a verdict such as `block` or `underpaid` is a result, never an error.
+
+- `xrpl_address_kind`: pay or list this address? Does it exist, is it a pseudo-account that rejects payments, does it need a tag or preauthorization? Carried by `kind`, `payment_hints`, `flags`, `blackholed`.
+- `xrpl_stablecoin`: accept or hold this issued token as the stablecoin it claims to be? Carried by `canonical`, `impersonation_risk`, `canonical_issuer`, `posture_matches_registry`, `posture_differences`.
+- `xrpl_mpt`: hold or send this MPT? Carried by `transferable`, `flags`, `immutable_flags`, `headroom`, `transfer_fee_pct`.
+- `xrpl_payment_verify`: after settlement, did the expected amount reach the expected account, and is the answer definitive? Carried by `verdict`, `delivered`, `excess`, `failure_code`, `valuation`.
+- `xrpl_x402_preflight`: after a 402 from any x402 server, before signing, can this payer settle this requirement? Carried by `verdict`, `blockers`, `warnings`, `readiness`.
+- `xrpl_domain_eligibility`: trade in or send to a permissioned domain? Carried by `dex_verdict`, `credential_verdict`, `matched_credential`, `credentials`.
+- `xrpl_account_offers`: cancel or replace offers, which can still execute? Carried by `offers[].funded_ratio`, `expired`, `totals`.
+- `xrpl_account_commitments`: delete an account, or weigh its open obligations. Carried by `deletion_blockers`, `owner_reserve_xrp`, `escrows`, `payment_channels`, `checks`.
+- `xrpl_metrics_pressure`: time a trade on a pair. Carried by `score`, `band`, `bands`, `spread_bps`.
+- `xrpl_metrics_peg`: settle in a stablecoin, is it on peg? Carried by `status`, `deviation_bps`, `routes`, `depth_at_peg_50`.
+- `xrpl_metrics_liquidity_stress`: size exposure to a stablecoin. Carried by `score`, `band`, `components`.
+- `xrpl_metrics_arbitrage`: AMM against order book after fees, is there an executable gap? Carried by `amm_to_clob`, `clob_to_amm`, `triangles`.
+- `xrpl_metrics_fx_basis`: the EUR/USD rate implied on the DEX against the ECB reference. Carried by `legs`, `basis_bps`, `reference_rate`, `warnings`.
+
+The kit calls `xrpl_payment_verify` and `xrpl_x402_preflight` only when asked and never on its own: no payment, top-up or other tool triggers them. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
 
 Assets are written `"XRP"` or `"CODE.issuer"`: `CODE` is a case-sensitive 3-character code (`usd` and `USD` are different tokens) or a 40-hex code, and `issuer` is a classic XRPL address, for example `USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B`. A longer code such as RLUSD is written in its 40-hex form: `524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De`. Amounts are decimal strings, never floats.
 
@@ -40,7 +58,10 @@ Tool inputs:
 - `side` (`xrpl_slippage`): `buy` (the API default) or `sell`.
 - `domain` (`xrpl_orderbook`, `xrpl_slippage`): a PermissionedDomain id (64 hex characters); slippage then does not read the AMM.
 - `credentials` (`xrpl_payment_readiness`): 1 to 8 distinct credential entry ids, 64 hex characters each.
-- `asset` (`xrpl_payment_readiness` only): also a 48-hex MPT issuance id, for example `0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47`, with `amount` in whole base units.
+- `asset` (`xrpl_payment_readiness` and `xrpl_payment_verify` only): also a 48-hex MPT issuance id, for example `0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47`, with `amount` in whole base units.
+- `asset` (`xrpl_x402_preflight`): `XRP`, a case-sensitive 3-character code or a 40-hex code, with the issuer in `issuer`; its `amount` is in drops for XRP and in token units for an issued asset.
+- `limit` (`xrpl_account_offers`): an integer from 10 to 50.
+- `includeTriangles` (`xrpl_metrics_arbitrage`): `true` adds `triangles`; omitted or `false` leaves them out.
 
 ## Route families
 

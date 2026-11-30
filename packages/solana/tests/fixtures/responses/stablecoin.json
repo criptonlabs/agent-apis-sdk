@@ -1,0 +1,29 @@
+{
+  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "canonical": true,
+  "registry_entry": {
+    "symbol": "USDC",
+    "peg": "USD",
+    "issuer_name": "Circle",
+    "source_url": "https://developers.circle.com/stablecoins/usdc-contract-addresses"
+  },
+  "posture": {
+    "token_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "mint_authority_set": true,
+    "freeze_authority_set": true,
+    "extensions": []
+  },
+  "mint_authority": "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG",
+  "freeze_authority": "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar",
+  "posture_matches_registry": true,
+  "posture_differences": [],
+  "snapshot_date": "2026-11-11",
+  "meta": {
+    "slot": 474198561,
+    "commitment": "finalized",
+    "as_of": "2026-11-26T15:28:56.241Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

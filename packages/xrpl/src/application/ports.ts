@@ -1,19 +1,32 @@
 import type { CallOptions, KitResponse } from "@criptonlabs/agent-apis-core";
 import type {
+  AccountCommitmentsResponse,
   AccountLinesResponse,
+  AccountOffersResponse,
   AccountSummaryResponse,
   AccountTransactionsResponse,
+  AddressKindResponse,
   AmmResponse,
+  DomainEligibilityResponse,
   FeeResponse,
   HealthHistoryResponse,
   HealthResponse,
   LedgerLatestResponse,
+  MetricsArbitrageResponse,
+  MetricsFxBasisResponse,
+  MetricsLiquidityStressResponse,
+  MetricsPegResponse,
+  MetricsPressureResponse,
+  MptResponse,
   NetworkHealthResponse,
   OrderbookResponse,
   PathsResponse,
+  PaymentVerifyResponse,
   ReadinessResponse,
   SlippageResponse,
+  StablecoinResponse,
   TokenResponse,
+  X402PreflightResponse,
 } from "../domain/api-types.js";
 
 export type Depth = number;
@@ -87,4 +100,61 @@ export interface XrplDataPort {
     },
     options?: CallOptions,
   ): Promise<KitResponse<PathsResponse>>;
+  addressKind(address: string, options?: CallOptions): Promise<KitResponse<AddressKindResponse>>;
+  stablecoin(asset: string, options?: CallOptions): Promise<KitResponse<StablecoinResponse>>;
+  mpt(mptIssuanceId: string, options?: CallOptions): Promise<KitResponse<MptResponse>>;
+  paymentVerify(
+    q: {
+      hash: string;
+      destination: string;
+      asset: string;
+      amount: string;
+      destinationTag?: number;
+      source?: string;
+      lastLedgerSequence?: number;
+    },
+    options?: CallOptions,
+  ): Promise<KitResponse<PaymentVerifyResponse>>;
+  x402Preflight(
+    q: {
+      asset: string;
+      issuer?: string;
+      amount: string;
+      payTo: string;
+      payer: string;
+      destinationTag?: number;
+    },
+    options?: CallOptions,
+  ): Promise<KitResponse<X402PreflightResponse>>;
+  domainEligibility(
+    domainId: string,
+    q: { account: string },
+    options?: CallOptions,
+  ): Promise<KitResponse<DomainEligibilityResponse>>;
+  accountOffers(
+    address: string,
+    q?: { limit?: number; marker?: string },
+    options?: CallOptions,
+  ): Promise<KitResponse<AccountOffersResponse>>;
+  accountCommitments(
+    address: string,
+    options?: CallOptions,
+  ): Promise<KitResponse<AccountCommitmentsResponse>>;
+  metricsPressure(
+    q: { base: string; quote: string },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsPressureResponse>>;
+  metricsPeg(
+    q: { asset: string; against?: string },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsPegResponse>>;
+  metricsFxBasis(options?: CallOptions): Promise<KitResponse<MetricsFxBasisResponse>>;
+  metricsArbitrage(
+    q: { base: string; quote: string; includeTriangles?: boolean },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsArbitrageResponse>>;
+  metricsLiquidityStress(
+    q: { asset: string },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsLiquidityStressResponse>>;
 }

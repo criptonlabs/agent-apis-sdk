@@ -1,5 +1,6 @@
 import {
   assertDecimal,
+  cmp,
   CriptonRefusalError,
   CriptonResponseError,
   CriptonValidationError,
@@ -7,7 +8,7 @@ import {
   mulPow10,
 } from "@criptonlabs/agent-apis-core";
 import type { SolanaMeta, TransferReadinessResponse } from "./api-types.js";
-import { assertMint, assertSolanaAddress } from "./validation.js";
+import { assertMint, assertSolanaAddress, U64_MAX } from "./validation.js";
 
 export interface TransferIntent {
   source: string;
@@ -68,16 +69,27 @@ const ALLOWED_TOKEN_PROGRAMS: readonly string[] = [
   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
 ];
 
+/** A `SOL` amount has at most 9 decimals; other mints are left to the API. */
+export function assertSolDecimals(mint: string, amount: string): void {
+  if (mint === "SOL" && maxDecimals(amount) > SOL_DECIMALS) {
+    throw new CriptonValidationError(
+      "amount",
+      `amount for SOL has at most ${SOL_DECIMALS} decimals`,
+    );
+  }
+}
+
 export function validateIntent(intent: TransferIntent): void {
   assertSolanaAddress("source", intent.source);
   assertSolanaAddress("destination", intent.destination);
   assertMint("mint", intent.mint);
   assertDecimal("amount", intent.amount);
-  if (intent.mint === "SOL" && maxDecimals(intent.amount) > SOL_DECIMALS) {
-    throw new CriptonValidationError(
-      "amount",
-      `amount for SOL has at most ${SOL_DECIMALS} decimals`,
-    );
+  assertSolDecimals(intent.mint, intent.amount);
+  if (intent.destination === intent.source) {
+    throw new CriptonValidationError("destination", "destination must differ from source");
+  }
+  if (intent.mint === "SOL" && cmp(mulPow10(intent.amount, SOL_DECIMALS), U64_MAX) > 0) {
+    throw new CriptonValidationError("amount", `amount for SOL is at most ${U64_MAX} lamports`);
   }
 }
 

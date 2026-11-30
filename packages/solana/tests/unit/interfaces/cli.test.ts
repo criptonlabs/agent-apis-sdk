@@ -37,6 +37,12 @@ describe("Solana CLI", () => {
         "topup",
         "rotate-token",
         "credits",
+        "address-kind",
+        "stablecoin",
+        "payment-verify",
+        "fee-readiness",
+        "token-hygiene",
+        "x402-preflight",
       ].sort(),
     );
   });

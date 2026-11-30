@@ -1,8 +1,12 @@
-import { CriptonValidationError } from "@criptonlabs/agent-apis-core";
+import { cmp, CriptonValidationError } from "@criptonlabs/agent-apis-core";
 
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{1,88}$/;
+const DIGITS = /^[0-9]+$/;
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const PUBLIC_KEY_BYTES = 32;
+const SIGNATURE_BYTES = 64;
+export const U64_MAX = "18446744073709551615";
 const HISTORY_WINDOWS: readonly string[] = ["1h", "24h", "7d"];
 
 function leadingOnes(value: string): number {
@@ -56,4 +60,39 @@ export function assertHistoryWindow(field: string, value: unknown): "1h" | "24h"
     throw new CriptonValidationError(field, `${field} must be one of 1h, 24h, 7d`);
   }
   return value as "1h" | "24h" | "7d";
+}
+
+/** A transaction signature: base58 that decodes to 64 bytes. */
+export function assertSignature(field: string, value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !BASE58_SIGNATURE.test(value) ||
+    decodedLength(value) !== SIGNATURE_BYTES
+  ) {
+    throw new CriptonValidationError(field, `${field} must be a Solana transaction signature`);
+  }
+  return value;
+}
+
+/** An amount in base units: digits only, from 1 to the u64 maximum. */
+export function assertBaseUnits(field: string, value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !DIGITS.test(value) ||
+    cmp(value, "1") < 0 ||
+    cmp(value, U64_MAX) > 0
+  ) {
+    throw new CriptonValidationError(
+      field,
+      `${field} must be an integer in base units from 1 to ${U64_MAX}`,
+    );
+  }
+  return value;
+}
+
+export function assertCount(field: string, value: unknown, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+    throw new CriptonValidationError(field, `${field} must be an integer from ${min} to ${max}`);
+  }
+  return value;
 }

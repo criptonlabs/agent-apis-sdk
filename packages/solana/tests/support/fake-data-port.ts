@@ -30,5 +30,11 @@ export class FakeDataPort {
         replayed: false,
       });
     },
+    addressKind: unexpected("addressKind"),
+    stablecoin: unexpected("stablecoin"),
+    paymentVerify: unexpected("paymentVerify"),
+    feeReadiness: unexpected("feeReadiness"),
+    tokenHygiene: unexpected("tokenHygiene"),
+    x402Preflight: unexpected("x402Preflight"),
   };
 }

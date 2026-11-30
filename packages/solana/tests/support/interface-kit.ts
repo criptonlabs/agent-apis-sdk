@@ -21,6 +21,12 @@ export const TOOL_NAMES = [
   "solana_transfer_readiness",
   "solana_prepare_transfer",
   "solana_credits_status",
+  "solana_address_kind",
+  "solana_stablecoin",
+  "solana_payment_verify",
+  "solana_fee_readiness",
+  "solana_token_hygiene",
+  "solana_x402_preflight",
 ].sort();
 
 export { slotFixture, healthFixture };

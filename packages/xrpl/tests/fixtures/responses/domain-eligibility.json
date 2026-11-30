@@ -1,0 +1,45 @@
+{
+  "domain_id": "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E",
+  "account": "rcKV6taNcBAi8GxudZnMdFUPcH3Ls5TAv",
+  "permissioned_domain": {
+    "owner": "rYntcpm74LSkXDi2WXnoUYQqmjA48Um9q",
+    "accepted_credentials": [
+      {
+        "issuer": "rpKh5yG6saV3DUtVqGSJJFauxx1pD1EeZK",
+        "credential_type": "444F50504C45525F5257415F4B5943",
+        "credential_type_ascii": "DOPPLER_RWA_KYC"
+      }
+    ]
+  },
+  "dex_verdict": "eligible",
+  "dex_membership": "credential",
+  "credential_verdict": "eligible",
+  "matched_credential": {
+    "issuer": "rpKh5yG6saV3DUtVqGSJJFauxx1pD1EeZK",
+    "credential_type": "444F50504C45525F5257415F4B5943",
+    "credential_type_ascii": "DOPPLER_RWA_KYC",
+    "credential_id": "605BF93A3FE93E7A7C466FCE82821E3AFC5B022B228DBE34136DF88E0EDC8930",
+    "expires_at": null,
+    "uri": null
+  },
+  "credentials": [
+    {
+      "issuer": "rpKh5yG6saV3DUtVqGSJJFauxx1pD1EeZK",
+      "credential_type": "444F50504C45525F5257415F4B5943",
+      "credential_type_ascii": "DOPPLER_RWA_KYC",
+      "status": "valid",
+      "credential_id": "605BF93A3FE93E7A7C466FCE82821E3AFC5B022B228DBE34136DF88E0EDC8930",
+      "expires_at": null,
+      "uri": null
+    }
+  ],
+  "checks_failed": [],
+  "meta": {
+    "ledger_index": 108586498,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:48.367Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

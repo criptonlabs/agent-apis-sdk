@@ -10,7 +10,10 @@ import { FakeTransport } from "../../../../core/tests/support/fake-transport.js"
 import { createXrplMcpServer } from "../../../src/interfaces/mcp/server.js";
 import { createXrplAgentKit, type XrplAgentKit } from "../../../src/index.js";
 import { readXrplEnv } from "../../../src/infrastructure/config/xrpl-env.js";
+import metricsArbitrage from "../../fixtures/responses/metrics-arbitrage.json" with { type: "json" };
+import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import slippage from "../../fixtures/responses/slippage.json" with { type: "json" };
+import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import {
   DESTINATION,
   SOURCE,
@@ -21,6 +24,43 @@ import {
 } from "../../support/interface-kit.js";
 
 const closers: Array<() => Promise<void>> = [];
+
+const VERIFY_HASH = "002C12C53476173ABC1001505C40A24CCC90F642480C924C1B748E339FA1B069";
+const VERIFY_DESTINATION = "rfaecmugiPaAkFpBT9Bmq8f3n42oXe6m1C";
+const PAY_TO = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
+const PAYER = "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
+const OFFERS_ADDRESS = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
+const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+
+/** Answers each 0.27 route by path with the recorded body (or a per-scenario override). */
+function routeFake(bodies: Record<string, object>): FakeTransport {
+  return new FakeTransport().respondWith((request) => {
+    const body = bodies[new URL(request.url).pathname];
+    return body === undefined ? { status: 404, body: {} } : { body };
+  });
+}
+
+/** Lists the tools and asserts `name` is among them before the scenario calls it. */
+async function expectListed(client: Client, name: string) {
+  const { tools } = await client.listTools();
+  expect(
+    tools.map((t) => t.name),
+    `${name} is listed`,
+  ).toContain(name);
+  return tools;
+}
+
+/** The text of an MCP result as JSON. */
+function resultJson(result: { content?: unknown }): unknown {
+  const content = result.content as Array<{ type: string; text: string }>;
+  return JSON.parse(content[0]?.text ?? "");
+}
+
+function lastQuery(fake: FakeTransport): Record<string, string> {
+  const request = fake.requests.at(-1);
+  if (request === undefined) throw new Error("no request sent");
+  return Object.fromEntries(new URL(request.url).searchParams);
+}
 
 async function connect(kit: XrplAgentKit): Promise<Client> {
   const server = await createXrplMcpServer(kit);
@@ -136,5 +176,137 @@ describe("XRPL MCP server", () => {
     expect(outcome.failed, "the call fails").toBe(true);
     expect(outcome.text, "the failure names side").toContain("side");
     expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
+  });
+
+  it("Payment verify tool", async () => {
+    const verified = { ...paymentVerify, verdict: "paid" };
+    const fake = routeFake({ "/v1/xrpl/payment/verify": verified });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_payment_verify");
+
+    const result = await client.callTool({
+      name: "xrpl_payment_verify",
+      arguments: {
+        hash: VERIFY_HASH,
+        destination: VERIFY_DESTINATION,
+        asset: "XRP",
+        amount: "0.00001",
+      },
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(lastQuery(fake), "the request carries the four query parameters").toEqual({
+      hash: VERIFY_HASH,
+      destination: VERIFY_DESTINATION,
+      asset: "XRP",
+      amount: "0.00001",
+    });
+    expect(resultJson(result)).toMatchObject({ verdict: "paid" });
+    expect(resultJson(result)).toEqual(verified);
+  });
+
+  it("Preflight block is a result, not an error", async () => {
+    const blocked = {
+      ...x402Preflight,
+      verdict: "block",
+      blockers: ["payer_destination_tag_required"],
+    };
+    const fake = routeFake({ "/v1/xrpl/x402/preflight": blocked });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_x402_preflight");
+
+    const result = await client.callTool({
+      name: "xrpl_x402_preflight",
+      arguments: { asset: "XRP", amount: "10000000", payTo: PAY_TO, payer: PAYER },
+    });
+
+    expect(result.isError, "a block verdict is not an error").not.toBe(true);
+    expect(resultJson(result)).toMatchObject({
+      verdict: "block",
+      blockers: ["payer_destination_tag_required"],
+    });
+  });
+
+  it("Preflight currency input described", async () => {
+    const client = await connect(kitOver(readinessFake(readiness())));
+    const tools = await expectListed(client, "xrpl_x402_preflight");
+    const properties = (tools.find((t) => t.name === "xrpl_x402_preflight")?.inputSchema
+      .properties ?? {}) as Record<string, { description?: string }>;
+
+    const currency = properties["asset"]?.description ?? "";
+    expect(currency, "the asset description names XRP").toContain("XRP");
+    expect(currency, "the asset description states the case-sensitive form").toMatch(
+      /case-sensitive/i,
+    );
+    expect(currency, "the asset description states the 3-character form").toMatch(/3-character/i);
+    expect(currency, "the asset description states the 40-hex form").toMatch(/40-hex/i);
+    expect(currency, "the asset description names the issuer input").toContain("issuer");
+    expect(properties["amount"]?.description ?? "", "the amount is in drops for XRP").toMatch(
+      /drops/i,
+    );
+  });
+
+  it("Arbitrage tool with triangles", async () => {
+    const fake = routeFake({ "/v1/xrpl/metrics/arbitrage": metricsArbitrage });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_metrics_arbitrage");
+
+    const result = await client.callTool({
+      name: "xrpl_metrics_arbitrage",
+      arguments: { base: "XRP", quote: RLUSD, includeTriangles: true },
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(lastQuery(fake).include_triangles, "the request carries include_triangles=true").toBe(
+      "true",
+    );
+  });
+
+  it("Offers limit out of range through MCP", async () => {
+    const fake = routeFake({});
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_account_offers");
+
+    // The SDK reports an input validation failure as an error result or as a rejected call.
+    const outcome = await client
+      .callTool({
+        name: "xrpl_account_offers",
+        arguments: { address: OFFERS_ADDRESS, limit: 51 },
+      })
+      .then(
+        (result) => ({ failed: result.isError === true, text: JSON.stringify(result.content) }),
+        (error: unknown) => ({ failed: true, text: String(error) }),
+      );
+
+    expect(outcome.failed, "the call fails").toBe(true);
+    expect(outcome.text, "the failure names limit").toContain("limit");
+    expect(
+      outcome.text,
+      "the input schema refuses it: the kit's own invalid-input problem would mean the handler ran",
+    ).not.toContain("invalid-input");
+    expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
+  });
+
+  it("Invalid hash through MCP", async () => {
+    const fake = routeFake({ "/v1/xrpl/payment/verify": paymentVerify });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_payment_verify");
+
+    const result = await client.callTool({
+      name: "xrpl_payment_verify",
+      arguments: {
+        hash: "002C12C5",
+        destination: VERIFY_DESTINATION,
+        asset: "XRP",
+        amount: "0.00001",
+      },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(resultJson(result)).toMatchObject({
+      code: "invalid-input",
+      details: { field: "hash" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
   });
 });

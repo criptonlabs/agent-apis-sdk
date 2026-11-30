@@ -3,10 +3,16 @@
 import { codeList } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type {
+  FeeReadinessResponse,
   SlotLatestResponse,
+  SolanaAddressKindResponse,
   SolanaHealthHistoryResponse,
   SolanaHealthResponse,
+  SolanaPaymentVerifyResponse,
+  SolanaStablecoinResponse,
   SolanaTokenResponse,
+  SolanaX402PreflightResponse,
+  TokenHygieneResponse,
   TransferReadinessResponse,
 } from "../../domain/api-types.js";
 
@@ -16,6 +22,12 @@ export const SOLANA_ROUTE_PATHS = [
   "/v1/solana/health/history",
   "/v1/solana/token/{mint}",
   "/v1/solana/transfer-readiness",
+  "/v1/solana/address/{address}/kind",
+  "/v1/solana/stablecoin/{mint}",
+  "/v1/solana/payment/verify",
+  "/v1/solana/account/{address}/fee-readiness",
+  "/v1/solana/account/{address}/token-hygiene",
+  "/v1/solana/x402/preflight",
 ] as const;
 
 export type SolanaRoutePath = (typeof SOLANA_ROUTE_PATHS)[number];
@@ -113,7 +125,8 @@ const tokenSchema = z.object({
   meta: metaNullableSlot,
 }) satisfies z.ZodType<SolanaTokenResponse>;
 
-const transferReadinessSchema = z.object({
+// Transfer readiness without `meta`: the body of the route and the `readiness` of the preflight.
+const transferReadinessFields = {
   source: str,
   destination: str,
   mint: str,
@@ -172,8 +185,155 @@ const transferReadinessSchema = z.object({
   ui_multiplier: strNull,
   interest_rate_pct: strNull,
   transfer_fee_next: transferFeeNext,
+};
+
+const transferReadinessSchema = z.object({
+  ...transferReadinessFields,
   meta: metaNullableSlot,
 }) satisfies z.ZodType<TransferReadinessResponse>;
+
+const addressKindSchema = z.object({
+  address: str,
+  kind: codeList([
+    "not_found",
+    "wallet",
+    "nonce",
+    "token_account",
+    "mint",
+    "token_multisig",
+    "program",
+    "stake",
+    "vote",
+    "other",
+  ]),
+  on_curve: z.boolean().nullable(),
+  token_owner: strNull,
+  mint: strNull,
+  token_program: strNull,
+  is_ata: z.boolean().nullable(),
+  frozen: z.boolean().nullable(),
+  owner_program: strNull,
+  payment_hints: z.array(
+    codeList([
+      "pay_token_owner",
+      "not_a_payment_destination",
+      "program_owned_destination",
+      "pda_wallet",
+    ]),
+  ),
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<SolanaAddressKindResponse>;
+
+const stablecoinSchema = z.object({
+  mint: str,
+  canonical: z.boolean(),
+  registry_entry: z
+    .object({
+      symbol: str,
+      peg: codeList(["USD", "EUR"]),
+      issuer_name: str,
+      source_url: str,
+    })
+    .nullable(),
+  posture: z
+    .object({
+      token_program: str,
+      mint_authority_set: z.boolean(),
+      freeze_authority_set: z.boolean(),
+      extensions: z.array(str),
+    })
+    .nullable(),
+  mint_authority: strNull,
+  freeze_authority: strNull,
+  posture_matches_registry: z.boolean().nullable(),
+  posture_differences: z.array(str),
+  snapshot_date: strNull,
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<SolanaStablecoinResponse>;
+
+const paymentVerifySchema = z.object({
+  verdict: codeList([
+    "not_found",
+    "not_final",
+    "failed",
+    "unverifiable",
+    "reference_mismatch",
+    "wrong_sender",
+    "paid",
+    "underpaid",
+    "wrong_asset",
+    "wrong_recipient",
+  ]),
+  failure_code: strNull,
+  expected: z.object({ asset: str, value: str, value_atomic: strNull }),
+  delivered: z.object({ asset: str, value: strNull, value_atomic: str }).nullable(),
+  excess: z.object({ asset: str, value: str, value_atomic: str }).nullable(),
+  slot: int.nullable(),
+  settled_at: strNull,
+  valuation: z
+    .object({
+      value_usd: str,
+      value_eur: str,
+      usd_per_eur: str,
+      fx_rate_date: str,
+      flag: codeList(["assumed_parity", "eur_parity"]),
+      data_source: str,
+      note: str,
+    })
+    .nullable(),
+  signature: str,
+  recipient: str,
+  reference: strNull,
+  source: strNull,
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<SolanaPaymentVerifyResponse>;
+
+const feeReadinessSchema = z.object({
+  verdict: codeList(["ready", "not_ready"]),
+  account_kind: codeList(["none", "system", "nonce", "other"]),
+  required_fee_sol: str,
+  rent_exempt_minimum_sol: strNull,
+  reasons: z.array(codeList(["account_not_found", "not_fee_payer", "insufficient_sol_for_fees"])),
+  warnings: z.array(codeList(["nonce_account"])),
+  address: str,
+  transaction_count: int,
+  signatures: int,
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<FeeReadinessResponse>;
+
+const tokenHygieneSchema = z.object({
+  address: str,
+  token_accounts_scanned: int,
+  closable_accounts: int,
+  reclaimable_rent_sol: str,
+  close_blocked: z.object({
+    withheld_transfer_fees: int,
+    confidential_balance: int,
+    foreign_close_authority: int,
+  }),
+  delegated_accounts: int,
+  frozen_accounts: int,
+  truncated: z.boolean(),
+  verdict: codeList(["risk", "action_available", "clean"]),
+  reasons: z.array(
+    codeList([
+      "active_token_delegates",
+      "frozen_token_accounts",
+      "reclaimable_rent",
+      "close_blocked",
+      "scan_truncated",
+    ]),
+  ),
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<TokenHygieneResponse>;
+
+const x402PreflightSchema = z.object({
+  verdict: codeList(["ok", "warn", "block"]),
+  blockers: z.array(str),
+  warnings: z.array(str),
+  readiness: z.object(transferReadinessFields),
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<SolanaX402PreflightResponse>;
 
 /** Response schema of each Solana route, keyed by its OpenAPI path. */
 export const RESPONSE_SCHEMAS = {
@@ -182,4 +342,10 @@ export const RESPONSE_SCHEMAS = {
   "/v1/solana/health/history": healthHistorySchema,
   "/v1/solana/token/{mint}": tokenSchema,
   "/v1/solana/transfer-readiness": transferReadinessSchema,
+  "/v1/solana/address/{address}/kind": addressKindSchema,
+  "/v1/solana/stablecoin/{mint}": stablecoinSchema,
+  "/v1/solana/payment/verify": paymentVerifySchema,
+  "/v1/solana/account/{address}/fee-readiness": feeReadinessSchema,
+  "/v1/solana/account/{address}/token-hygiene": tokenHygieneSchema,
+  "/v1/solana/x402/preflight": x402PreflightSchema,
 } satisfies Record<SolanaRoutePath, z.ZodType>;

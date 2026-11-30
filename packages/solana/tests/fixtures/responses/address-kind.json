@@ -1,0 +1,20 @@
+{
+  "address": "Ffeie177PRngys3SwNH44AYdT9yExm63GAmTXHdmL1k1",
+  "kind": "token_account",
+  "on_curve": null,
+  "token_owner": "fr6yQkDmWy6R6pecbUsxXaw6EvRJznZ2HsK5frQgud8",
+  "mint": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+  "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+  "is_ata": true,
+  "frozen": false,
+  "owner_program": null,
+  "payment_hints": ["pay_token_owner"],
+  "meta": {
+    "slot": 474198559,
+    "commitment": "finalized",
+    "as_of": "2026-11-26T15:28:55.953Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

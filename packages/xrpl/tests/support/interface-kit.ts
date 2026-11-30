@@ -22,6 +22,19 @@ export const TOOL_NAMES = [
   "xrpl_prepare_payment",
   "xrpl_dex_quote",
   "xrpl_credits_status",
+  "xrpl_address_kind",
+  "xrpl_stablecoin",
+  "xrpl_mpt",
+  "xrpl_payment_verify",
+  "xrpl_x402_preflight",
+  "xrpl_domain_eligibility",
+  "xrpl_account_offers",
+  "xrpl_account_commitments",
+  "xrpl_metrics_pressure",
+  "xrpl_metrics_peg",
+  "xrpl_metrics_fx_basis",
+  "xrpl_metrics_arbitrage",
+  "xrpl_metrics_liquidity_stress",
 ].sort();
 
 export function readiness(overrides: Record<string, unknown> = {}): object {

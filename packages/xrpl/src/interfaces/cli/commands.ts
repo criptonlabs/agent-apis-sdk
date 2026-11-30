@@ -31,6 +31,11 @@ function num(args: Args, name: string): number | undefined {
   return value === undefined ? undefined : Number(value);
 }
 
+/** A boolean flag: `true` when given, absent otherwise so the API default applies. */
+function flag(args: Args, name: string): true | undefined {
+  return args.values[name] === true ? true : undefined;
+}
+
 function depthNum(args: Args): number | undefined {
   const value = text(args, "depth");
   if (value !== undefined && !/^[0-9]+$/.test(value)) {
@@ -85,6 +90,19 @@ Assets: XRP or CODE.issuer, where CODE is a case-sensitive 3-character code or
 a 40-hex code (RLUSD: 524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De).
 --depth is an integer from 1 to 9007199254740991; the API serves it in buckets
 of 10, 50 or 100 levels per side, reported as depth_effective.
+`;
+
+const X402_PREFLIGHT_HELP = `Usage: agent-apis-xrpl x402-preflight --asset <currency> --amount <amount> --pay-to <address> --payer <address> [--issuer <address>] [--destination-tag <n>] [--json]
+
+After a 402 from any x402 server and before signing: can --payer settle this
+payment requirement to --pay-to? Prints the API's verdict (ok, warn or block),
+blockers, warnings and readiness; a block verdict is data, with exit code 0.
+A warn carrying payer_readiness_unknown is not a cleared payment. Runs only
+when called: the kit never calls it on its own.
+
+--asset: XRP, a case-sensitive 3-character code or a 40-hex code; the issuer
+goes in --issuer (required unless the asset is XRP).
+--amount: in drops for XRP, in token units for an issued asset.
 `;
 
 export function xrplCommands(kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKit): CliCommand[] {
@@ -189,6 +207,163 @@ export function xrplCommands(kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKi
           maxSlippagePct: text(args, "max-slippage"),
         });
         return kitFactory(env).dexQuote(input);
+      },
+    },
+    {
+      name: "address-kind",
+      description: "Address kind and payment hints: address-kind <address>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.addressKind(positional(args, "address"))).data;
+      },
+    },
+    {
+      name: "stablecoin",
+      description: "Stablecoin check of an issued token: stablecoin <asset>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.stablecoin(positional(args, "asset"))).data;
+      },
+    },
+    {
+      name: "mpt",
+      description: "MPT issuance: mpt <mpt_issuance_id>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.mpt(positional(args, "mptIssuanceId"))).data;
+      },
+    },
+    {
+      name: "payment-verify",
+      description:
+        "Verify a settled payment: --hash --destination --asset --amount [--destination-tag --source --last-ledger-sequence]",
+      options: {
+        hash: str,
+        destination: str,
+        asset: str,
+        amount: str,
+        "destination-tag": str,
+        source: str,
+        "last-ledger-sequence": str,
+      },
+      async run(args, env) {
+        const query = defined<Parameters<XrplAgentKit["data"]["paymentVerify"]>[0]>({
+          hash: required(args, "hash"),
+          destination: required(args, "destination"),
+          asset: required(args, "asset"),
+          amount: required(args, "amount"),
+          destinationTag: num(args, "destination-tag"),
+          source: text(args, "source"),
+          lastLedgerSequence: num(args, "last-ledger-sequence"),
+        });
+        return (await kitFactory(env).data.paymentVerify(query)).data;
+      },
+    },
+    {
+      name: "x402-preflight",
+      description:
+        "x402 preflight of a payment requirement: --asset --amount --pay-to --payer [--issuer --destination-tag]",
+      help: X402_PREFLIGHT_HELP,
+      options: {
+        asset: str,
+        amount: str,
+        "pay-to": str,
+        payer: str,
+        issuer: str,
+        "destination-tag": str,
+      },
+      async run(args, env) {
+        const query = defined<Parameters<XrplAgentKit["data"]["x402Preflight"]>[0]>({
+          asset: required(args, "asset"),
+          issuer: text(args, "issuer"),
+          amount: required(args, "amount"),
+          payTo: required(args, "pay-to"),
+          payer: required(args, "payer"),
+          destinationTag: num(args, "destination-tag"),
+        });
+        return (await kitFactory(env).data.x402Preflight(query)).data;
+      },
+    },
+    {
+      name: "domain-eligibility",
+      description: "Permissioned domain eligibility: domain-eligibility <domain_id> --account",
+      positionals: 1,
+      options: { account: str },
+      async run(args, env) {
+        const domainId = positional(args, "domainId");
+        const account = required(args, "account");
+        return (await kitFactory(env).data.domainEligibility(domainId, { account })).data;
+      },
+    },
+    {
+      name: "account-offers",
+      description: "Open DEX offers: account-offers <address> [--limit --marker]",
+      positionals: 1,
+      options: { limit: str, marker: str },
+      async run(args, env) {
+        const query = defined<NonNullable<Parameters<XrplAgentKit["data"]["accountOffers"]>[1]>>({
+          limit: num(args, "limit"),
+          marker: text(args, "marker"),
+        });
+        return (await kitFactory(env).data.accountOffers(positional(args, "address"), query)).data;
+      },
+    },
+    {
+      name: "account-commitments",
+      description: "Open obligations and deletion blockers: account-commitments <address>",
+      positionals: 1,
+      async run(args, env) {
+        return (await kitFactory(env).data.accountCommitments(positional(args, "address"))).data;
+      },
+    },
+    {
+      name: "metrics-pressure",
+      description: "Order book pressure of a pair: --base --quote",
+      options: { base: str, quote: str },
+      async run(args, env) {
+        const query = { base: required(args, "base"), quote: required(args, "quote") };
+        return (await kitFactory(env).data.metricsPressure(query)).data;
+      },
+    },
+    {
+      name: "metrics-peg",
+      description: "Peg of a registry stablecoin: --asset [--against]",
+      options: { asset: str, against: str },
+      async run(args, env) {
+        const query = defined<Parameters<XrplAgentKit["data"]["metricsPeg"]>[0]>({
+          asset: required(args, "asset"),
+          against: text(args, "against"),
+        });
+        return (await kitFactory(env).data.metricsPeg(query)).data;
+      },
+    },
+    {
+      name: "metrics-fx-basis",
+      description: "EUR/USD rate implied on the DEX against the ECB reference",
+      async run(_args, env) {
+        return (await kitFactory(env).data.metricsFxBasis()).data;
+      },
+    },
+    {
+      name: "metrics-arbitrage",
+      description: "AMM against order book gap of a pair: --base --quote [--include-triangles]",
+      options: { base: str, quote: str, "include-triangles": { type: "boolean" } },
+      async run(args, env) {
+        const query = defined<Parameters<XrplAgentKit["data"]["metricsArbitrage"]>[0]>({
+          base: required(args, "base"),
+          quote: required(args, "quote"),
+          includeTriangles: flag(args, "include-triangles"),
+        });
+        return (await kitFactory(env).data.metricsArbitrage(query)).data;
+      },
+    },
+    {
+      name: "metrics-liquidity-stress",
+      description: "Liquidity stress of a registry stablecoin: --asset",
+      options: { asset: str },
+      async run(args, env) {
+        const query = { asset: required(args, "asset") };
+        return (await kitFactory(env).data.metricsLiquidityStress(query)).data;
       },
     },
     {

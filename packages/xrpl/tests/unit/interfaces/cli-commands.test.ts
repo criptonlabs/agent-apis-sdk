@@ -22,13 +22,21 @@ import { xrplCommands } from "../../../src/interfaces/cli/commands.js";
 import { createFakeXrplClientFactory } from "../../support/fake-xrpl-client-factory.js";
 import accountSummary from "../../fixtures/responses/account-summary.json" with { type: "json" };
 import fee from "../../fixtures/responses/fee.json" with { type: "json" };
+import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import slippage from "../../fixtures/responses/slippage.json" with { type: "json" };
 import token from "../../fixtures/responses/token.json" with { type: "json" };
+import metricsArbitrage from "../../fixtures/responses/metrics-arbitrage.json" with { type: "json" };
+import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import { DESTINATION, SOURCE, readiness } from "../../support/interface-kit.js";
 
 const USD = `USD.${DESTINATION}`;
 const GATEHUB = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
 const CREDENTIAL = "006E72B33796BEC170F5732535B6D44E688631B83A0E2E2BBD26E82118EA8290";
+const VERIFY_HASH = "002C12C53476173ABC1001505C40A24CCC90F642480C924C1B748E339FA1B069";
+const VERIFY_DESTINATION = "rfaecmugiPaAkFpBT9Bmq8f3n42oXe6m1C";
+const OFFERS_ADDRESS = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
+const DOMAIN_ID = "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E";
+const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
 const READY = readiness({ verdict: "ready", reasons: [], warnings: [], checks_failed: [] });
 
 /** The recorded `usd-starter` top-up challenge with its RLUSD `xrpl:0` entry priced at `amount`. */
@@ -96,6 +104,17 @@ function signingKit(cliEnv: NodeJS.ProcessEnv, fake: FakeTransport): XrplAgentKi
   const client = new ApiClient(XRPL_DESCRIPTOR, { transport: fake.transport, wallet });
   const kit = createXrplAgentKit({ ...config, transport: fake.transport });
   return { ...kit, credits: apiCredits(client) };
+}
+
+/** A scripted 200 answer carrying `body`. */
+function answer(body: Record<string, unknown>): ResponseFixture {
+  return { status: 200, headers: {}, body };
+}
+
+/** Asserts the binary lists `name` as a command, before a scenario runs it. */
+function expectCommand(name: string): void {
+  const names = xrplCommands(() => createXrplAgentKit({})).map((command) => command.name);
+  expect(names, `${name} is a command`).toContain(name);
 }
 
 /** How many times `needle` occurs in `text` (the count only, so a token is never printed). */
@@ -353,5 +372,96 @@ describe("XRPL CLI commands map flags to requests", () => {
       });
       expect(r.urls(), `requests for depth ${JSON.stringify(text)}`).toHaveLength(0);
     }
+  });
+
+  it("Payment verify command", async () => {
+    expectCommand("payment-verify");
+    const r = run(
+      [
+        "payment-verify",
+        "--hash",
+        VERIFY_HASH,
+        "--destination",
+        VERIFY_DESTINATION,
+        "--asset",
+        "XRP",
+        "--amount",
+        "0.00001",
+        "--json",
+      ],
+      {},
+      answer({ ...paymentVerify, verdict: "paid" }),
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    const url = r.urls()[0];
+    expect(
+      Object.fromEntries(url?.searchParams ?? []),
+      "the request carries four parameters",
+    ).toEqual({
+      hash: VERIFY_HASH,
+      destination: VERIFY_DESTINATION,
+      asset: "XRP",
+      amount: "0.00001",
+    });
+    expect(JSON.parse(r.out.join(""))).toEqual({ ...paymentVerify, verdict: "paid" });
+  });
+
+  it("Preflight command with a block verdict", async () => {
+    expectCommand("x402-preflight");
+    const blocked = { ...x402Preflight, verdict: "block" };
+    const r = run(
+      [
+        "x402-preflight",
+        "--asset",
+        "XRP",
+        "--amount",
+        "10000000",
+        "--pay-to",
+        GATEHUB,
+        "--payer",
+        DESTINATION,
+        "--json",
+      ],
+      {},
+      answer(blocked),
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({ verdict: "block" });
+  });
+
+  it("Arbitrage command with triangles", async () => {
+    expectCommand("metrics-arbitrage");
+    const r = run(
+      ["metrics-arbitrage", "--base", "XRP", "--quote", RLUSD, "--include-triangles", "--json"],
+      {},
+      answer(metricsArbitrage),
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(
+      r.urls()[0]?.searchParams.get("include_triangles"),
+      "the request carries include_triangles=true",
+    ).toBe("true");
+  });
+
+  it("Domain eligibility command without an account", async () => {
+    expectCommand("domain-eligibility");
+    const r = run(["domain-eligibility", DOMAIN_ID, "--json"]);
+    expect(await r.done).toBe(2);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "account" },
+    });
+    expect(r.urls()).toHaveLength(0);
+  });
+
+  it("Offers command with a limit out of range", async () => {
+    expectCommand("account-offers");
+    const r = run(["account-offers", OFFERS_ADDRESS, "--limit", "51", "--json"]);
+    expect(await r.done).toBe(2);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "limit" },
+    });
+    expect(r.urls()).toHaveLength(0);
   });
 });

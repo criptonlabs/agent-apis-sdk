@@ -3,20 +3,33 @@
 import { codeList } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type {
+  AccountCommitmentsResponse,
   AccountLinesResponse,
+  AccountOffersResponse,
   AccountSummaryResponse,
   AccountTransactionsResponse,
+  AddressKindResponse,
   AmmResponse,
+  DomainEligibilityResponse,
   FeeResponse,
   HealthHistoryResponse,
   HealthResponse,
   LedgerLatestResponse,
+  MetricsArbitrageResponse,
+  MetricsFxBasisResponse,
+  MetricsLiquidityStressResponse,
+  MetricsPegResponse,
+  MetricsPressureResponse,
+  MptResponse,
   NetworkHealthResponse,
   OrderbookResponse,
   PathsResponse,
+  PaymentVerifyResponse,
   ReadinessResponse,
   SlippageResponse,
+  StablecoinResponse,
   TokenResponse,
+  X402PreflightResponse,
 } from "../../domain/api-types.js";
 
 export const XRPL_ROUTE_PATHS = [
@@ -34,6 +47,19 @@ export const XRPL_ROUTE_PATHS = [
   "/v1/xrpl/token/{asset}",
   "/v1/xrpl/payment-readiness",
   "/v1/xrpl/paths",
+  "/v1/xrpl/address/{address}/kind",
+  "/v1/xrpl/stablecoin/{asset}",
+  "/v1/xrpl/mpt/{mpt_issuance_id}",
+  "/v1/xrpl/payment/verify",
+  "/v1/xrpl/x402/preflight",
+  "/v1/xrpl/domain/{domain_id}/eligibility",
+  "/v1/xrpl/account/{address}/offers",
+  "/v1/xrpl/account/{address}/commitments",
+  "/v1/xrpl/metrics/pressure",
+  "/v1/xrpl/metrics/peg",
+  "/v1/xrpl/metrics/fx-basis",
+  "/v1/xrpl/metrics/arbitrage",
+  "/v1/xrpl/metrics/liquidity-stress",
 ] as const;
 
 export type XrplRoutePath = (typeof XRPL_ROUTE_PATHS)[number];
@@ -378,7 +404,8 @@ const tokenSchema = z.object({
   meta,
 }) satisfies z.ZodType<TokenResponse>;
 
-const readinessSchema = z.object({
+// The payment readiness body without `meta`: the x402 preflight embeds it as `readiness`.
+const readinessFields = {
   verdict: codeList(["ready", "not_ready", "unknown"]),
   reasons: z.array(
     codeList([
@@ -450,6 +477,10 @@ const readinessSchema = z.object({
   amount: strNull,
   destination_tag: intNull,
   credentials: z.array(str).nullable(),
+};
+
+const readinessSchema = z.object({
+  ...readinessFields,
   meta: metaNullableLedger,
 }) satisfies z.ZodType<ReadinessResponse>;
 
@@ -488,6 +519,422 @@ const pathsSchema = z.object({
   meta: metaNullableLedger,
 }) satisfies z.ZodType<PathsResponse>;
 
+const addressKindSchema = z.object({
+  address: str,
+  kind: codeList(["not_found", "amm", "vault", "loan_broker", "account"]),
+  amm_id: strNull,
+  vault_id: strNull,
+  loan_broker_id: strNull,
+  flags: accountFlags.nullable(),
+  regular_key: strNull,
+  signer_list_set: boolNull,
+  blackholed: boolNull,
+  payment_hints: z.array(
+    codeList([
+      "destination_tag_required",
+      "deposit_preauth_required",
+      "xrp_not_wanted",
+      "pseudo_account_rejects_payments",
+      "blackholed_account",
+    ]),
+  ),
+  meta,
+}) satisfies z.ZodType<AddressKindResponse>;
+
+const stablecoinSchema = z.object({
+  asset: str,
+  asset_currency_ascii: currencyAscii,
+  canonical: bool,
+  registry_entry: z
+    .object({
+      symbol: str,
+      peg: codeList(["USD", "EUR"]),
+      issuer_name: str,
+      source_url: str,
+    })
+    .nullable(),
+  posture: z
+    .object({
+      global_freeze: bool,
+      allow_clawback: bool,
+      require_auth: bool,
+      no_freeze: bool,
+      transfer_fee_pct: str,
+    })
+    .nullable(),
+  issuer_key_control: z
+    .object({ disable_master: bool, regular_key: strNull, signer_list_set: bool })
+    .nullable(),
+  posture_matches_registry: boolNull,
+  posture_differences: z.array(str),
+  snapshot_date: strNull,
+  impersonation_risk: bool,
+  canonical_issuer: strNull,
+  meta,
+}) satisfies z.ZodType<StablecoinResponse>;
+
+const mptSchema = z.object({
+  mpt_issuance_id: str,
+  issuer: str,
+  asset_scale: int,
+  maximum_amount: strNull,
+  maximum_amount_atomic: strNull,
+  outstanding_amount: str,
+  outstanding_amount_atomic: str,
+  confidential_outstanding_amount: str,
+  confidential_outstanding_amount_atomic: str,
+  locked_amount: strNull,
+  locked_amount_atomic: strNull,
+  transfer_fee_pct: str,
+  flags: z.object({
+    locked: bool,
+    can_lock: bool,
+    require_auth: bool,
+    can_escrow: bool,
+    can_trade: bool,
+    can_transfer: bool,
+    can_clawback: bool,
+    can_hold_confidential_balance: bool,
+  }),
+  immutable_flags: z.object({
+    can_lock: bool,
+    require_auth: bool,
+    can_escrow: bool,
+    can_trade: bool,
+    can_transfer: bool,
+    can_clawback: bool,
+    can_hold_confidential_balance: bool,
+    metadata: bool,
+    transfer_fee: bool,
+  }),
+  utilization_ratio: strNull,
+  headroom: str,
+  headroom_atomic: str,
+  transferable: bool,
+  metadata_present: bool,
+  issuer_encryption_key_present: bool,
+  auditor_encryption_key_present: bool,
+  domain_id: strNull,
+  meta,
+}) satisfies z.ZodType<MptResponse>;
+
+const paymentVerifySchema = z.object({
+  verdict: codeList([
+    "not_found",
+    "not_found_recent",
+    "beyond_history",
+    "not_final",
+    "not_a_payment",
+    "failed",
+    "wrong_recipient",
+    "wrong_sender",
+    "wrong_destination_tag",
+    "unverifiable",
+    "wrong_asset",
+    "underpaid",
+    "paid",
+  ]),
+  failure_code: strNull,
+  expected: assetAmount,
+  delivered: assetAmount.nullable(),
+  excess: assetAmount.nullable(),
+  sender: strNull,
+  partial_payment: boolNull,
+  transaction_destination_tag: intNull,
+  invoice_id: strNull,
+  ledger_index: intNull,
+  settled_at: strNull,
+  valuation: z
+    .object({
+      value_usd: str,
+      value_eur: str,
+      usd_per_eur: str,
+      fx_rate_date: str,
+      flag: codeList(["assumed_parity", "eur_parity"]),
+      data_source: str,
+      note: str,
+    })
+    .nullable(),
+  hash: str,
+  destination: str,
+  destination_tag: intNull,
+  source: strNull,
+  last_ledger_sequence: intNull,
+  meta: metaNullableLedger,
+}) satisfies z.ZodType<PaymentVerifyResponse>;
+
+const x402PreflightSchema = z.object({
+  verdict: codeList(["ok", "warn", "block"]),
+  blockers: z.array(str),
+  warnings: z.array(str),
+  readiness: z.object(readinessFields),
+  meta: metaNullableLedger,
+}) satisfies z.ZodType<X402PreflightResponse>;
+
+const credentialFields = { issuer: str, credential_type: str, credential_type_ascii: strNull };
+const domainEligibilitySchema = z.object({
+  domain_id: str,
+  account: str,
+  permissioned_domain: z.object({
+    owner: str,
+    accepted_credentials: z.array(z.object(credentialFields)),
+  }),
+  dex_verdict: codeList(["eligible", "not_eligible", "unknown"]),
+  dex_membership: codeList(["owner", "credential"]).nullable(),
+  credential_verdict: codeList(["eligible", "not_eligible", "unknown"]),
+  matched_credential: z
+    .object({ ...credentialFields, credential_id: str, expires_at: strNull, uri: strNull })
+    .nullable(),
+  credentials: z.array(
+    z.object({
+      ...credentialFields,
+      status: codeList(["missing", "not_accepted", "expired", "valid", "unknown"]),
+      credential_id: strNull,
+      expires_at: strNull,
+      uri: strNull,
+    }),
+  ),
+  checks_failed: z.array(str),
+  meta,
+}) satisfies z.ZodType<DomainEligibilityResponse>;
+
+const accountOffersSchema = z.object({
+  address: str,
+  limit: int,
+  offers: z.array(
+    z.object({
+      seq: int,
+      sells: assetAmount,
+      buys: assetAmount,
+      price: strNull,
+      funded_ratio: strNull,
+      expires_at: strNull,
+      expired: boolNull,
+      passive: bool,
+      sell: bool,
+      hybrid: bool,
+    }),
+  ),
+  totals: z.object({ offer_count: int, unfunded: int }),
+  marker: strNull,
+  checks_failed: z.array(str),
+  meta,
+}) satisfies z.ZodType<AccountOffersResponse>;
+
+const escrowSide = z.object({
+  count: int,
+  asset_totals: z.array(assetAmount),
+  next_release_at: strNull,
+  finishable_now: intNull,
+  cancelable_now: intNull,
+});
+const channelSide = z.object({
+  count: int,
+  remaining_xrp: str,
+  closing_within_24h: intNull,
+});
+const checkSide = z.object({
+  count: int,
+  asset_totals: z.array(assetAmount),
+  expiring_within_24h: intNull,
+  expired_count: intNull,
+});
+const accountCommitmentsSchema = z.object({
+  address: str,
+  escrows: z.object({ out: escrowSide, in: escrowSide }),
+  payment_channels: z.object({ out: channelSide, in: channelSide }),
+  checks: z.object({ out: checkSide, in: checkSide }),
+  deposit_preauths: z.object({ by_account: int, by_credentials: int }),
+  tickets: intNull,
+  owner_reserve_xrp: strNull,
+  deletion_blockers: z.object({
+    total: int,
+    by_type: z.record(z.string(), int),
+    lower_bound: bool,
+  }),
+  truncated: bool,
+  checks_failed: z.array(str),
+  meta,
+}) satisfies z.ZodType<AccountCommitmentsResponse>;
+
+// The 7-day baseline shared by the pressure, peg and liquidity stress metrics.
+const baseline = z
+  .object({
+    window: codeList(["7d"]),
+    figures: z.array(
+      z.object({
+        figure: codeList([
+          "spread_bps",
+          "depth_bid_10",
+          "depth_ask_10",
+          "depth_bid_50",
+          "depth_ask_50",
+          "depth_bid_100",
+          "depth_ask_100",
+        ]),
+        points: int,
+        gaps: int,
+        median: strNull,
+        mean: strNull,
+        stddev: strNull,
+        live: strNull,
+        zscore: strNull,
+      }),
+    ),
+  })
+  .nullable();
+
+const priceRoute = z.object({
+  route: codeList(["clob_direct", "amm_direct", "via_xrp"]),
+  observed_price: str,
+  deviation_bps: strNull,
+});
+
+const referenceRate = z
+  .object({ rate_date: str, usd_per_eur: str, age_days: int, data_source: str })
+  .nullable();
+
+const metricsPressureSchema = z.object({
+  base: str,
+  base_currency_ascii: currencyAscii,
+  quote: str,
+  quote_currency_ascii: currencyAscii,
+  best_bid: strNull,
+  best_ask: strNull,
+  mid: strNull,
+  spread_bps: strNull,
+  bands: z
+    .array(
+      z.object({
+        half_width_bps: str,
+        bid_depth: str,
+        ask_depth: str,
+        imbalance_ratio: strNull,
+      }),
+    )
+    .nullable(),
+  score: intNull,
+  band: codeList(["sell_pressure", "balanced", "buy_pressure"]).nullable(),
+  baseline,
+  reasons: z.array(
+    codeList([
+      "one_sided_book",
+      "no_depth_within_band",
+      "warming_up",
+      "not_tracked",
+      "baseline_unavailable",
+    ]),
+  ),
+  meta,
+}) satisfies z.ZodType<MetricsPressureResponse>;
+
+const metricsPegSchema = z.object({
+  asset: str,
+  asset_currency_ascii: currencyAscii,
+  against: str,
+  against_currency_ascii: currencyAscii,
+  expected_price: strNull,
+  routes: z.array(priceRoute),
+  deviation_bps: strNull,
+  status: codeList(["on_peg", "drifting", "off_peg", "unknown"]),
+  bid_depth_at_peg_50: strNull,
+  ask_depth_at_peg_50: strNull,
+  depth_at_peg_50: strNull,
+  reference_rate: referenceRate,
+  baseline,
+  reasons: z.array(codeList(["warming_up", "not_tracked", "baseline_unavailable"])),
+  meta,
+}) satisfies z.ZodType<MetricsPegResponse>;
+
+const metricsFxBasisSchema = z.object({
+  legs: z.array(
+    z.object({
+      usd_asset: str,
+      usd_asset_currency_ascii: currencyAscii,
+      implied_usd_per_eur: strNull,
+      routes: z.array(priceRoute),
+      basis_bps: strNull,
+    }),
+  ),
+  usd_leg_spread_bps: strNull,
+  reference_rate: referenceRate,
+  warnings: z.array(codeList(["stale_reference"])),
+  reasons: z.array(codeList(["no_route", "reference_rate_unavailable"])),
+  meta,
+}) satisfies z.ZodType<MetricsFxBasisResponse>;
+
+const arbitrageStatus = codeList(["open", "no_opportunity"]);
+const metricsArbitrageSchema = z.object({
+  base: str,
+  base_currency_ascii: currencyAscii,
+  quote: str,
+  quote_currency_ascii: currencyAscii,
+  amm_spot_price: strNull,
+  trading_fee_pct: strNull,
+  amm_to_clob: z.object({
+    status: arbitrageStatus,
+    best_bid: strNull,
+    gap_bps: strNull,
+    executable_base: str,
+    net_quote_profit: strNull,
+  }),
+  clob_to_amm: z.object({
+    status: arbitrageStatus,
+    best_ask: strNull,
+    gap_bps: strNull,
+    executable_base: str,
+    net_quote_profit: strNull,
+  }),
+  triangles: z.exactOptional(
+    z.array(
+      z.object({
+        path: z.array(str),
+        legs: z.array(
+          z.object({
+            input_asset: str,
+            input_asset_currency_ascii: currencyAscii,
+            output_asset: str,
+            output_asset_currency_ascii: currencyAscii,
+            price_after_fees: strNull,
+          }),
+        ),
+        gap_bps: strNull,
+        top_size_xrp: strNull,
+      }),
+    ),
+  ),
+  meta,
+}) satisfies z.ZodType<MetricsArbitrageResponse>;
+
+const metricsLiquidityStressSchema = z.object({
+  asset: str,
+  asset_currency_ascii: currencyAscii,
+  components: z.array(
+    z.object({
+      name: codeList(["peg", "spread", "depth", "amm_gap"]),
+      input_bps: strNull,
+      input_depth: strNull,
+      input_missing: bool,
+      value_ratio: str,
+      weight: int,
+      contribution: str,
+    }),
+  ),
+  score: intNull,
+  band: codeList(["low", "elevated", "high", "severe"]).nullable(),
+  baseline,
+  reasons: z.array(
+    codeList([
+      "issuer_global_freeze",
+      "no_route",
+      "warming_up",
+      "not_tracked",
+      "baseline_unavailable",
+    ]),
+  ),
+  meta,
+}) satisfies z.ZodType<MetricsLiquidityStressResponse>;
+
 /** Response schema of each XRPL route, keyed by its OpenAPI path. */
 export const RESPONSE_SCHEMAS = {
   "/v1/xrpl/fee": feeSchema,
@@ -504,4 +951,17 @@ export const RESPONSE_SCHEMAS = {
   "/v1/xrpl/token/{asset}": tokenSchema,
   "/v1/xrpl/payment-readiness": readinessSchema,
   "/v1/xrpl/paths": pathsSchema,
+  "/v1/xrpl/address/{address}/kind": addressKindSchema,
+  "/v1/xrpl/stablecoin/{asset}": stablecoinSchema,
+  "/v1/xrpl/mpt/{mpt_issuance_id}": mptSchema,
+  "/v1/xrpl/payment/verify": paymentVerifySchema,
+  "/v1/xrpl/x402/preflight": x402PreflightSchema,
+  "/v1/xrpl/domain/{domain_id}/eligibility": domainEligibilitySchema,
+  "/v1/xrpl/account/{address}/offers": accountOffersSchema,
+  "/v1/xrpl/account/{address}/commitments": accountCommitmentsSchema,
+  "/v1/xrpl/metrics/pressure": metricsPressureSchema,
+  "/v1/xrpl/metrics/peg": metricsPegSchema,
+  "/v1/xrpl/metrics/fx-basis": metricsFxBasisSchema,
+  "/v1/xrpl/metrics/arbitrage": metricsArbitrageSchema,
+  "/v1/xrpl/metrics/liquidity-stress": metricsLiquidityStressSchema,
 } satisfies Record<XrplRoutePath, z.ZodType>;

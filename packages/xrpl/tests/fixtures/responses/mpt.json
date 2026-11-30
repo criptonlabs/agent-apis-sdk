@@ -1,0 +1,51 @@
+{
+  "mpt_issuance_id": "05FA6AB8561E39FA605779B829BB5974E82B40AF173D6AF3",
+  "issuer": "r3iMKCiKqu522oRGQcAdyvwoRUaTn7s8fi",
+  "asset_scale": 2,
+  "maximum_amount": "1212245.57",
+  "maximum_amount_atomic": "121224557",
+  "outstanding_amount": "1212245.57",
+  "outstanding_amount_atomic": "121224557",
+  "confidential_outstanding_amount": "0",
+  "confidential_outstanding_amount_atomic": "0",
+  "locked_amount": null,
+  "locked_amount_atomic": null,
+  "transfer_fee_pct": "0",
+  "flags": {
+    "locked": true,
+    "can_lock": true,
+    "require_auth": true,
+    "can_escrow": false,
+    "can_trade": false,
+    "can_transfer": false,
+    "can_clawback": true,
+    "can_hold_confidential_balance": false
+  },
+  "immutable_flags": {
+    "can_lock": false,
+    "require_auth": false,
+    "can_escrow": false,
+    "can_trade": false,
+    "can_transfer": false,
+    "can_clawback": false,
+    "can_hold_confidential_balance": false,
+    "metadata": false,
+    "transfer_fee": false
+  },
+  "utilization_ratio": "1",
+  "headroom": "0",
+  "headroom_atomic": "0",
+  "transferable": false,
+  "metadata_present": true,
+  "issuer_encryption_key_present": false,
+  "auditor_encryption_key_present": false,
+  "domain_id": null,
+  "meta": {
+    "ledger_index": 108586498,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:46.875Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

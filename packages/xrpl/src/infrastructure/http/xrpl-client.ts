@@ -1,15 +1,19 @@
 import { assertDecimal, type ApiClient, type CallOptions } from "@criptonlabs/agent-apis-core";
 import type { XrplDataPort } from "../../application/ports.js";
-import { parseAsset } from "../../domain/asset.js";
+import { parseAsset, parseCurrencyCode } from "../../domain/asset.js";
 import {
+  assertBoolean,
   assertClassicAddress,
   assertCredentials,
   assertDepth,
   assertDestinationTag,
   assertDomainId,
   assertHistoryWindow,
+  assertLedgerSequence,
   assertLimit,
+  assertMptIssuanceId,
   assertSide,
+  assertTxHash,
 } from "../../domain/validation.js";
 import { PATHS_TIMEOUT_MS } from "../descriptor.js";
 import { RESPONSE_SCHEMAS } from "./schemas.js";
@@ -19,6 +23,7 @@ const enc = encodeURIComponent;
 // Page-size ranges enforced by the API (400 `invalid-parameters` outside them); checked locally first.
 export const LINES_LIMIT = { min: 10, max: 400 } as const;
 export const TX_LIMIT = { min: 1, max: 50 } as const;
+export const OFFERS_LIMIT = { min: 10, max: 50 } as const;
 
 function limit(value: number | undefined, range: { min: number; max: number }): string | undefined {
   return opt(value, (v) => String(assertLimit("limit", v, range.min, range.max)));
@@ -186,5 +191,133 @@ export function createXrplDataClient(
         ...call(options),
       });
     },
+    addressKind: async (address, options) =>
+      api.request({
+        route: `address/${assertClassicAddress("address", address)}/kind`,
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/address/{address}/kind"],
+        ...call(options),
+      }),
+    stablecoin: async (value, options) =>
+      api.request({
+        route: `stablecoin/${enc(asset("asset", value))}`,
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/stablecoin/{asset}"],
+        ...call(options),
+      }),
+    mpt: async (mptIssuanceId, options) =>
+      api.request({
+        route: `mpt/${enc(assertMptIssuanceId("mptIssuanceId", mptIssuanceId))}`,
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/mpt/{mpt_issuance_id}"],
+        ...call(options),
+      }),
+    paymentVerify: async (q, options) => {
+      const hash = assertTxHash("hash", q.hash);
+      const destination = assertClassicAddress("destination", q.destination);
+      const verified = asset("asset", q.asset, { allowMpt: true });
+      const amount = assertDecimal("amount", q.amount);
+      const tag = opt(q.destinationTag, (t) => String(assertDestinationTag("destinationTag", t)));
+      const source = opt(q.source, (a) => assertClassicAddress("source", a));
+      const sequence = opt(q.lastLedgerSequence, (n) =>
+        String(assertLedgerSequence("lastLedgerSequence", n)),
+      );
+      return api.request({
+        route: "payment/verify",
+        query: {
+          hash,
+          destination,
+          asset: verified,
+          amount,
+          destination_tag: tag,
+          source,
+          last_ledger_sequence: sequence,
+        },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/payment/verify"],
+        ...call(options),
+      });
+    },
+    x402Preflight: async (q, options) => {
+      const currency = parseCurrencyCode("asset", q.asset);
+      const amount = assertDecimal("amount", q.amount);
+      const payTo = assertClassicAddress("payTo", q.payTo);
+      const payer = assertClassicAddress("payer", q.payer);
+      const issuer = opt(q.issuer, (a) => assertClassicAddress("issuer", a));
+      const tag = opt(q.destinationTag, (t) => String(assertDestinationTag("destinationTag", t)));
+      return api.request({
+        route: "x402/preflight",
+        query: { asset: currency, issuer, amount, pay_to: payTo, payer, destination_tag: tag },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/x402/preflight"],
+        ...call(options),
+      });
+    },
+    domainEligibility: async (domainId, q, options) => {
+      const domain = assertDomainId("domainId", domainId);
+      const account = assertClassicAddress("account", q.account);
+      return api.request({
+        route: `domain/${domain}/eligibility`,
+        query: { account },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/domain/{domain_id}/eligibility"],
+        ...call(options),
+      });
+    },
+    accountOffers: async (address, q, options) => {
+      const checked = assertClassicAddress("address", address);
+      return api.request({
+        route: `account/${checked}/offers`,
+        query: { limit: limit(q?.limit, OFFERS_LIMIT), marker: q?.marker },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/account/{address}/offers"],
+        ...call(options),
+      });
+    },
+    accountCommitments: async (address, options) =>
+      api.request({
+        route: `account/${assertClassicAddress("address", address)}/commitments`,
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/account/{address}/commitments"],
+        ...call(options),
+      }),
+    metricsPressure: async (q, options) => {
+      const base = asset("base", q.base);
+      const quote = asset("quote", q.quote);
+      return api.request({
+        route: "metrics/pressure",
+        query: { base, quote },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/pressure"],
+        ...call(options),
+      });
+    },
+    metricsPeg: async (q, options) => {
+      const pegged = asset("asset", q.asset);
+      const against = opt(q.against, (a) => asset("against", a));
+      return api.request({
+        route: "metrics/peg",
+        query: { asset: pegged, against },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/peg"],
+        ...call(options),
+      });
+    },
+    metricsFxBasis: async (options) =>
+      api.request({
+        route: "metrics/fx-basis",
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/fx-basis"],
+        ...call(options),
+      }),
+    metricsArbitrage: async (q, options) => {
+      const base = asset("base", q.base);
+      const quote = asset("quote", q.quote);
+      const triangles = opt(q.includeTriangles, (t) =>
+        String(assertBoolean("includeTriangles", t)),
+      );
+      return api.request({
+        route: "metrics/arbitrage",
+        query: { base, quote, include_triangles: triangles },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/arbitrage"],
+        ...call(options),
+      });
+    },
+    metricsLiquidityStress: async (q, options) =>
+      api.request({
+        route: "metrics/liquidity-stress",
+        query: { asset: asset("asset", q.asset) },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/liquidity-stress"],
+        ...call(options),
+      }),
   };
 }
