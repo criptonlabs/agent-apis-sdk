@@ -447,6 +447,42 @@ describe("submitPayment: an XRPL submission stays within its time limit", () => 
     expect(outcome, "the submission ended once 45 s had passed").not.toBe(STILL_RUNNING);
     expectOutcome(outcome, { status: "pending", hash: signedHash(node) });
   });
+
+  it("Stalled connection before signing ends at the deadline", async () => {
+    vi.useFakeTimers();
+    const { kit, node, address, clock } = submitKit({
+      send: { budget: { XRP: "30" } },
+      node: { connectNeverResolves: true },
+    });
+    const sign = signSpy();
+    const startMs = clock.nowMs();
+
+    const running = submission(kit, xrpIntent(address), { maxAmount: "25" });
+    await node.stalledConnectReached;
+    const remainingMs = startMs + DEADLINE_MS - clock.nowMs();
+    const error = await afterTimePasses(clock, running, remainingMs);
+
+    expect(error, "the submission ended once 45 s had passed").not.toBe(STILL_RUNNING);
+    expect(error).toBeInstanceOf(CriptonNetworkError);
+    expect((error as CriptonNetworkError).code).toBe("timeout");
+    expect(sign, "nothing is signed").not.toHaveBeenCalled();
+    expect(node.blobs, "nothing is submitted").toEqual([]);
+    expect(spentOf(kit, "XRP"), "nothing is counted").toBe("0");
+  });
+
+  it("Stalled connection close ends at the deadline", async () => {
+    vi.useFakeTimers();
+    const { kit, node, address, clock } = submitKit({ node: { disconnectNeverResolves: true } });
+    const startMs = clock.nowMs();
+
+    const running = submission(kit, xrpIntent(address), { maxAmount: "25" });
+    await node.stalledDisconnectReached;
+    const remainingMs = startMs + DEADLINE_MS - clock.nowMs();
+    const outcome = await afterTimePasses(clock, running, remainingMs);
+
+    expect(outcome, "the submission ended once 45 s had passed").not.toBe(STILL_RUNNING);
+    expectOutcome(outcome, { status: "confirmed", hash: signedHash(node) });
+  });
 });
 
 describe("submitPayment: malformed XRPL payments are rejected", () => {

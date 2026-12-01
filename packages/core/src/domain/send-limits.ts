@@ -13,19 +13,22 @@ function splitEntry(field: string, entry: string): { asset: string; amount: stri
   return { asset: entry.slice(0, at), amount: entry.slice(at + 1) };
 }
 
-/** Reads "ASSET=amount,ASSET=amount"; `assetKey` validates and normalizes an asset or throws.
- * Any error is CriptonValidationError with `field` (the variable name), never echoing the text. */
-export function parseSendLimits(
+/** Refuses a list or record with no entry; `message` names `field`, never an entry. */
+function requireEntries(field: string, count: number, message: string): void {
+  if (count === 0) {
+    throw new CriptonValidationError(field, message);
+  }
+}
+
+/** The per-entry rules of a send limit list: each asset through `assetKey`, no normalized asset
+ * twice, each amount a decimal string. Errors name `field`, never an entry. */
+function limitsOf(
   field: string,
-  text: string,
+  entries: Iterable<{ asset: string; amount: string }>,
   assetKey: (asset: string) => string,
 ): SendLimitList {
-  if (text === "") {
-    throw new CriptonValidationError(field, `${field} must list at least one ASSET=amount entry`);
-  }
   const limits = new Map<string, string>();
-  for (const entry of text.split(",")) {
-    const { asset, amount } = splitEntry(field, entry);
+  for (const { asset, amount } of entries) {
     const key = assetKey(asset);
     if (limits.has(key)) {
       throw new CriptonValidationError(field, `${field} lists an asset more than once`);
@@ -33,4 +36,38 @@ export function parseSendLimits(
     limits.set(key, assertDecimal(field, amount));
   }
   return Object.fromEntries(limits);
+}
+
+/** Reads "ASSET=amount,ASSET=amount"; `assetKey` validates and normalizes an asset or throws.
+ * Any error is CriptonValidationError with `field` (the variable name), never echoing the text. */
+export function parseSendLimits(
+  field: string,
+  text: string,
+  assetKey: (asset: string) => string,
+): SendLimitList {
+  requireEntries(field, text.length, `${field} must list at least one ASSET=amount entry`);
+  return limitsOf(field, splitEntries(field, text), assetKey);
+}
+
+/** Splits the entries one at a time, so each is split just before its rules run. */
+function* splitEntries(field: string, text: string): Generator<{ asset: string; amount: string }> {
+  for (const entry of text.split(",")) {
+    yield splitEntry(field, entry);
+  }
+}
+
+/**
+ * Checks a send limit record given in code with the rules of a send limit list: not empty, each
+ * asset through `assetKey` (validates and normalizes, or throws naming `field`), no normalized asset
+ * twice, each amount a decimal string. Any error is CriptonValidationError with `field`, never
+ * echoing an entry.
+ */
+export function sendLimitsOf(
+  field: string,
+  record: Readonly<Record<string, string>>,
+  assetKey: (asset: string) => string,
+): SendLimitList {
+  const entries = Object.entries(record).map(([asset, amount]) => ({ asset, amount }));
+  requireEntries(field, entries.length, `${field} must list at least one asset with its amount`);
+  return limitsOf(field, entries, assetKey);
 }

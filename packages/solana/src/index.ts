@@ -9,6 +9,8 @@ import {
   type RotationResult,
   type CreditsApi,
   SendLedger,
+  sendLimitsOf,
+  type SendLimitList,
   type Sleeper,
   type X402Payer,
 } from "@criptonlabs/agent-apis-core";
@@ -18,6 +20,7 @@ import { submitTransfer, type TransferSubmitDeps } from "./application/submit-tr
 import type { PreparedTransfer, TransferIntent } from "./domain/prepared-transfer.js";
 import type { SolanaNetworkName, SolanaPayAsset } from "./domain/solana-assets.js";
 import type { SolanaSubmission, TransferSubmitLimits } from "./domain/submission.js";
+import { assertMint } from "./domain/validation.js";
 import { SOLANA_DESCRIPTOR } from "./infrastructure/descriptor.js";
 import { createSolanaDataClient } from "./infrastructure/http/solana-client.js";
 import { createSolanaSiwxSigner } from "./infrastructure/siwx/solana-siwx-signer.js";
@@ -73,6 +76,13 @@ export interface SolanaAgentKit {
 
 type WalletConfig = NonNullable<SolanaKitConfig["wallet"]>;
 type SendConfig = SolanaKitConfig["send"];
+type SendField = "send.max" | "send.budget";
+
+/** The kit's send maxima and send budget as checked send limit lists; a record not given stays undefined. */
+interface CheckedSend {
+  max: SendLimitList | undefined;
+  budget: SendLimitList | undefined;
+}
 
 /** The wallet's address, from its key pair as the payer derives its signer; never echoes the key. */
 async function addressOf(key: string): Promise<{ address: string }> {
@@ -114,13 +124,37 @@ function ledgerPortOf(
     );
 }
 
+/** A send limit record given in code, checked as a send limit list naming `field` (design D2). */
+function checkedLimits(
+  field: SendField,
+  record: Readonly<Record<string, string>> | undefined,
+): SendLimitList | undefined {
+  if (record === undefined) return undefined;
+  return sendLimitsOf(field, record, (asset) => assertMint(field, asset));
+}
+
+/**
+ * `send.max` and `send.budget` checked when the kit is created, before any request (design D2): the
+ * checked records, keyed by `SOL` or a base58 mint as given, replace the given ones.
+ */
+function checkedSend(send: SendConfig): CheckedSend {
+  return {
+    max: checkedLimits("send.max", send?.max),
+    budget: checkedLimits("send.budget", send?.budget),
+  };
+}
+
 /** The kit's send view (design D11): counted spend, readiness of the limits and per-asset maxima. */
-function sendApi(ledger: SendLedger, hasWallet: boolean, send: SendConfig): SolanaAgentKit["send"] {
-  const ready = hasWallet && send?.max !== undefined && send.budget !== undefined;
+function sendApi(
+  ledger: SendLedger,
+  hasWallet: boolean,
+  send: CheckedSend,
+): SolanaAgentKit["send"] {
+  const ready = hasWallet && send.max !== undefined && send.budget !== undefined;
   return {
     spent: () => ledger.spent(),
     ready: () => ready,
-    max: () => send?.max ?? {},
+    max: () => send.max ?? {},
   };
 }
 
@@ -186,7 +220,8 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
   }
   const api = new ApiClient(SOLANA_DESCRIPTOR, kitConfig);
   const data = createSolanaDataClient(api);
-  const ledger = new SendLedger(send?.budget);
+  const sendLimits = checkedSend(send);
+  const ledger = new SendLedger(sendLimits.budget);
   const submittingWallet = walletOf(wallet);
   const clock = rest.clock ?? SYSTEM_CLOCK;
   const submitDeps: Omit<TransferSubmitDeps, "wallet"> = {
@@ -216,7 +251,7 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
     prices: () => api.priceIndex(),
     submitTransfer: async (intent, limits) =>
       submitTransfer({ ...submitDeps, wallet: await submittingWallet() }, intent, limits),
-    send: sendApi(ledger, wallet !== undefined, send),
+    send: sendApi(ledger, wallet !== undefined, sendLimits),
   };
 }
 

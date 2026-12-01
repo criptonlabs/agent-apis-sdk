@@ -2,11 +2,13 @@ import {
   ApiClient,
   CriptonValidationError,
   SendLedger,
+  sendLimitsOf,
   type Clock,
   type CreditsApi,
   type KitConfig,
   type PriceIndex,
   type PriceLookupResult,
+  type SendLimitList,
   type Sleeper,
   type X402Payer,
 } from "@criptonlabs/agent-apis-core";
@@ -20,7 +22,11 @@ import type { DexQuote, DexQuoteInput } from "./domain/dex-quote.js";
 import type { PaymentIntent, PreparedPayment } from "./domain/prepared-payment.js";
 import type { XrplNetworkName } from "./domain/rlusd-option.js";
 import { XRPL_CAIP2 } from "./domain/rlusd.js";
-import type { PaymentSubmitLimits, XrplSubmission } from "./domain/submission.js";
+import {
+  sendAssetKey,
+  type PaymentSubmitLimits,
+  type XrplSubmission,
+} from "./domain/submission.js";
 import { XRPL_DESCRIPTOR } from "./infrastructure/descriptor.js";
 import { createXrplDataClient } from "./infrastructure/http/xrpl-client.js";
 import { accountQueue } from "./infrastructure/x402/account-queue.js";
@@ -63,6 +69,13 @@ export interface XrplAgentKit {
 
 type WalletConfig = NonNullable<XrplKitConfig["wallet"]>;
 type SendConfig = XrplKitConfig["send"];
+type SendField = "send.max" | "send.budget";
+
+/** The kit's send maxima and send budget as checked send limit lists; a record not given stays undefined. */
+interface CheckedSend {
+  max: SendLimitList | undefined;
+  budget: SendLimitList | undefined;
+}
 
 /** The x402 payer of the wallet (design D4: the client factory reaches the payer too). */
 function payerOf(wallet: WalletConfig): X402Payer {
@@ -120,13 +133,33 @@ function waitsOf(
   return { sleeper: sleeper ?? SYSTEM_SLEEPER, clock: clock ?? SYSTEM_CLOCK };
 }
 
+/** A send limit record given in code, checked as a send limit list naming `field` (design D2). */
+function checkedLimits(
+  field: SendField,
+  record: Readonly<Record<string, string>> | undefined,
+): SendLimitList | undefined {
+  if (record === undefined) return undefined;
+  return sendLimitsOf(field, record, (asset) => sendAssetKey(field, asset));
+}
+
+/**
+ * `send.max` and `send.budget` checked when the kit is created, before any request (design D2): the
+ * checked records, keyed by the normalized asset, replace the given ones.
+ */
+function checkedSend(send: SendConfig): CheckedSend {
+  return {
+    max: checkedLimits("send.max", send?.max),
+    budget: checkedLimits("send.budget", send?.budget),
+  };
+}
+
 /** The kit's send view (design D11): counted spend, readiness of the limits and per-asset maxima. */
-function sendApi(ledger: SendLedger, hasWallet: boolean, send: SendConfig): XrplAgentKit["send"] {
-  const ready = hasWallet && send?.max !== undefined && send.budget !== undefined;
+function sendApi(ledger: SendLedger, hasWallet: boolean, send: CheckedSend): XrplAgentKit["send"] {
+  const ready = hasWallet && send.max !== undefined && send.budget !== undefined;
   return {
     spent: () => ledger.spent(),
     ready: () => ready,
-    max: () => send?.max ?? {},
+    max: () => send.max ?? {},
   };
 }
 
@@ -153,7 +186,8 @@ export function createXrplAgentKit(config: XrplKitConfig = {}): XrplAgentKit {
   }
   const api = new ApiClient(XRPL_DESCRIPTOR, kitConfig);
   const data = createXrplDataClient(api, { pathsTimeoutMs: pathsTimeoutMs ?? 30000 });
-  const ledger = new SendLedger(send?.budget);
+  const sendLimits = checkedSend(send);
+  const ledger = new SendLedger(sendLimits.budget);
   const waits = waitsOf(sleeper, rest.clock);
   const submitDeps: PaymentSubmitDeps = {
     data,
@@ -175,7 +209,7 @@ export function createXrplAgentKit(config: XrplKitConfig = {}): XrplAgentKit {
     },
     prices: () => api.priceIndex(),
     submitPayment: (intent, limits) => submitPayment(submitDeps, intent, limits),
-    send: sendApi(ledger, wallet !== undefined, send),
+    send: sendApi(ledger, wallet !== undefined, sendLimits),
   };
 }
 

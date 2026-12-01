@@ -1,5 +1,6 @@
 import {
   CriptonPaymentError,
+  CriptonValidationError,
   SIGNING_ANNOTATIONS,
   type KitResponse,
   type ToolDefinition,
@@ -109,11 +110,17 @@ function submitLimitsOf(kit: XrplAgentKit, intent: PaymentIntent): PaymentSubmit
   return { maxAmount, maxSendMax: sendMaxOf(max, "sourceAsset", sourceAsset) };
 }
 
-/** Submits `intent` with the configured send maxima (the submit tool, command and action). */
+/**
+ * Submits `intent` with the configured send maxima (the submit tool, command and action): without
+ * ready send limits the wallet is refused first, then the listing, then the use case (design D1).
+ */
 export function submitWithSendLimits(
   kit: XrplAgentKit,
   intent: PaymentIntent,
 ): Promise<XrplSubmission> {
+  if (!kit.send.ready()) {
+    throw new CriptonValidationError("wallet", "A submission needs a configured wallet");
+  }
   return kit.submitPayment(intent, submitLimitsOf(kit, intent));
 }
 

@@ -40,6 +40,10 @@ export interface FakeNodeOptions {
   submit?: SubmitScript;
   /** Successive `tx` answers; the last one repeats. Default: validated `tesSUCCESS`. */
   tx?: readonly TxScript[];
+  /** When true, `connect` never resolves (a node whose connection never opens). Default: it resolves. */
+  connectNeverResolves?: boolean;
+  /** When true, `disconnect` never resolves (a connection that never finishes closing). Default: it resolves. */
+  disconnectNeverResolves?: boolean;
 }
 
 /** A `tx` lookup the test holds: the lookup stays pending until `release`. */
@@ -67,6 +71,10 @@ export interface FakeXrplClientFactory {
   readonly log: string[];
   /** Holds the next `tx` lookup until the test releases it. */
   holdNextLookup(): HeldLookup;
+  /** Resolves when the node receives a `connect` that never resolves (`connectNeverResolves`). */
+  readonly stalledConnectReached: Promise<void>;
+  /** Resolves when the node receives a `disconnect` that never resolves (`disconnectNeverResolves`). */
+  readonly stalledDisconnectReached: Promise<void>;
 }
 
 interface Hold {
@@ -275,6 +283,38 @@ function holdOf(state: NodeState): HeldLookup {
   return { reached, release };
 }
 
+/** A connection call that never resolves, and when the node received it. */
+interface Stall {
+  readonly reached: Promise<void>;
+  readonly call: () => Promise<never>;
+}
+
+function stallOf(): Stall {
+  let reach: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  return {
+    reached,
+    call: () => {
+      reach();
+      return new Promise<never>(() => undefined);
+    },
+  };
+}
+
+/** `connect` and `disconnect`: each resolves at once, unless its option makes it never resolve. */
+function connectionHandlers(
+  options: FakeNodeOptions,
+  stalls: { connect: Stall; disconnect: Stall },
+): Record<"connect" | "disconnect", () => Promise<void>> {
+  const resolved = async (): Promise<void> => undefined;
+  return {
+    connect: options.connectNeverResolves === true ? stalls.connect.call : resolved,
+    disconnect: options.disconnectNeverResolves === true ? stalls.disconnect.call : resolved,
+  };
+}
+
 /**
  * Answers connect, getLedgerIndex, autofill, account_objects, account_info, submit and tx with
  * plausible testnet data in the `xrpl` 4.7.0 shapes; records submissions and every node interaction.
@@ -294,10 +334,10 @@ export function createFakeXrplClientFactory(options: FakeNodeOptions = {}): Fake
     txReads: 0,
     nextId: 0,
   };
+  const stalls = { connect: stallOf(), disconnect: stallOf() };
 
   const handlers: Record<string, (...args: unknown[]) => unknown> = {
-    connect: async () => undefined,
-    disconnect: async () => undefined,
+    ...connectionHandlers(options, stalls),
     isConnected: () => true,
     getLedgerIndex: async () => {
       log.push("getLedgerIndex");
@@ -362,5 +402,7 @@ export function createFakeXrplClientFactory(options: FakeNodeOptions = {}): Fake
     blobs: state.blobs,
     log,
     holdNextLookup: () => holdOf(state),
+    stalledConnectReached: stalls.connect.reached,
+    stalledDisconnectReached: stalls.disconnect.reached,
   };
 }

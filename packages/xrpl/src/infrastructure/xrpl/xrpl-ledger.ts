@@ -141,7 +141,8 @@ async function engineResultOf(
 /**
  * The XRPL node of one submission (design D4) at `wsUrl`, or the `@x402/xrpl` default of the
  * network; it connects on its first request, abandons every request still in flight at the
- * submission's deadline (design D10) and signs with the wallet, whose seed stays here.
+ * submission's deadline (design D10), the connection's opening and closing included, and signs
+ * with the wallet, whose seed stays here.
  */
 export function createXrplLedger(
   cfg: XrplLedgerConfig,
@@ -158,11 +159,11 @@ export function createXrplLedger(
   };
   return {
     accountState: async (account) => {
-      await connected();
+      await bounded(connected());
       return accountStateOf(client, bounded, account);
     },
     validatedLedger: async () => {
-      await connected();
+      await bounded(connected());
       return bounded(client.getLedgerIndex());
     },
     sign: (tx) => {
@@ -170,13 +171,13 @@ export function createXrplLedger(
       return { blob: signed.tx_blob, hash: signed.hash };
     },
     submit: async (blob) => {
-      await connected();
+      await bounded(connected());
       return engineResultOf(client, bounded, blob);
     },
     lookup: async (hash, minLedger, maxLedger) => {
-      await connected();
+      await bounded(connected());
       return lookupOf(client, bounded, hash, minLedger, maxLedger);
     },
-    close: () => client.disconnect(),
+    close: () => bounded(client.disconnect()),
   };
 }

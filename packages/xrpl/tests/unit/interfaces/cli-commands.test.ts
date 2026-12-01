@@ -569,4 +569,37 @@ describe("XRPL CLI submit-payment", () => {
     expect(JSON.parse(out.join(""))).toMatchObject({ code: "payment-over-cap" });
     expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
   });
+
+  it("Submit command without a wallet", async () => {
+    const env = { CRIPTON_XRPL_SEND_MAX: "XRP=25", CRIPTON_XRPL_SEND_BUDGET: "XRP=100" };
+    const fetchSpy = refusingFetch();
+    const listed: string[] = [];
+    await main([], env, { stdout: () => {}, stderr: (t: string) => listed.push(t) });
+    expect(listed.join(""), "submit-payment is a command").toContain("submit-payment");
+    const out: string[] = [];
+
+    const code = await main(
+      [
+        "submit-payment",
+        "--from",
+        GATEHUB,
+        "--to",
+        DESTINATION,
+        "--asset",
+        RLUSD,
+        "--amount",
+        "1",
+        "--json",
+      ],
+      env,
+      { stdout: (t: string) => out.push(t), stderr: () => {} },
+    );
+
+    expect(JSON.parse(out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "wallet" },
+    });
+    expect(code).toBe(2);
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
 });

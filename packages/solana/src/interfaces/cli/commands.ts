@@ -1,5 +1,11 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
-import { submissionExitCode, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import {
+  optionNumber,
+  optionText,
+  submissionExitCode,
+  withoutUndefined,
+  type CliCommand,
+} from "@criptonlabs/agent-apis-core/cli";
 import type { SolanaAgentKit, SolanaSubmission, TransferIntent } from "../../index.js";
 import { solanaMcpOptions, startSolanaMcpServerWithKit } from "../mcp/server.js";
 import { submitWithSendLimits } from "../tools/registry.js";
@@ -20,20 +26,6 @@ function positional(args: Args, field: string): string {
     throw new CriptonValidationError(field, `${field} is required`);
   }
   return value;
-}
-
-function text(args: Args, name: string): string | undefined {
-  const value = args.values[name];
-  return typeof value === "string" ? value : undefined;
-}
-
-function num(args: Args, name: string): number | undefined {
-  const value = text(args, name);
-  return value === undefined ? undefined : Number(value);
-}
-
-function defined<R extends object>(value: object): R {
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as R;
 }
 
 function transferIntent(args: Args): TransferIntent {
@@ -215,13 +207,13 @@ export function solanaCommands(
         source: str,
       },
       async run(args, env) {
-        const query = defined<Parameters<SolanaAgentKit["data"]["paymentVerify"]>[0]>({
+        const query = withoutUndefined<Parameters<SolanaAgentKit["data"]["paymentVerify"]>[0]>({
           signature: required(args, "signature"),
           recipient: required(args, "recipient"),
           mint: required(args, "mint"),
           amount: required(args, "amount"),
-          reference: text(args, "reference"),
-          source: text(args, "source"),
+          reference: optionText(args, "reference"),
+          source: optionText(args, "source"),
         });
         return (await kitFactory(env).data.paymentVerify(query)).data;
       },
@@ -233,9 +225,11 @@ export function solanaCommands(
       positionals: 1,
       options: { "transaction-count": str, signatures: str },
       async run(args, env) {
-        const query = defined<NonNullable<Parameters<SolanaAgentKit["data"]["feeReadiness"]>[1]>>({
-          transactionCount: num(args, "transaction-count"),
-          signatures: num(args, "signatures"),
+        const query = withoutUndefined<
+          NonNullable<Parameters<SolanaAgentKit["data"]["feeReadiness"]>[1]>
+        >({
+          transactionCount: optionNumber(args, "transaction-count"),
+          signatures: optionNumber(args, "signatures"),
         });
         return (await kitFactory(env).data.feeReadiness(positional(args, "address"), query)).data;
       },

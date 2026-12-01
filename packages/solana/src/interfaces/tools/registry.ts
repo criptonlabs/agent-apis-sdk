@@ -1,5 +1,6 @@
 import {
   CriptonPaymentError,
+  CriptonValidationError,
   SIGNING_ANNOTATIONS,
   type KitResponse,
   type ToolDefinition,
@@ -152,11 +153,18 @@ function sendMaxOf(max: Readonly<Record<string, string>>, mint: string): string 
   return listed[1];
 }
 
-/** Submits `intent` with the configured send maximum of its mint (the submit tool, command and action). */
+/**
+ * Submits `intent` with the configured send maximum of its mint (the submit tool, command and
+ * action): without ready send limits the wallet is refused first, then the listing, then the use
+ * case (design D1).
+ */
 export function submitWithSendLimits(
   kit: SolanaAgentKit,
   intent: TransferIntent,
 ): Promise<SolanaSubmission> {
+  if (!kit.send.ready()) {
+    throw new CriptonValidationError("wallet", "A submission needs a configured wallet");
+  }
   return kit.submitTransfer(intent, { maxAmount: sendMaxOf(kit.send.max(), intent.mint) });
 }
 

@@ -97,11 +97,17 @@ interface Setup {
   key: ThrowawayKey;
 }
 
-/** A devnet kit whose throwaway key signs against the local fake RPC. */
-function walletKit(
+interface ConfigSetup {
+  config: SubmitKitConfig;
+  fake: FakeTransport;
+  key: ThrowawayKey;
+}
+
+/** The configuration of a devnet kit whose throwaway key signs against the local fake RPC. */
+function walletConfig(
   readiness: (address: string) => TransferReadinessResponse,
   extra: Pick<SubmitKitConfig, "send"> = {},
-): Setup {
+): ConfigSetup {
   const key = throwawayKey();
   const fake = api(readiness(key.address));
   const config: SubmitKitConfig = {
@@ -109,8 +115,25 @@ function walletKit(
     wallet: { key: key.base58, network: "devnet", rpcUrl: rpc.url },
     ...extra,
   };
-  const kit = createSolanaAgentKit(config) as SubmittingKit;
-  return { kit, fake, key };
+  return { config, fake, key };
+}
+
+/** A devnet kit whose throwaway key signs against the local fake RPC. */
+function walletKit(
+  readiness: (address: string) => TransferReadinessResponse,
+  extra: Pick<SubmitKitConfig, "send"> = {},
+): Setup {
+  const { config, ...setup } = walletConfig(readiness, extra);
+  return { kit: createSolanaAgentKit(config) as SubmittingKit, ...setup };
+}
+
+/** What `create` throws; its result when it throws nothing. */
+function thrownBy(create: () => unknown): unknown {
+  try {
+    return create();
+  } catch (error) {
+    return error;
+  }
 }
 
 /** The method does not exist before task 5.2: fail on this assertion, never on a TypeError. */
@@ -206,6 +229,42 @@ describe("submitTransfer: a maximum on every Solana submission", () => {
     expect((error as CriptonPaymentError).code).toBe("payment-over-cap");
     expect(fake.requests).toEqual([]);
     expectNothingSigned();
+  });
+});
+
+describe("createSolanaAgentKit: Solana send limits checked when the kit is created", () => {
+  it("Solana send maximum that is not a decimal", () => {
+    const { config, fake } = walletConfig((source) => solReadiness(source), {
+      send: { max: { SOL: "1e3" }, budget: { SOL: "2" } },
+    });
+
+    const error = thrownBy(() => createSolanaAgentKit(config));
+
+    expect(error, "kit creation raises").toBeInstanceOf(CriptonValidationError);
+    expect((error as CriptonValidationError).code).toBe("invalid-input");
+    expect((error as CriptonValidationError).field).toBe("send.max");
+    expect((error as CriptonValidationError).message, "the entry is not echoed").not.toContain(
+      "1e3",
+    );
+    expect(fake.requests, "no API request").toEqual([]);
+    expect(rpc.methods, "no RPC request").toEqual([]);
+  });
+
+  it("Solana send budget with an invalid mint", () => {
+    const { config, fake } = walletConfig((source) => solReadiness(source), {
+      send: { max: { SOL: "0.5" }, budget: { USDC: "10" } },
+    });
+
+    const error = thrownBy(() => createSolanaAgentKit(config));
+
+    expect(error, "kit creation raises").toBeInstanceOf(CriptonValidationError);
+    expect((error as CriptonValidationError).code).toBe("invalid-input");
+    expect((error as CriptonValidationError).field).toBe("send.budget");
+    expect((error as CriptonValidationError).message, "the entry is not echoed").not.toContain(
+      "USDC",
+    );
+    expect(fake.requests, "no API request").toEqual([]);
+    expect(rpc.methods, "no RPC request").toEqual([]);
   });
 });
 

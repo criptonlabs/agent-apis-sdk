@@ -42,7 +42,7 @@ export { buildPaymentConfig, readCommonEnv } from "./infrastructure/config/commo
 export type { CommonEnv } from "./infrastructure/config/common-env.js";
 export type { ToolAnnotations, ToolDefinition } from "./interfaces/tools/definition.js";
 export { SIGNING_ANNOTATIONS } from "./interfaces/tools/definition.js";
-export { parseSendLimits } from "./domain/send-limits.js";
+export { parseSendLimits, sendLimitsOf } from "./domain/send-limits.js";
 export type { SendLimitList } from "./domain/send-limits.js";
 export { SendLedger } from "./domain/send-ledger.js";
 export type { AssetSpend } from "./domain/send-ledger.js";

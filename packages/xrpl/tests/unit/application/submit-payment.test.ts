@@ -62,6 +62,10 @@ type SubmitKitConfig = Omit<XrplKitConfig, "wallet"> & {
 const GATEHUB = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
 const DESTINATION = "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
 const SOURCE_ASSET = `USD.${DESTINATION}`;
+const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+/** RLUSD with its 40-hex currency code in lower case, another accepted form of the same asset. */
+const RLUSD_LOWER_HEX =
+  "524c555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
 
 const META = {
   ledger_index: 104_200_050,
@@ -149,8 +153,13 @@ interface Setup {
   seed: string;
 }
 
-/** A testnet kit whose generated wallet signs on the fake XRPL client factory. */
-function walletKit(script: (address: string) => ApiScript, send?: XrplKitConfig["send"]): Setup {
+type WalletSetup = Omit<Setup, "kit"> & { config: SubmitKitConfig };
+
+/** The configuration of a testnet kit whose generated wallet signs on the fake XRPL client factory. */
+function walletConfig(
+  script: (address: string) => ApiScript,
+  send?: XrplKitConfig["send"],
+): WalletSetup {
   const wallet = Wallet.generate();
   const seed = wallet.seed as string;
   const address = wallet.classicAddress;
@@ -161,8 +170,28 @@ function walletKit(script: (address: string) => ApiScript, send?: XrplKitConfig[
     wallet: { seed, network: "testnet", clientFactory: node.factory },
     ...(send !== undefined ? { send } : {}),
   };
-  const kit = createXrplAgentKit(config) as SubmittingKit;
-  return { kit, fake, node, address, seed };
+  return { config, fake, node, address, seed };
+}
+
+/** A testnet kit whose generated wallet signs on the fake XRPL client factory. */
+function walletKit(script: (address: string) => ApiScript, send?: XrplKitConfig["send"]): Setup {
+  const { config, ...setup } = walletConfig(script, send);
+  return { kit: createXrplAgentKit(config) as SubmittingKit, ...setup };
+}
+
+/** What `create` throws, or what it returns when it throws nothing. */
+function thrownBy(create: () => unknown): unknown {
+  try {
+    return create();
+  } catch (error) {
+    return error;
+  }
+}
+
+function readinessRequests(fake: FakeTransport): number {
+  return fake.requests.filter((request) =>
+    new URL(request.url).pathname.endsWith("/payment-readiness"),
+  ).length;
 }
 
 function expectNoNodeRequest(node: FakeXrplClientFactory): void {
@@ -359,6 +388,50 @@ describe("submitPayment: cross-currency SendMax is bounded", () => {
     expect((error as CriptonPaymentError).reason).toBe("asset_not_listed");
     expect(fake.requests, "no API request").toEqual([]);
     expectNoNodeRequest(node);
+  });
+});
+
+describe("createXrplAgentKit: XRPL send limits checked when the kit is created", () => {
+  it("Send budget that is not a decimal", () => {
+    const { config, fake, node } = walletConfig((source) => ({ readiness: readiness(source) }), {
+      max: { XRP: "25" },
+      budget: { XRP: "abc" },
+    });
+
+    const error = thrownBy(() => createXrplAgentKit(config));
+
+    expect(error, "kit creation raises").toBeInstanceOf(CriptonValidationError);
+    expect((error as CriptonValidationError).code).toBe("invalid-input");
+    expect((error as CriptonValidationError).field).toBe("send.budget");
+    expect(fake.requests, "no API request").toEqual([]);
+    expectNoNodeRequest(node);
+  });
+
+  it("Send budget keyed in another form", async () => {
+    const { kit, fake, address } = walletKit(
+      (source) => ({
+        readiness: readiness(source, {
+          verdict: "not_ready",
+          reasons: ["destination_tag_required"],
+          asset: RLUSD,
+          amount: "1",
+        }),
+      }),
+      { budget: { [RLUSD_LOWER_HEX]: "50" } },
+    );
+    const sign = signSpy();
+    expectSubmitPayment(kit);
+
+    const error = await refusal(
+      kit,
+      { source: address, destination: DESTINATION, asset: RLUSD, amount: "1" },
+      { maxAmount: "10" },
+    );
+
+    expect(error).toBeInstanceOf(PaymentNotReadyError);
+    expect((error as PaymentNotReadyError).code).toBe("payment-not-ready");
+    expect(readinessRequests(fake), "exactly one payment readiness request").toBe(1);
+    expect(sign, "nothing is signed").not.toHaveBeenCalled();
   });
 });
 

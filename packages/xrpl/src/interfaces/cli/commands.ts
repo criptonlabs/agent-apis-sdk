@@ -1,5 +1,11 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
-import { submissionExitCode, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import {
+  optionNumber,
+  optionText,
+  submissionExitCode,
+  withoutUndefined,
+  type CliCommand,
+} from "@criptonlabs/agent-apis-core/cli";
 import type { XrplAgentKit } from "../../index.js";
 import type { XrplSubmission } from "../../domain/submission.js";
 import { startXrplMcpServerWithKit } from "../mcp/server.js";
@@ -7,13 +13,8 @@ import { submitWithSendLimits } from "../tools/registry.js";
 
 type Args = Parameters<CliCommand["run"]>[0];
 
-function text(args: Args, name: string): string | undefined {
-  const value = args.values[name];
-  return typeof value === "string" ? value : undefined;
-}
-
 function required(args: Args, name: string): string {
-  const value = text(args, name);
+  const value = optionText(args, name);
   if (value === undefined) {
     throw new CriptonValidationError(name, `--${name} is required`);
   }
@@ -28,18 +29,13 @@ function positional(args: Args, field: string): string {
   return value;
 }
 
-function num(args: Args, name: string): number | undefined {
-  const value = text(args, name);
-  return value === undefined ? undefined : Number(value);
-}
-
 /** A boolean flag: `true` when given, absent otherwise so the API default applies. */
 function flag(args: Args, name: string): true | undefined {
   return args.values[name] === true ? true : undefined;
 }
 
 function depthNum(args: Args): number | undefined {
-  const value = text(args, "depth");
+  const value = optionText(args, "depth");
   if (value !== undefined && !/^[0-9]+$/.test(value)) {
     throw new CriptonValidationError(
       "depth",
@@ -47,10 +43,6 @@ function depthNum(args: Args): number | undefined {
     );
   }
   return value === undefined ? undefined : Number(value);
-}
-
-function defined<R extends object>(value: object): R {
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as R;
 }
 
 const str = { type: "string" } as const;
@@ -125,16 +117,16 @@ const PAYMENT_FLAGS =
 
 /** The payment intent of `prepare-payment` and `submit-payment`. */
 function paymentIntent(args: Args): Parameters<XrplAgentKit["preparePayment"]>[0] {
-  return defined<Parameters<XrplAgentKit["preparePayment"]>[0]>({
+  return withoutUndefined<Parameters<XrplAgentKit["preparePayment"]>[0]>({
     source: required(args, "from"),
     destination: required(args, "to"),
     asset: required(args, "asset"),
     amount: required(args, "amount"),
-    destinationTag: num(args, "destination-tag"),
-    sourceAsset: text(args, "source-asset"),
-    sendMaxTolerancePct: text(args, "send-max-tolerance"),
-    feeTier: text(args, "fee-tier"),
-    maxFeeDrops: text(args, "max-fee"),
+    destinationTag: optionNumber(args, "destination-tag"),
+    sourceAsset: optionText(args, "source-asset"),
+    sendMaxTolerancePct: optionText(args, "send-max-tolerance"),
+    feeTier: optionText(args, "fee-tier"),
+    maxFeeDrops: optionText(args, "max-fee"),
   });
 }
 
@@ -207,13 +199,13 @@ export function xrplCommands(
         credentials: str,
       },
       async run(args, env) {
-        const query = defined<Parameters<XrplAgentKit["data"]["paymentReadiness"]>[0]>({
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["paymentReadiness"]>[0]>({
           source: required(args, "from"),
           destination: required(args, "to"),
-          asset: text(args, "asset"),
-          amount: text(args, "amount"),
-          destinationTag: num(args, "destination-tag"),
-          credentials: text(args, "credentials")?.split(","),
+          asset: optionText(args, "asset"),
+          amount: optionText(args, "amount"),
+          destinationTag: optionNumber(args, "destination-tag"),
+          credentials: optionText(args, "credentials")?.split(","),
         });
         return (await kitFactory(env).data.paymentReadiness(query)).data;
       },
@@ -232,12 +224,12 @@ export function xrplCommands(
       help: QUOTE_DEX_HELP,
       options: { base: str, quote: str, amount: str, depth: str, "max-slippage": str },
       async run(args, env) {
-        const input = defined<Parameters<XrplAgentKit["dexQuote"]>[0]>({
+        const input = withoutUndefined<Parameters<XrplAgentKit["dexQuote"]>[0]>({
           base: required(args, "base"),
           quote: required(args, "quote"),
           amount: required(args, "amount"),
           depth: depthNum(args),
-          maxSlippagePct: text(args, "max-slippage"),
+          maxSlippagePct: optionText(args, "max-slippage"),
         });
         return kitFactory(env).dexQuote(input);
       },
@@ -280,14 +272,14 @@ export function xrplCommands(
         "last-ledger-sequence": str,
       },
       async run(args, env) {
-        const query = defined<Parameters<XrplAgentKit["data"]["paymentVerify"]>[0]>({
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["paymentVerify"]>[0]>({
           hash: required(args, "hash"),
           destination: required(args, "destination"),
           asset: required(args, "asset"),
           amount: required(args, "amount"),
-          destinationTag: num(args, "destination-tag"),
-          source: text(args, "source"),
-          lastLedgerSequence: num(args, "last-ledger-sequence"),
+          destinationTag: optionNumber(args, "destination-tag"),
+          source: optionText(args, "source"),
+          lastLedgerSequence: optionNumber(args, "last-ledger-sequence"),
         });
         return (await kitFactory(env).data.paymentVerify(query)).data;
       },
@@ -306,13 +298,13 @@ export function xrplCommands(
         "destination-tag": str,
       },
       async run(args, env) {
-        const query = defined<Parameters<XrplAgentKit["data"]["x402Preflight"]>[0]>({
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["x402Preflight"]>[0]>({
           asset: required(args, "asset"),
-          issuer: text(args, "issuer"),
+          issuer: optionText(args, "issuer"),
           amount: required(args, "amount"),
           payTo: required(args, "pay-to"),
           payer: required(args, "payer"),
-          destinationTag: num(args, "destination-tag"),
+          destinationTag: optionNumber(args, "destination-tag"),
         });
         return (await kitFactory(env).data.x402Preflight(query)).data;
       },
@@ -334,9 +326,11 @@ export function xrplCommands(
       positionals: 1,
       options: { limit: str, marker: str },
       async run(args, env) {
-        const query = defined<NonNullable<Parameters<XrplAgentKit["data"]["accountOffers"]>[1]>>({
-          limit: num(args, "limit"),
-          marker: text(args, "marker"),
+        const query = withoutUndefined<
+          NonNullable<Parameters<XrplAgentKit["data"]["accountOffers"]>[1]>
+        >({
+          limit: optionNumber(args, "limit"),
+          marker: optionText(args, "marker"),
         });
         return (await kitFactory(env).data.accountOffers(positional(args, "address"), query)).data;
       },
@@ -363,9 +357,9 @@ export function xrplCommands(
       description: "Peg of a registry stablecoin: --asset [--against]",
       options: { asset: str, against: str },
       async run(args, env) {
-        const query = defined<Parameters<XrplAgentKit["data"]["metricsPeg"]>[0]>({
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["metricsPeg"]>[0]>({
           asset: required(args, "asset"),
-          against: text(args, "against"),
+          against: optionText(args, "against"),
         });
         return (await kitFactory(env).data.metricsPeg(query)).data;
       },
@@ -382,7 +376,7 @@ export function xrplCommands(
       description: "AMM against order book gap of a pair: --base --quote [--include-triangles]",
       options: { base: str, quote: str, "include-triangles": { type: "boolean" } },
       async run(args, env) {
-        const query = defined<Parameters<XrplAgentKit["data"]["metricsArbitrage"]>[0]>({
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["metricsArbitrage"]>[0]>({
           base: required(args, "base"),
           quote: required(args, "quote"),
           includeTriangles: flag(args, "include-triangles"),

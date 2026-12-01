@@ -398,4 +398,39 @@ describe("Solana CLI submit-transfer", () => {
       signature: sentSignature(setup.rpc),
     });
   });
+
+  it("Solana submit command without a wallet", async () => {
+    const env = { CRIPTON_SOLANA_SEND_MAX: "SOL=0.5", CRIPTON_SOLANA_SEND_BUDGET: "SOL=2" };
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("no network in tests"));
+    const listed: string[] = [];
+    await main([], env, { stdout: () => {}, stderr: (t: string) => listed.push(t) });
+    expect(listed.join(""), "submit-transfer is a command").toContain("submit-transfer");
+    const out: string[] = [];
+
+    const code = await main(
+      [
+        "submit-transfer",
+        "--from",
+        SOURCE,
+        "--to",
+        DESTINATION,
+        "--mint",
+        USDC_MINT,
+        "--amount",
+        "1",
+        "--json",
+      ],
+      env,
+      { stdout: (t: string) => out.push(t), stderr: () => {} },
+    );
+
+    expect(JSON.parse(out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "wallet" },
+    });
+    expect(code).toBe(2);
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
 });

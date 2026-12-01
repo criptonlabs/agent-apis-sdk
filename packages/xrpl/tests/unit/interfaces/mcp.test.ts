@@ -231,6 +231,10 @@ describe("XRPL MCP server", () => {
 
     expect(outcome.failed, "the call fails").toBe(true);
     expect(outcome.text, "the failure names side").toContain("side");
+    expect(
+      outcome.text,
+      "the input schema refuses it: the kit's own invalid-input problem would mean the handler ran",
+    ).not.toContain("invalid-input");
     expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
   });
 
