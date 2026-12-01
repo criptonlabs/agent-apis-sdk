@@ -49,22 +49,22 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@x402/core": "~2.30.0",
+    "@x402/core": "~2.32.0",
     "big.js": "^7.0.1",
-    "zod": "^4.3.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@elizaos/core": "^1.7.2",
-    "@mastra/core": "^1.78.0",
-    "@modelcontextprotocol/server": "^2.3.1",
+    "@mastra/core": "^1.86.0",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@types/big.js": "^7.0.0",
-    "ai": "^7.0.0"
+    "ai": "^7.0.185"
   },
   "peerDependencies": {
     "@elizaos/core": "^1.7.2",
-    "@mastra/core": "^1.78.0",
-    "@modelcontextprotocol/server": "^2.3.1",
-    "ai": "^7.0.0"
+    "@mastra/core": "^1.86.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ai": "^7.0.185"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/server": {
