@@ -1,5 +1,20 @@
 # @criptonlabs/agent-apis-solana
 
+## 0.1.0
+
+### Minor Changes
+
+- 75d804d: The kits cover the new API 0.27 routes. XRPL: 13 new operations, tools and CLI commands for address kind, stablecoin, MPT issuance, payment verify, x402 preflight, domain eligibility, account offers and commitments, metrics pressure, peg, FX basis, arbitrage and liquidity stress, with local input checks before any request. Solana: 6 new operations, tools and CLI commands for address kind, stablecoin, payment verify, fee readiness, token hygiene and x402 preflight, with local input checks; transfer readiness and preparation now refuse a `destination` equal to `source` and a SOL amount above the u64 maximum before any request (the API already answered 400). Payment verify and x402 preflight run only when called, never on their own.
+- 37de408: The kits can now deliver a payment from an intent, opt-in and capped. Core: per-asset send limit lists, a per-asset send budget, a submission guard that signs at most once and turns every outcome after signing into a result (an uncertain one is `pending` with its hash or signature, never re-signed), destructive annotations for signing tools, and CLI exit codes for submission outcomes. XRPL: `submitPayment`, the `xrpl_submit_payment` tool, the `submit-payment` command and the `SUBMIT_XRPL_PAYMENT` action run readiness, build, sign with the payer key, submit and confirm against the node; they exist only when `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET` are both set. Solana: `submitTransfer`, the `solana_submit_transfer` tool, the `submit-transfer` command and the `SUBMIT_SOLANA_TRANSFER` action do the same under `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET`. An asset without a listed maximum is never sent. Existing operations and outputs are unchanged, except that the ElizaOS plugin descriptions of both kits now mention the opt-in submission (and the submit tools ask for approval in the AI SDK and Mastra maps).
+
+### Patch Changes
+
+- 95e4e85: Dependencies updated to their latest stable versions: `@x402/*` 2.32.0 and `zod` 4.6. The optional peer floors are now `@mastra/core` ^1.86.0, `ai` ^7.0.185, `@modelcontextprotocol/server` ^2.4.0 and, for the Solana kit, `@x402/extensions` ~2.32.0, the versions the suites run against. `@solana/kit` stays 8.6.0 and `xrpl` 4.7.0, the latest versions `@x402/svm` and `@x402/xrpl` support. Security advisories in the development tooling (`vite-plus`, `cross-spawn`, `hono`) are resolved.
+- Updated dependencies [95e4e85]
+- Updated dependencies [37de408]
+- Updated dependencies [5b79c01]
+  - @criptonlabs/agent-apis-core@0.1.0
+
 ## 0.0.2
 
 ### Patch Changes
