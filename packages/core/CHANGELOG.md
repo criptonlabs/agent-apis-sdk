@@ -1,5 +1,16 @@
 # @criptonlabs/agent-apis-core
 
+## 0.1.0
+
+### Minor Changes
+
+- 37de408: The kits can now deliver a payment from an intent, opt-in and capped. Core: per-asset send limit lists, a per-asset send budget, a submission guard that signs at most once and turns every outcome after signing into a result (an uncertain one is `pending` with its hash or signature, never re-signed), destructive annotations for signing tools, and CLI exit codes for submission outcomes. XRPL: `submitPayment`, the `xrpl_submit_payment` tool, the `submit-payment` command and the `SUBMIT_XRPL_PAYMENT` action run readiness, build, sign with the payer key, submit and confirm against the node; they exist only when `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET` are both set. Solana: `submitTransfer`, the `solana_submit_transfer` tool, the `submit-transfer` command and the `SUBMIT_SOLANA_TRANSFER` action do the same under `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET`. An asset without a listed maximum is never sent. Existing operations and outputs are unchanged, except that the ElizaOS plugin descriptions of both kits now mention the opt-in submission (and the submit tools ask for approval in the AI SDK and Mastra maps).
+- 5b79c01: Concurrent XRPL payments no longer collide. Core: the `X402Payer` port gains an optional `exclusive` section that the paid flow (per-call payments and top-ups) runs signing and the paid retry inside, and a new payment error code `payment-busy` for a payment that could not start. XRPL: payments of one wallet and network are signed one at a time per process, and a payment that waits more than 20 seconds fails with `payment-busy`, unsigned and not charged.
+
+### Patch Changes
+
+- 95e4e85: Dependencies updated to their latest stable versions: `@x402/*` 2.32.0 and `zod` 4.6. The optional peer floors are now `@mastra/core` ^1.86.0, `ai` ^7.0.185, `@modelcontextprotocol/server` ^2.4.0 and, for the Solana kit, `@x402/extensions` ~2.32.0, the versions the suites run against. `@solana/kit` stays 8.6.0 and `xrpl` 4.7.0, the latest versions `@x402/svm` and `@x402/xrpl` support. Security advisories in the development tooling (`vite-plus`, `cross-spawn`, `hono`) are resolved.
+
 ## 0.0.2
 
 ### Patch Changes
