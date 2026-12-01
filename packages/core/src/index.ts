@@ -32,6 +32,7 @@ export type {
   PriceIndex,
   PriceIndexEntry,
   RotationResult,
+  Sleeper,
   TopupRequest,
   TopupResult,
   Transport,
@@ -40,6 +41,13 @@ export type {
 export { buildPaymentConfig, readCommonEnv } from "./infrastructure/config/common-env.js";
 export type { CommonEnv } from "./infrastructure/config/common-env.js";
 export type { ToolAnnotations, ToolDefinition } from "./interfaces/tools/definition.js";
+export { SIGNING_ANNOTATIONS } from "./interfaces/tools/definition.js";
+export { parseSendLimits } from "./domain/send-limits.js";
+export type { SendLimitList } from "./domain/send-limits.js";
+export { SendLedger } from "./domain/send-ledger.js";
+export type { AssetSpend } from "./domain/send-ledger.js";
+export { guardedSubmission } from "./application/submission.js";
+export type { SubmissionStatus, SubmissionSteps } from "./application/submission.js";
 export type { CliReveal } from "./interfaces/cli/runner.js";
 export {
   add,

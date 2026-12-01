@@ -7,7 +7,7 @@
 [![types](https://img.shields.io/badge/types-included-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/xrpl)
 [![XRP Ledger](https://img.shields.io/badge/XRP_Ledger-RLUSD-23292F?style=flat-square&logo=xrp&logoColor=white)](https://xrpl.org)
 
-Typed client and agent tools for the XRP Ledger endpoints of the hosted Criptonlabs Agent APIs (https://api.criptonlabs.com). It answers pre-transaction questions (fees, readiness, liquidity, paths) before an agent builds or submits a transaction. It never signs or submits a transaction for your own transfers.
+Typed client and agent tools for the XRP Ledger endpoints of the hosted Criptonlabs Agent APIs (https://api.criptonlabs.com). It answers pre-transaction questions (fees, readiness, liquidity, paths) before an agent builds or submits a transaction. Payment preparation never signs or submits; only `xrpl_submit_payment` signs and submits a payment, and only when a wallet and both send limits (`CRIPTON_XRPL_SEND_MAX`, `CRIPTON_XRPL_SEND_BUDGET`) are configured.
 
 ## Status
 
@@ -38,25 +38,27 @@ const prepared = await kit.preparePayment({
   amount: "10",
   destinationTag: 12345, // Bitstamp requires a destination tag
 });
-// `prepared` holds an unsigned Payment; the kit never signs or submits it.
+// `prepared` holds an unsigned Payment; preparation never signs or submits it.
 ```
 
 Other methods: `kit.data.*` (one per `/v1/xrpl/*` route), `kit.dexQuote`, `kit.priceOf(resource)`, `kit.prices()` (the price index), `kit.spent()` and `kit.credits` (prepaid credits, see below).
 
 ## Configuration
 
-| Variable                  | Default                       | Meaning                                                |
-| ------------------------- | ----------------------------- | ------------------------------------------------------ |
-| `CRIPTON_API_URL`         | `https://api.criptonlabs.com` | API base URL (must be a valid URL).                    |
-| `CRIPTON_TIER`            | `free`                        | `free` or `pro`.                                       |
-| `CRIPTON_MAX_PER_CALL`    | unset                         | Per-call spend cap, decimal string. Mandatory to pay.  |
-| `CRIPTON_SESSION_BUDGET`  | unset                         | Optional cap on the total spent in a session, decimal. |
-| `CRIPTON_XRPL_PAYER_SEED` | unset                         | XRPL seed that signs x402 payments. Environment only.  |
-| `CRIPTON_XRPL_NETWORK`    | `mainnet`                     | `mainnet` or `testnet`.                                |
-| `CRIPTON_XRPL_WS_URL`     | unset                         | Optional XRPL WebSocket URL used while paying.         |
-| `CRIPTON_CREDITS_TOKEN`   | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`.    |
-| `CRIPTON_TOPUP_BUDGET`    | unset                         | Solana only; the XRPL kit ignores it.                  |
-| `CRIPTON_TOPUP_MAX`       | unset                         | Solana only; the XRPL kit ignores it.                  |
+| Variable                   | Default                       | Meaning                                                                 |
+| -------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| `CRIPTON_API_URL`          | `https://api.criptonlabs.com` | API base URL (must be a valid URL).                                     |
+| `CRIPTON_TIER`             | `free`                        | `free` or `pro`.                                                        |
+| `CRIPTON_MAX_PER_CALL`     | unset                         | Per-call spend cap, decimal string. Mandatory to pay.                   |
+| `CRIPTON_SESSION_BUDGET`   | unset                         | Optional cap on the total spent in a session, decimal.                  |
+| `CRIPTON_XRPL_PAYER_SEED`  | unset                         | XRPL seed that signs x402 payments. Environment only.                   |
+| `CRIPTON_XRPL_NETWORK`     | `mainnet`                     | `mainnet` or `testnet`.                                                 |
+| `CRIPTON_XRPL_WS_URL`      | unset                         | Optional XRPL WebSocket URL used for x402 payments and for submissions. |
+| `CRIPTON_XRPL_SEND_MAX`    | unset                         | Per-payment send maximum per asset (`ASSET=amount,...`).                |
+| `CRIPTON_XRPL_SEND_BUDGET` | unset                         | Send budget per asset for the process, same format.                     |
+| `CRIPTON_CREDITS_TOKEN`    | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`.                     |
+| `CRIPTON_TOPUP_BUDGET`     | unset                         | Solana only; the XRPL kit ignores it.                                   |
+| `CRIPTON_TOPUP_MAX`        | unset                         | Solana only; the XRPL kit ignores it.                                   |
 
 Payment is enabled only when both `CRIPTON_XRPL_PAYER_SEED` and `CRIPTON_MAX_PER_CALL` are set. `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` are Solana settings (the per-purchase maximum of `solana_credits_topup` and the cap on a process's Solana top-ups) and the XRPL kit ignores them; the core still checks that they are set together or not at all. The XRPL purchase limits are `--max` in the CLI, and `maxAmount` with `credits.topupBudget` in code. An invalid value fails with an `invalid-input` error that names the variable, never its value.
 
@@ -64,23 +66,24 @@ Payment is enabled only when both `CRIPTON_XRPL_PAYER_SEED` and `CRIPTON_MAX_PER
 
 Assets are written `"XRP"` or `"CODE.issuer"`: `CODE` is a case-sensitive 3-character code (`usd` and `USD` are different tokens) or a 40-hex code, and `issuer` is a classic XRPL address, for example `USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B`. A longer code such as RLUSD is written in its 40-hex form: `524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De`. Amounts are decimal strings. Every response carries `meta` (`ledger_index`, which may be `null`; `ledger_state`, `as_of`, `age_seconds`, `cache`, `stale`).
 
-| Tool                        | Returns                                                                                               | Main inputs                                                                                                                       |
-| --------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `xrpl_fee`                  | Fee tiers (economy, standard, priority) in drops and the congestion band                              | none                                                                                                                              |
-| `xrpl_network_health`       | Status (ok, degraded, down or unknown), latest ledger index and per-node probe results                | none                                                                                                                              |
-| `xrpl_latest_ledger`        | Latest validated ledger: index, hash, close time                                                      | none                                                                                                                              |
-| `xrpl_orderbook`            | Funded order book (bids and asks with funded liquidity)                                               | `base`, `quote`, `depth?`, `domain?`                                                                                              |
-| `xrpl_slippage`             | Estimated slippage of buying or selling the base amount on the order book and the AMM, and best venue | `base`, `quote`, `amount`, `depth?`, `side?`, `domain?`                                                                           |
-| `xrpl_amm`                  | AMM pool of a pair: the two reserves and the trading fee (`trading_fee_pct`)                          | `a`, `b`                                                                                                                          |
-| `xrpl_account_summary`      | XRP balance, sequence, owner count, transfer fee percent (`transfer_fee_pct`) and trust lines         | `address`                                                                                                                         |
-| `xrpl_account_lines`        | Trust lines of an account, paginated with a marker                                                    | `address`, `limit?`, `peer?`, `marker?`                                                                                           |
-| `xrpl_account_transactions` | Recent transactions of an account, paginated with a marker                                            | `address`, `limit?`, `marker?`                                                                                                    |
-| `xrpl_token`                | Issuer, currency, transfer fee, freeze and authorization flags, domain, obligations                   | `asset`                                                                                                                           |
-| `xrpl_payment_readiness`    | Verdict on whether a payment can succeed (trust line, reserve, destination rules), reasons            | `source`, `destination`, `asset?`, `amount?`, `destinationTag?`, `credentials?`                                                   |
-| `xrpl_paths`                | Multi-hop payment paths with the source amount needed (can take up to about 25 s)                     | `source`, `destination`, `asset`, `amount`, `sendMaxAsset?`, `sendMax?`, `sourceAssets?`                                          |
-| `xrpl_prepare_payment`      | Unsigned `Payment` after readiness check, path search and fee choice; never signs or submits          | `source`, `destination`, `asset`, `amount`, `destinationTag?`, `sourceAsset?`, `sendMaxTolerancePct?`, `feeTier?`, `maxFeeDrops?` |
-| `xrpl_dex_quote`            | Filled amount, average price, slippage and best venue; refuses above the slippage limit               | `base`, `quote`, `amount`, `depth?`, `maxSlippagePct?`                                                                            |
-| `xrpl_credits_status`       | Whether a credit token is configured, last known balance, top-up spend; no request, no token          | none                                                                                                                              |
+| Tool                        | Returns                                                                                                                                  | Main inputs                                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `xrpl_fee`                  | Fee tiers (economy, standard, priority) in drops and the congestion band                                                                 | none                                                                                                                              |
+| `xrpl_network_health`       | Status (ok, degraded, down or unknown), latest ledger index and per-node probe results                                                   | none                                                                                                                              |
+| `xrpl_latest_ledger`        | Latest validated ledger: index, hash, close time                                                                                         | none                                                                                                                              |
+| `xrpl_orderbook`            | Funded order book (bids and asks with funded liquidity)                                                                                  | `base`, `quote`, `depth?`, `domain?`                                                                                              |
+| `xrpl_slippage`             | Estimated slippage of buying or selling the base amount on the order book and the AMM, and best venue                                    | `base`, `quote`, `amount`, `depth?`, `side?`, `domain?`                                                                           |
+| `xrpl_amm`                  | AMM pool of a pair: the two reserves and the trading fee (`trading_fee_pct`)                                                             | `a`, `b`                                                                                                                          |
+| `xrpl_account_summary`      | XRP balance, sequence, owner count, transfer fee percent (`transfer_fee_pct`) and trust lines                                            | `address`                                                                                                                         |
+| `xrpl_account_lines`        | Trust lines of an account, paginated with a marker                                                                                       | `address`, `limit?`, `peer?`, `marker?`                                                                                           |
+| `xrpl_account_transactions` | Recent transactions of an account, paginated with a marker                                                                               | `address`, `limit?`, `marker?`                                                                                                    |
+| `xrpl_token`                | Issuer, currency, transfer fee, freeze and authorization flags, domain, obligations                                                      | `asset`                                                                                                                           |
+| `xrpl_payment_readiness`    | Verdict on whether a payment can succeed (trust line, reserve, destination rules), reasons                                               | `source`, `destination`, `asset?`, `amount?`, `destinationTag?`, `credentials?`                                                   |
+| `xrpl_paths`                | Multi-hop payment paths with the source amount needed (can take up to about 25 s)                                                        | `source`, `destination`, `asset`, `amount`, `sendMaxAsset?`, `sendMax?`, `sourceAssets?`                                          |
+| `xrpl_prepare_payment`      | Unsigned `Payment` after readiness check, path search and fee choice; never signs or submits                                             | `source`, `destination`, `asset`, `amount`, `destinationTag?`, `sourceAsset?`, `sendMaxTolerancePct?`, `feeTier?`, `maxFeeDrops?` |
+| `xrpl_dex_quote`            | Filled amount, average price, slippage and best venue; refuses above the slippage limit                                                  | `base`, `quote`, `amount`, `depth?`, `maxSlippagePct?`                                                                            |
+| `xrpl_credits_status`       | Whether a credit token is configured, last known balance, top-up spend; no request, no token                                             | none                                                                                                                              |
+| `xrpl_submit_payment`       | Opt-in: signs and submits a payment from the configured wallet and returns its outcome (see [Submitting payments](#submitting-payments)) | `source`, `destination`, `asset`, `amount`, `destinationTag?`, `sourceAsset?`, `sendMaxTolerancePct?`, `feeTier?`, `maxFeeDrops?` |
 
 `depth` is an integer from 1 to 9007199254740991; the API serves it in buckets of 10, 50 or 100 levels per side, reported as `depth_effective`. `side` is `buy` (the API default) or `sell`. `domain` is a PermissionedDomain id (64 hex characters) that reads that domain's permissioned order book instead of the open book; slippage then does not read the AMM. The `asset` of `xrpl_payment_readiness` and `xrpl_payment_verify` (and only those inputs) also accepts a 48-hex MPT issuance id, for example `0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47`, with `amount` in whole base units. `credentials` is a list of 1 to 8 distinct credential entry ids (64 hex characters each) that the readiness `deposit_authorized` check reads. `sendMaxTolerancePct` is required for cross-currency payments.
 
@@ -137,6 +140,7 @@ The kit calls `xrpl_payment_verify` and `xrpl_x402_preflight` only when asked an
 | `metrics-arbitrage --base --quote [--include-triangles]`                                                                    | AMM against order book gap                                |
 | `metrics-liquidity-stress --asset`                                                                                          | Liquidity stress of a registry stablecoin                 |
 | `topup <bundle> --max <amount>`                                                                                             | Buy a prepaid credit bundle                               |
+| `submit-payment --from --to --asset --amount [--destination-tag --source-asset --send-max-tolerance --fee-tier --max-fee]`  | Sign and submit a payment (only with the send limits)     |
 | `credits`                                                                                                                   | Credit status                                             |
 
 `topup` prints the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (drops for XRP). An API verdict, such as a preflight `block` or a verify `underpaid`, is printed as data with exit code 0.
@@ -184,7 +188,7 @@ import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
 const tools = createCriptonXrplTools(); // pass to generateText({ tools, ... })
 ```
 
-The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`).
+The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`), plus `SUBMIT_XRPL_PAYMENT` when the kit has a wallet and both send limits (the default `criptonXrplPlugin` reads them from the environment when it loads).
 
 ## Payments and spend limits
 
@@ -234,6 +238,22 @@ const bought = await kit.credits.topup({ bundle: "<bundle-id>", maxAmount: "<max
 - A credit token is shown once: `kit.credits.topup` returns it (serialized results show `[redacted]`) and the CLI `topup` prints it once. Store it in `CRIPTON_CREDITS_TOKEN` right away. An XRPL wallet cannot recover a lost credit token (there is no token rotation on XRPL).
 - When the API cannot confirm a purchase's settlement it answers `payment-settlement-failed` with a provisional token; the CLI prints it once, and it becomes valid only if the payment is reconciled.
 - No tool buys credits in the XRPL kit. Top-ups happen only through the programmatic `kit.credits.topup` and the CLI `topup` command.
+
+## Submitting payments
+
+- `xrpl_submit_payment` signs and sends a payment from the configured wallet only: its `source` must be the address of `CRIPTON_XRPL_PAYER_SEED`. It takes the inputs of `xrpl_prepare_payment`; in one call it checks readiness again, builds the transaction itself, signs it once, submits it to the XRPL node and waits for the outcome. The CLI command `submit-payment`, the ElizaOS action `SUBMIT_XRPL_PAYMENT` and the programmatic `kit.submitPayment(intent, { maxAmount, maxSendMax? })` do the same.
+- The tool and the action exist only with a wallet and both `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET`, which are set together or not at all; the command exists only when both are set. Each is a comma list of `ASSET=amount`, the asset written `XRP` or `CODE.issuer` (a case-sensitive 3-character code or a 40-hex code; an MPT issuance id is refused), for example `CRIPTON_XRPL_SEND_MAX=XRP=25,524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=10` and `CRIPTON_XRPL_SEND_BUDGET=XRP=100,524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=50`. They are your own caps, not prices.
+- `CRIPTON_XRPL_SEND_MAX` is the most one payment may deliver in each asset; for a cross-currency payment the source asset's entry also bounds `SendMax`. `CRIPTON_XRPL_SEND_BUDGET` caps the total the process sends in each asset: `confirmed` and `pending` payments count, `failed`, `expired` and `rejected` ones are released, and fees never count. Once spent, a payment is refused before it is signed (a same-asset payment before it is even prepared).
+- An asset that `CRIPTON_XRPL_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with its `status`, `hash` and `lastLedgerSequence`:
+  - `confirmed`: validated with `tesSUCCESS`; `delivered` is what the destination received.
+  - `failed`: validated with another result (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: the node searched its full history past `lastLedgerSequence` without finding it; it can no longer enter a ledger.
+  - `rejected`: the node refused it on submission with a `tem` code; it never enters a ledger.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the hash after `lastLedgerSequence`, or call verify on request.
+- The kit never verifies on its own: `xrpl_payment_verify` runs only when asked, with the outcome's hash, destination, asset and amount.
+- Submissions and paid calls from one wallet take turns on the account in a process, so they never share a sequence.
+- CLI exit codes of `submit-payment`: 0 for `confirmed`, 3 for `failed`, `expired` and `rejected`, 5 for `pending`; the outcome is printed in every case.
 
 ## Errors
 

@@ -6,6 +6,7 @@ interface MastraToolsModule {
     id: string;
     description: string;
     inputSchema: unknown;
+    requireApproval?: boolean;
     execute: (inputData: unknown) => Promise<unknown>;
   }): unknown;
 }
@@ -21,6 +22,8 @@ export async function toMastraTools(
       id: tool.name,
       description: tool.description,
       inputSchema: tool.inputSchema,
+      // A tool that signs and sends a transaction asks the user first; others keep Mastra's default.
+      ...(tool.annotations.destructiveHint ? { requireApproval: true } : {}),
       execute: async (inputData) => tool.run(inputData),
     });
   }

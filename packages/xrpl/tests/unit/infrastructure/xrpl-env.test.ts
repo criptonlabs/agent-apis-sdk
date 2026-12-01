@@ -1,3 +1,4 @@
+import { CriptonValidationError } from "@criptonlabs/agent-apis-core";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { Wallet } from "xrpl";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,6 +7,22 @@ import { challenge, xrplOption } from "../../../../core/tests/support/x402-fixtu
 import { readXrplEnv } from "../../../src/infrastructure/config/xrpl-env.js";
 import { createXrplAgentKit } from "../../../src/index.js";
 import { createXrplMcpServer } from "../../../src/interfaces/mcp/server.js";
+import { RLUSD } from "../../support/interface-kit.js";
+
+/** The error `read` raises, or undefined when it returns. */
+function raisedBy(read: () => unknown): unknown {
+  try {
+    read();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+function expectInvalidInput(error: unknown, field: string): void {
+  expect(error, `an invalid-input error naming ${field}`).toBeInstanceOf(CriptonValidationError);
+  expect(error).toMatchObject({ code: "invalid-input", field });
+}
 
 describe("readXrplEnv", () => {
   it("Seed without a cap", async () => {
@@ -65,5 +82,33 @@ describe("readXrplEnv", () => {
       CRIPTON_TOPUP_BUDGET: "5",
     });
     expect(config.credits?.topupBudget).toBeUndefined();
+  });
+
+  it("Send maximum without a send budget", () => {
+    const error = raisedBy(() => readXrplEnv({ CRIPTON_XRPL_SEND_MAX: "XRP=25" }));
+    expectInvalidInput(error, "CRIPTON_XRPL_SEND_BUDGET");
+  });
+
+  it("Send limit with an asset outside the grammar", () => {
+    const error = raisedBy(() =>
+      readXrplEnv({
+        CRIPTON_XRPL_SEND_MAX: "RLUSD.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=10",
+        CRIPTON_XRPL_SEND_BUDGET: "XRP=100",
+      }),
+    );
+    expectInvalidInput(error, "CRIPTON_XRPL_SEND_MAX");
+  });
+
+  it("Send limits read from the environment", () => {
+    const seed = Wallet.generate().seed as string;
+    const config = readXrplEnv({
+      CRIPTON_XRPL_PAYER_SEED: seed,
+      CRIPTON_XRPL_SEND_MAX: `XRP=25,${RLUSD}=10`,
+      CRIPTON_XRPL_SEND_BUDGET: `XRP=100,${RLUSD}=50`,
+    });
+    expect(config.send).toEqual({
+      max: { XRP: "25", [RLUSD]: "10" },
+      budget: { XRP: "100", [RLUSD]: "50" },
+    });
   });
 });

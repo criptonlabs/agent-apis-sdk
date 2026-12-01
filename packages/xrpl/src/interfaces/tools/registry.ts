@@ -1,6 +1,17 @@
-import type { KitResponse, ToolDefinition } from "@criptonlabs/agent-apis-core";
+import {
+  CriptonPaymentError,
+  SIGNING_ANNOTATIONS,
+  type KitResponse,
+  type ToolDefinition,
+} from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type { XrplAgentKit } from "../../index.js";
+import type { PaymentIntent } from "../../domain/prepared-payment.js";
+import {
+  sendAssetKey,
+  type PaymentSubmitLimits,
+  type XrplSubmission,
+} from "../../domain/submission.js";
 import { LINES_LIMIT, OFFERS_LIMIT, TX_LIMIT } from "../../infrastructure/http/xrpl-client.js";
 
 const ANNOTATIONS = {
@@ -58,6 +69,67 @@ function define<S extends z.ZodType>(
     annotations: ANNOTATIONS,
     run: (input) => run(schema.parse(input)),
   };
+}
+
+/** The inputs of `xrpl_prepare_payment`, which `xrpl_submit_payment` takes unchanged (design D12). */
+const paymentInput = z.object({
+  source: address("Sending account"),
+  destination: address("Receiving account"),
+  asset: asset("Asset the destination receives"),
+  amount: amount("Amount the destination receives"),
+  destinationTag: z.number().int().optional().describe("Destination tag, 0 to 4294967295."),
+  sourceAsset: asset("Asset to spend for a cross-currency payment").optional(),
+  sendMaxTolerancePct: z
+    .string()
+    .optional()
+    .describe("Percent margin over the quoted source amount; required for cross-currency."),
+  feeTier: z.enum(["economy", "standard", "priority"]).optional(),
+  maxFeeDrops: z.string().optional().describe("Refuse when the fee exceeds these drops."),
+});
+
+/**
+ * The configured send maximum of `asset`, the asset and the listed keys compared normalized
+ * (design D12); an asset without one is refused as the core ledger refuses it, before any request.
+ */
+function sendMaxOf(max: Readonly<Record<string, string>>, field: string, asset: string): string {
+  const key = sendAssetKey(field, asset);
+  const listed = Object.entries(max).find(([entry]) => sendAssetKey("send.max", entry) === key);
+  if (listed === undefined) {
+    throw new CriptonPaymentError("payment-over-cap", [], { reason: "asset_not_listed" });
+  }
+  return listed[1];
+}
+
+/** The submission limits from `kit.send.max()`: the delivered asset's, and the source asset's when cross-currency. */
+function submitLimitsOf(kit: XrplAgentKit, intent: PaymentIntent): PaymentSubmitLimits {
+  const max = kit.send.max();
+  const maxAmount = sendMaxOf(max, "asset", intent.asset);
+  const { sourceAsset } = intent;
+  if (sourceAsset === undefined || sourceAsset === intent.asset) return { maxAmount };
+  return { maxAmount, maxSendMax: sendMaxOf(max, "sourceAsset", sourceAsset) };
+}
+
+/** Submits `intent` with the configured send maxima (the submit tool, command and action). */
+export function submitWithSendLimits(
+  kit: XrplAgentKit,
+  intent: PaymentIntent,
+): Promise<XrplSubmission> {
+  return kit.submitPayment(intent, submitLimitsOf(kit, intent));
+}
+
+/** `xrpl_submit_payment`, listed only when the kit's send limits are ready (design D12). */
+function submitTool(kit: XrplAgentKit): ToolDefinition<unknown, unknown>[] {
+  if (!kit.send.ready()) return [];
+  return [
+    {
+      name: "xrpl_submit_payment",
+      description:
+        "Signs and submits an XRPL Payment from the configured wallet (source must be its address): checks readiness, finds a path for cross-currency payments, chooses a fee, signs once and waits for the node. Exists only with a wallet, CRIPTON_XRPL_SEND_MAX and CRIPTON_XRPL_SEND_BUDGET; an asset without a send maximum is never sent. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+      inputSchema: paymentInput,
+      annotations: SIGNING_ANNOTATIONS,
+      run: async (input) => submitWithSendLimits(kit, strip(paymentInput.parse(input))),
+    },
+  ];
 }
 
 const empty = z.object({});
@@ -201,20 +273,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_prepare_payment",
       "Builds an unsigned XRPL Payment transaction after checking readiness, finding a path for cross-currency payments and choosing a fee. Never signs or submits. Read-only.",
-      z.object({
-        source: address("Sending account"),
-        destination: address("Receiving account"),
-        asset: asset("Asset the destination receives"),
-        amount: amount("Amount the destination receives"),
-        destinationTag: z.number().int().optional().describe("Destination tag, 0 to 4294967295."),
-        sourceAsset: asset("Asset to spend for a cross-currency payment").optional(),
-        sendMaxTolerancePct: z
-          .string()
-          .optional()
-          .describe("Percent margin over the quoted source amount; required for cross-currency."),
-        feeTier: z.enum(["economy", "standard", "priority"]).optional(),
-        maxFeeDrops: z.string().optional().describe("Refuse when the fee exceeds these drops."),
-      }),
+      paymentInput,
       async (i) => kit.preparePayment(strip(i)),
     ),
     define(
@@ -395,5 +454,6 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
         topupSpent: kit.credits.topupSpent(),
       }),
     ),
+    ...submitTool(kit),
   ];
 }

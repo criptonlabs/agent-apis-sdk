@@ -7,6 +7,7 @@ import {
   type AccountMeta,
   type Address,
   type Instruction,
+  type TransactionSigner,
 } from "@solana/kit";
 import { getTransferSolInstruction } from "@solana-program/system";
 import {
@@ -34,10 +35,13 @@ function toPrepared(instruction: Instruction): PreparedInstruction {
   };
 }
 
-function solInstructions(plan: Extract<TransferPlan, { kind: "sol" }>): Instruction[] {
+function solInstructions(
+  plan: Extract<TransferPlan, { kind: "sol" }>,
+  authority: TransactionSigner,
+): Instruction[] {
   return [
     getTransferSolInstruction({
-      source: createNoopSigner(address(plan.source)),
+      source: authority,
       destination: address(plan.destination),
       amount: BigInt(plan.lamports),
     }),
@@ -49,9 +53,8 @@ async function ataOf(mint: Address, owner: Address, tokenProgram: Address): Prom
   return pda;
 }
 
-async function splInstructions(plan: SplPlan): Promise<Instruction[]> {
+async function splInstructions(plan: SplPlan, owner: TransactionSigner): Promise<Instruction[]> {
   const mint = address(plan.mint);
-  const owner = createNoopSigner(address(plan.source));
   const destination = address(plan.destination);
   const tokenProgram = address(plan.tokenProgram);
   const sourceAta = await ataOf(mint, owner.address, tokenProgram);
@@ -81,12 +84,22 @@ async function splInstructions(plan: SplPlan): Promise<Instruction[]> {
   return [...create, transfer];
 }
 
+/**
+ * The instructions of a transfer plan with `authority` as the source's signer (design D7): the one
+ * encoder of preparation (a no-op signer) and of submission (the wallet's key pair signer).
+ */
+export async function transferInstructions(
+  plan: TransferPlan,
+  authority: TransactionSigner,
+): Promise<Instruction[]> {
+  return plan.kind === "sol" ? solInstructions(plan, authority) : splInstructions(plan, authority);
+}
+
 /** Encodes transfer plans into instruction descriptions; no network access. */
 export function createInstructionBuilder(): TransferInstructionBuilder {
   return {
     async build(plan) {
-      const instructions =
-        plan.kind === "sol" ? solInstructions(plan) : await splInstructions(plan);
+      const instructions = await transferInstructions(plan, createNoopSigner(address(plan.source)));
       return instructions.map(toPrepared);
     },
   };

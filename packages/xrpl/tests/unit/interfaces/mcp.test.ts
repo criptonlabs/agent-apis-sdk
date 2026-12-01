@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { DisconnectedError, TimeoutError } from "xrpl";
 import {
   creditToken,
   expectTokenAbsent,
@@ -21,6 +22,9 @@ import {
   kitOver,
   readiness,
   readinessFake,
+  signSpy,
+  submitKit,
+  submittedHash,
 } from "../../support/interface-kit.js";
 
 const closers: Array<() => Promise<void>> = [];
@@ -76,12 +80,27 @@ async function connect(kit: XrplAgentKit): Promise<Client> {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   while (closers.length > 0) await closers.pop()?.();
 });
 
+/** The MCP call of `xrpl_submit_payment` from `source` to the shared destination. */
+function submitCall(client: Client, source: string, asset: string, amount: string) {
+  return client.callTool({
+    name: "xrpl_submit_payment",
+    arguments: { source, destination: DESTINATION, asset, amount },
+  });
+}
+
+/** The names of the input properties of the listed tool `name`. */
+function inputNames(tools: Awaited<ReturnType<Client["listTools"]>>["tools"], name: string) {
+  const tool = tools.find((t) => t.name === name);
+  return Object.keys(tool?.inputSchema.properties ?? {}).sort();
+}
+
 describe("XRPL MCP server", () => {
   it("MCP tool list", async () => {
-    const client = await connect(kitOver(readinessFake(readiness())));
+    const client = await connect(submitKit({ send: null }).kit);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(TOOL_NAMES);
     for (const tool of tools) {
@@ -89,6 +108,31 @@ describe("XRPL MCP server", () => {
       expect(tool.inputSchema).toBeDefined();
       expect(tool.inputSchema.type).toBe("object");
     }
+  });
+
+  it("MCP tool list with send limits", async () => {
+    const client = await connect(submitKit().kit);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES, "xrpl_submit_payment"].sort());
+    for (const tool of tools) {
+      expect((tool.description ?? "").length).toBeGreaterThan(0);
+      expect(tool.inputSchema.type).toBe("object");
+    }
+    expect(
+      inputNames(tools, "xrpl_submit_payment"),
+      "the submit tool takes the preparation inputs",
+    ).toEqual(inputNames(tools, "xrpl_prepare_payment"));
+  });
+
+  it("Send limits without a wallet", async () => {
+    const env = { CRIPTON_XRPL_SEND_MAX: "XRP=25", CRIPTON_XRPL_SEND_BUDGET: "XRP=100" };
+    const kit = createXrplAgentKit({
+      ...readXrplEnv(env),
+      transport: new FakeTransport().transport,
+    });
+    const client = await connect(kit);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(TOOL_NAMES);
   });
 
   it("Purchase caps set for the XRPL kit", async () => {
@@ -139,6 +183,18 @@ describe("XRPL MCP server", () => {
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ ...readOnly, openWorldHint: true });
     }
+  });
+
+  it("Submit tool annotations", async () => {
+    const client = await connect(submitKit().kit);
+    const tools = await expectListed(client, "xrpl_submit_payment");
+    const submit = tools.find((t) => t.name === "xrpl_submit_payment");
+    expect(submit?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
   });
 
   it("Readiness failure through MCP", async () => {
@@ -308,5 +364,71 @@ describe("XRPL MCP server", () => {
       details: { field: "hash" },
     });
     expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+  });
+});
+
+describe("XRPL MCP submit tool", () => {
+  it("Submit tool confirmed", async () => {
+    const { kit, node, address } = submitKit();
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_submit_payment");
+
+    const result = await submitCall(client, address, "XRP", "10");
+
+    expect(result.isError, "a confirmed payment is not an error").not.toBe(true);
+    expect(resultJson(result)).toMatchObject({
+      status: "confirmed",
+      hash: submittedHash(node),
+      delivered: { asset: "XRP", amount: "10" },
+    });
+  });
+
+  it("Pending outcome is a result", async () => {
+    const { kit, node, address } = submitKit({
+      node: {
+        submit: { kind: "throws", error: new DisconnectedError("websocket was closed") },
+        tx: [{ kind: "throws", error: new TimeoutError("Timeout for request") }],
+      },
+    });
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_submit_payment");
+
+    const result = await submitCall(client, address, "XRP", "10");
+
+    expect(result.isError, "a pending outcome is not an error").not.toBe(true);
+    expect(resultJson(result)).toMatchObject({ status: "pending", hash: submittedHash(node) });
+  });
+
+  it("Asset not listed through MCP", async () => {
+    const { kit, fake, address } = submitKit();
+    const sign = signSpy();
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_submit_payment");
+
+    const result = await submitCall(client, address, RLUSD, "1");
+
+    expect(result.isError).toBe(true);
+    expect(resultJson(result)).toMatchObject({
+      code: "payment-over-cap",
+      details: { reason: "asset_not_listed" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+    expect(sign, "nothing is signed").not.toHaveBeenCalled();
+  });
+
+  it("Maximum of an asset given in another form", async () => {
+    const { kit, address } = submitKit({ send: { max: `${RLUSD}=10`, budget: `${RLUSD}=50` } });
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_submit_payment");
+    const lowerCase = `${RLUSD.slice(0, 40).toLowerCase()}${RLUSD.slice(40)}`;
+
+    const result = await submitCall(client, address, lowerCase, "12");
+
+    expect(result.isError).toBe(true);
+    const json = resultJson(result) as { code: string; details?: { reason?: string } };
+    expect(json.code).toBe("payment-over-cap");
+    expect(json.details?.reason, "the maximum is found, not an unlisted asset").not.toBe(
+      "asset_not_listed",
+    );
   });
 });

@@ -77,7 +77,7 @@ The suites in `packages/xrpl/tests/e2e/` (XRPL testnet) and `packages/solana/tes
 ### Who may run them
 
 - People and automated agents may run them on Solana devnet and XRPL testnet (standing rule of the maintainer, 2026-11-12). Never with mainnet keys, seeds or RPC URLs.
-- Funding the payers (testnet RLUSD, devnet USDC and EURC) is done by a person. Agents never request faucet funds.
+- Funding the payers of the x402 and credits suites (testnet RLUSD, devnet USDC and EURC) is done by a person. Agents never request faucet funds for those suites. The submission suites follow the rule in "Submission suites" below.
 - The API repository is read only: no edit, no install, no dev server and no writing git command inside it. The only git command run on it is `git archive` (with the read-only `git rev-parse` that checks the revision).
 
 ### Local API stack
@@ -103,6 +103,15 @@ node scripts/e2e-api-stack.mjs run <xrpl|solana> [filter]   # ECB and health tri
 
 - The XRPL payer needs a trust line to the official testnet RLUSD issuer and some testnet RLUSD. The Solana payer needs devnet USDC or EURC.
 - The XRPL testnet resets on 2026-11-25. After the reset, the XRPL suites run only once a person confirms that the payer holds official testnet RLUSD again; the kit keeps refusing any other issuer.
+
+### Submission suites
+
+- `packages/xrpl/tests/e2e/submit-testnet.e2e.test.ts`: an XRP payment submitted and confirmed on testnet, verified on request; a submission over its maximum signs nothing.
+- `packages/solana/tests/e2e/submit-devnet.e2e.test.ts`: SOL and devnet USDC (`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) transfers submitted and finalized on devnet, each verified on request.
+- Run them with the same script: `node scripts/e2e-api-stack.mjs run xrpl submit` and `node scripts/e2e-api-stack.mjs run solana submit` (the `run` filter is a file filter).
+- Precondition: the API stack must answer readiness from test-network chain data. The stack of `scripts/e2e-api-stack.mjs` reads chain data from mainnet today, so these suites refuse before signing (`transfer-not-ready`, or an unknown devnet mint) and their runs wait for the pre-proposal `kit-submit-testnet-e2e`.
+- Destinations: set `CRIPTON_E2E_XRPL_DESTINATION` and `CRIPTON_E2E_SOLANA_DESTINATION` in your shell (the script passes the shell environment through). A suite names a missing variable and never prints a value.
+- Funding rule for these suites: the orchestrator funds test wallets itself from keyless faucet APIs only: XRPL testnet XRP (payer and destination) and Solana devnet SOL (`requestAirdrop` on the public devnet RPC) for fees and rent. Devnet USDC stays as the payer already holds it; a person tops it up through the Circle web faucet if needed. Never a login or captcha faucet, and never mainnet.
 
 ## Reporting security issues
 

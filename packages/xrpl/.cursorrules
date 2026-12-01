@@ -3,7 +3,7 @@
 Applies when writing XRP Ledger payment or DEX code.
 
 - Query the kit (or the API) before building or submitting a transaction: `xrpl_payment_readiness`, `xrpl_paths`, `xrpl_fee`, `xrpl_dex_quote`.
-- Use `xrpl_prepare_payment` to get an unsigned `Payment`; the kit never signs or submits it.
+- Use `xrpl_prepare_payment` to get an unsigned `Payment`; preparation never signs or submits it. Only `xrpl_submit_payment` signs and submits, and only when a wallet and both send limits are configured.
 - Check readiness first and surface its reasons; do not submit when the verdict is not ready.
 - Read `meta.stale` on every response and treat stale data as possibly out of date.
 - Amounts are decimal strings; never use floats. Assets are written `"XRP"` or `"CODE.issuer"`: `CODE` is a case-sensitive 3-character code (`usd` and `USD` are different tokens) or a 40-hex code, and `issuer` is a classic XRPL address, for example `USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B`. A longer code such as RLUSD is written in its 40-hex form: `524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De`.
@@ -28,3 +28,17 @@ Applies when writing XRP Ledger payment or DEX code.
 - `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` are Solana settings (the per-purchase maximum of `solana_credits_topup` and the cap on a process's Solana top-ups); the XRPL kit ignores them (the core still checks that they are set together or not at all). The XRPL purchase limits are `--max` in the CLI, and `maxAmount` with `credits.topupBudget` in code.
 - A credit token is shown once: store it in `CRIPTON_CREDITS_TOKEN` right away. An XRPL wallet cannot recover a lost credit token (no token rotation on XRPL).
 - No tool buys credits in the XRPL kit; top-ups happen only through the programmatic `kit.credits.topup` and the CLI `topup` command.
+
+## Submitting payments
+
+- `xrpl_submit_payment` signs and sends a payment from the configured wallet only: its `source` must be the address of `CRIPTON_XRPL_PAYER_SEED`. It takes the inputs of `xrpl_prepare_payment`, checks readiness again, builds the transaction itself, signs it once, submits it and waits for the node.
+- It exists only with a wallet and both `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount`, the asset written `XRP` or `CODE.issuer` (a case-sensitive 3-character code or a 40-hex code; an MPT issuance id is refused), for example `CRIPTON_XRPL_SEND_MAX=XRP=25,524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=10`. They are the operator's caps, not prices.
+- `CRIPTON_XRPL_SEND_MAX` is the most one payment may deliver in each asset (for a cross-currency payment the source asset's entry also bounds `SendMax`); `CRIPTON_XRPL_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees never count).
+- An asset that `CRIPTON_XRPL_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with `status`, `hash` and `lastLedgerSequence`:
+  - `confirmed`: validated with `tesSUCCESS`; `delivered` is what the destination received.
+  - `failed`: validated with another result (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: not found with the node's full history searched past `lastLedgerSequence`; it can no longer enter a ledger.
+  - `rejected`: refused on submission with a `tem` code; it never enters a ledger.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the hash after `lastLedgerSequence`, or call verify on request.
+- The kit never verifies on its own; call `xrpl_payment_verify` only when the user asks.

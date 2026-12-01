@@ -1,11 +1,11 @@
 ---
 name: agent-apis-solana
-description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 13 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase tool.
+description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 13 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase and transfer submission tools.
 ---
 
 # Criptonlabs Agent APIs: Solana
 
-Typed, read-only access to the hosted Criptonlabs Agent APIs for Solana. The kit answers pre-transaction questions (network status, token safety, transfer readiness) and describes an unsigned transfer so an agent can avoid failed or unsafe transfers. The packages are pre-release and not yet published to npm.
+Typed access to the hosted Criptonlabs Agent APIs for Solana. Transfer preparation never signs or sends; of the tools, only `solana_credits_topup` (credit purchases) and `solana_submit_transfer` (transfers) sign, and only when configured. The kit answers pre-transaction questions (network status, token safety, transfer readiness) and describes an unsigned transfer so an agent can avoid failed or unsafe transfers. The packages are pre-release and not yet published to npm.
 
 ## When to use
 
@@ -22,7 +22,8 @@ Typed, read-only access to the hosted Criptonlabs Agent APIs for Solana. The kit
 - `solana_transfer_readiness`: whether a SOL or SPL token transfer between two wallets can succeed. Its `verdict` is `ready`, `not_ready` or `unknown`: `not_ready` on any blocking code in `reasons`, else `unknown` when `checks_failed` names a source or destination token account that exists but cannot be decoded, else `ready`. It also returns `warnings` and, in base units, `amount_atomic`, `transfer_fee_atomic` (Token-2022 fee, `null` without one) and `net_amount_atomic` (what the destination receives).
 - `solana_prepare_transfer`: builds an unsigned transfer description after checking readiness. It never signs and never sends.
 - `solana_credits_status`: whether a credit token is configured, whether SIWX spending is on, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
-- `solana_credits_topup` (opt-in, listed only when the operator configured the purchase limits): buys one credit bundle (`bundle`, an id from the API's prepaid credits offer) with the wallet. It is the only tool that is not read-only: each call is a new purchase. It returns the purchase without the token (see Purchase limits).
+- `solana_credits_topup` (opt-in, listed only when the operator configured the purchase limits): buys one credit bundle (`bundle`, an id from the API's prepaid credits offer) with the wallet. It is not read-only: each call is a new purchase. It returns the purchase without the token (see Purchase limits).
+- `solana_submit_transfer` (opt-in, listed only with a wallet and both send limits): signs and sends a transfer from the configured wallet and returns its outcome (see Submitting transfers). Not read-only.
 
 Decision tools: each informs one decision and passes the API's answer through unchanged. Verdicts, reasons and codes are the API's; a verdict such as `block`, `underpaid`, `not_ready` or `risk` is a result, never an error.
 
@@ -51,7 +52,7 @@ Decision tool inputs:
 - SOL uses a System transfer. SPL tokens use `TransferChecked` (Token or Token-2022 program), preceded by an idempotent associated token account creation when the destination needs one.
 - `ataCreation`: `required` and the `lamports` it costs.
 
-Before building, it verifies the readiness against the intent: `source`, `destination` and `mint` echo the intent, SOL has 9 decimals, an SPL token uses the Token or Token-2022 program, and `amount_atomic` equals the intent amount in base units. On a mismatch it refuses with `invalid-response` and builds nothing. It refuses with `transfer-not-ready` when the verdict is `not_ready`, and with `transfer-readiness-unknown` when it is `unknown` or any other value. The wallet sets the recent blockhash, signs and sends; the kit never does.
+Before building, it verifies the readiness against the intent: `source`, `destination` and `mint` echo the intent, SOL has 9 decimals, an SPL token uses the Token or Token-2022 program, and `amount_atomic` equals the intent amount in base units. On a mismatch it refuses with `invalid-response` and builds nothing. It refuses with `transfer-not-ready` when the verdict is `not_ready`, and with `transfer-readiness-unknown` when it is `unknown` or any other value. The wallet sets the recent blockhash, signs and sends; preparation never does.
 
 ## Route families
 
@@ -92,6 +93,20 @@ The kit never switches to the paid tier on its own and never pays without these 
 - `solana_credits_topup` exists only with tier `pro` (`CRIPTON_TIER=pro`), `CRIPTON_SOLANA_PAYER_KEY`, `CRIPTON_TOPUP_MAX` (its per-purchase maximum) and `CRIPTON_TOPUP_BUDGET` (its per-process budget). It keeps the bought token in process memory for later paid-tier calls and never shows it to the model. With a credit token already configured, it keeps using that token and does not keep the bought one.
 - A `solana_credits_topup` error `payment-settlement-failed` with `details.eventId` means the API could not confirm the purchase: it may still settle and its amount already counts toward the top-up budget, so do not buy it again. Once the API reconciles the payment, the credits belong to the wallet and `agent-apis-solana rotate-token` gives it a token for them.
 - Its result reports `tokenKept`: true when the bought token became the process's token. When `tokenKept` is false (a token was already configured, or the bought token could not be kept), the purchase still happened: `rotate-token` gives the wallet a token for its credits and revokes the wallet's earlier tokens.
+
+## Submitting transfers
+
+- `solana_submit_transfer` signs and sends a transfer from the configured wallet only: its `source` must be the address of `CRIPTON_SOLANA_PAYER_KEY`. It takes the inputs of `solana_prepare_transfer`, checks readiness again, builds the transfer itself, signs it once, sends it and waits for the outcome.
+- It exists only with a wallet and both `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount` in the asset's units, the asset written `SOL` or as a base58 mint address, for example `CRIPTON_SOLANA_SEND_MAX=SOL=0.5,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=10`. They are the operator's caps, not prices.
+- `CRIPTON_SOLANA_SEND_MAX` is the most one transfer may send in each asset; `CRIPTON_SOLANA_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees and rent never count). Once spent, a transfer is refused before the readiness request.
+- An asset that `CRIPTON_SOLANA_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with `status`, `signature` and `lastValidBlockHeight`:
+  - `confirmed`: finalized without an error; `delivered` is what the destination received.
+  - `failed`: finalized with an error (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: the blockhash expired unseen past `lastValidBlockHeight`; it can no longer land.
+  - `rejected`: refused by the preflight simulation (`code`); the RPC did not forward it.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the signature after `lastValidBlockHeight`, or call verify on request.
+- The kit never verifies on its own; call `solana_payment_verify` only when the user asks.
 
 ## Reading results
 

@@ -1,6 +1,14 @@
-import type { KitResponse, ToolDefinition } from "@criptonlabs/agent-apis-core";
+import {
+  CriptonPaymentError,
+  SIGNING_ANNOTATIONS,
+  type KitResponse,
+  type ToolDefinition,
+} from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type { SolanaAgentKit } from "../../index.js";
+import type { TransferIntent } from "../../domain/prepared-transfer.js";
+import type { SolanaSubmission } from "../../domain/submission.js";
+import { assertMint } from "../../domain/validation.js";
 
 const ANNOTATIONS = {
   readOnlyHint: true,
@@ -121,18 +129,62 @@ function purchaseTool(kit: SolanaAgentKit, maxAmount: string): ToolDefinition<un
   };
 }
 
+/** `solana_credits_topup` when `topup` is given and the kit has tier pro, a wallet and a top-up budget. */
+function purchaseTools(
+  kit: SolanaAgentKit,
+  topup: { maxAmount: string } | undefined,
+): ToolDefinition<unknown, unknown>[] {
+  if (topup === undefined || !kit.credits.topupReady()) return [];
+  return [purchaseTool(kit, topup.maxAmount)];
+}
+
+/**
+ * The configured send maximum of `mint`, the mint and the listed keys compared through the asset key
+ * (`SOL` or a base58 mint, design D12); a mint without one is refused as the core ledger refuses
+ * it, before any request.
+ */
+function sendMaxOf(max: Readonly<Record<string, string>>, mint: string): string {
+  const key = assertMint("mint", mint);
+  const listed = Object.entries(max).find(([entry]) => assertMint("send.max", entry) === key);
+  if (listed === undefined) {
+    throw new CriptonPaymentError("payment-over-cap", [], { reason: "asset_not_listed" });
+  }
+  return listed[1];
+}
+
+/** Submits `intent` with the configured send maximum of its mint (the submit tool, command and action). */
+export function submitWithSendLimits(
+  kit: SolanaAgentKit,
+  intent: TransferIntent,
+): Promise<SolanaSubmission> {
+  return kit.submitTransfer(intent, { maxAmount: sendMaxOf(kit.send.max(), intent.mint) });
+}
+
+/** `solana_submit_transfer`, listed only when the kit's send limits are ready (design D12). */
+function submitTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
+  if (!kit.send.ready()) return [];
+  return [
+    {
+      name: "solana_submit_transfer",
+      description:
+        "Signs and sends a SOL or SPL token transfer from the configured wallet (source must be its address): checks readiness again, builds the transfer itself, signs it once, sends it and waits for its outcome for at most 45 seconds from the call; a transfer not final by then is returned pending with its signature. Exists only with a wallet, CRIPTON_SOLANA_SEND_MAX and CRIPTON_SOLANA_SEND_BUDGET; an asset without a send maximum is never sent. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+      inputSchema: transfer,
+      annotations: SIGNING_ANNOTATIONS,
+      run: async (input) => submitWithSendLimits(kit, transfer.parse(input)),
+    },
+  ];
+}
+
 /**
  * The 13 Solana tools, plus `solana_credits_topup` only when `options.topup` is given and the kit
- * has tier pro, a wallet and a top-up budget.
+ * has tier pro, a wallet and a top-up budget, and `solana_submit_transfer` only when the kit has a
+ * wallet and both send limits.
  */
 export function createSolanaTools(
   kit: SolanaAgentKit,
   options?: { topup?: { maxAmount: string } },
 ): ToolDefinition<unknown, unknown>[] {
-  const tools = readTools(kit);
-  const topup = options?.topup;
-  if (topup === undefined || !kit.credits.topupReady()) return tools;
-  return [...tools, purchaseTool(kit, topup.maxAmount)];
+  return [...readTools(kit), ...purchaseTools(kit, options?.topup), ...submitTools(kit)];
 }
 
 function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {

@@ -1,6 +1,7 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
+import * as core from "../../../src/index.js";
 import { ApiClient } from "../../../src/infrastructure/http/api-client.js";
 import { createMcpServer } from "../../../src/interfaces/mcp/server.js";
 import type { ToolDefinition } from "../../../src/interfaces/tools/definition.js";
@@ -33,6 +34,19 @@ function creditRefusedTool(token: string, fake: FakeTransport): ToolDefinition<u
     },
     async run() {
       return (await client.request({ route: "fee", schema: z.object({}).passthrough() })).data;
+    },
+  };
+}
+
+/** A kit tool that signs and sends, defined with the core's signing annotations. */
+function signingTool(): ToolDefinition<unknown, unknown> {
+  return {
+    name: "test_submit",
+    description: "Signs and sends a transaction from the agent's wallet.",
+    inputSchema: z.object({}),
+    annotations: core.SIGNING_ANNOTATIONS,
+    async run() {
+      return { status: "confirmed" };
     },
   };
 }
@@ -132,5 +146,18 @@ describe("MCP adapter", () => {
     expect(result.isError).toBe(true);
     const content = result.content as Array<{ type: string; text: string }>;
     expectTokenAbsent([content[0]?.text ?? ""], token);
+  });
+
+  it("Signing tool annotations through MCP", async () => {
+    expect(core.SIGNING_ANNOTATIONS, "SIGNING_ANNOTATIONS is exported by the core").toBeDefined();
+    const client = await connect([signingTool()]);
+    const { tools } = await client.listTools();
+    const listed = tools.find((t) => t.name === "test_submit");
+    expect(listed?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
   });
 });

@@ -48,7 +48,7 @@
 
 - It is a typed client of the hosted Criptonlabs Agent APIs. It validates responses, maps API errors to typed errors, and exposes the same tools through MCP, the Vercel AI SDK, Mastra, ElizaOS and a CLI.
 - It is not the API. It does not re-implement API logic, run a node, or store prices: prices are read from the API at runtime.
-- It never signs or submits your own transfers: payment preparation returns an unsigned transaction. It signs only what you opt into: x402 payments to the API, credit top-ups and, on Solana, Sign-In-With-X proofs.
+- Payment preparation never signs or submits: it returns an unsigned transaction. The kits sign only what you opt into: x402 payments to the API, credit top-ups, on Solana Sign-In-With-X proofs, and your own payments and transfers through `xrpl_submit_payment` and `solana_submit_transfer` when a wallet and both send limits of its network (`CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET`, `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET`) are configured.
 
 ## Architecture
 
@@ -76,11 +76,11 @@ Network kits hold only network-specific code (routes, payment scheme, assets, to
 
 ## Packages
 
-| Package                          | Version                                                                                                                                                                                                                 | Purpose                                                                      | Entry points                                                             |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `@criptonlabs/agent-apis-core`   | [![core version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fcore%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases)     | Network-independent core for kit authors: HTTP client, x402 flow, adapters   | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`, `./cli`                 |
-| `@criptonlabs/agent-apis-xrpl`   | [![xrpl version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fxrpl%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases)     | XRP Ledger kit: 28 tools, payment preparation, DEX quote, CLI                | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`; bin `agent-apis-xrpl`   |
-| `@criptonlabs/agent-apis-solana` | [![solana version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fsolana%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases) | Solana kit: 13 tools plus an opt-in purchase tool, transfer preparation, CLI | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`; bin `agent-apis-solana` |
+| Package                          | Version                                                                                                                                                                                                                 | Purpose                                                                                  | Entry points                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `@criptonlabs/agent-apis-core`   | [![core version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fcore%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases)     | Network-independent core for kit authors: HTTP client, x402 flow, adapters               | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`, `./cli`                 |
+| `@criptonlabs/agent-apis-xrpl`   | [![xrpl version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fxrpl%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases)     | XRP Ledger kit: 28 tools plus an opt-in submit tool, payment preparation, DEX quote, CLI | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`; bin `agent-apis-xrpl`   |
+| `@criptonlabs/agent-apis-solana` | [![solana version](https://img.shields.io/github/package-json/v/criptonlabs/agent-apis-sdk?filename=packages%2Fsolana%2Fpackage.json&style=flat-square&label=)](https://github.com/criptonlabs/agent-apis-sdk/releases) | Solana kit: 13 tools plus opt-in purchase and submit tools, transfer preparation, CLI    | `.`, `./mcp`, `./ai-sdk`, `./mastra`, `./eliza`; bin `agent-apis-solana` |
 
 End users want a network kit (`@criptonlabs/agent-apis-xrpl` or `@criptonlabs/agent-apis-solana`); the core is for people who build kits.
 
@@ -178,7 +178,7 @@ Details: [Prepaid credits](packages/xrpl/README.md#prepaid-credits) and [Purchas
 - Seeds, keys and credit tokens are read only from the environment. The CLI rejects `--seed`, `--secret`, `--private-key`, `--key`, `--payer-key`, `--token`, `--credits-token` and any argument containing `clc_`.
 - No tool result or tool error contains a credit token.
 - gitleaks runs as a fail-closed pre-commit hook (with lint and typecheck; tests, build and exports run in pre-push) and in CI, with extra rules for XRPL seeds, Solana keys and `clc_` tokens.
-- Prepared payments are unsigned; review them before signing elsewhere.
+- Prepared payments are unsigned; review them before signing elsewhere. The XRPL and Solana submit tools (`xrpl_submit_payment`, `solana_submit_transfer`) sign only with a wallet and both send limits of their network, within those limits, and never send an asset they do not list.
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 

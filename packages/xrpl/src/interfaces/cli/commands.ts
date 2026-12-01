@@ -1,7 +1,9 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
-import type { CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import { submissionExitCode, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
 import type { XrplAgentKit } from "../../index.js";
+import type { XrplSubmission } from "../../domain/submission.js";
 import { startXrplMcpServerWithKit } from "../mcp/server.js";
+import { submitWithSendLimits } from "../tools/registry.js";
 
 type Args = Parameters<CliCommand["run"]>[0];
 
@@ -105,7 +107,60 @@ goes in --issuer (required unless the asset is XRP).
 --amount: in drops for XRP, in token units for an issued asset.
 `;
 
-export function xrplCommands(kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKit): CliCommand[] {
+/** The options of `prepare-payment`, which `submit-payment` takes unchanged (design D12). */
+const PAYMENT_OPTIONS = {
+  from: str,
+  to: str,
+  asset: str,
+  amount: str,
+  "destination-tag": str,
+  "source-asset": str,
+  "send-max-tolerance": str,
+  "fee-tier": str,
+  "max-fee": str,
+};
+
+const PAYMENT_FLAGS =
+  "--from --to --asset --amount [--destination-tag --source-asset --send-max-tolerance --fee-tier --max-fee]";
+
+/** The payment intent of `prepare-payment` and `submit-payment`. */
+function paymentIntent(args: Args): Parameters<XrplAgentKit["preparePayment"]>[0] {
+  return defined<Parameters<XrplAgentKit["preparePayment"]>[0]>({
+    source: required(args, "from"),
+    destination: required(args, "to"),
+    asset: required(args, "asset"),
+    amount: required(args, "amount"),
+    destinationTag: num(args, "destination-tag"),
+    sourceAsset: text(args, "source-asset"),
+    sendMaxTolerancePct: text(args, "send-max-tolerance"),
+    feeTier: text(args, "fee-tier"),
+    maxFeeDrops: text(args, "max-fee"),
+  });
+}
+
+/** `submit-payment`, only when both send variables are present (design D12); limits are read when it runs. */
+function submitCommand(
+  kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKit,
+  submit: boolean,
+): CliCommand[] {
+  if (!submit) return [];
+  return [
+    {
+      name: "submit-payment",
+      description: `Sign and submit a payment from the wallet within the send limits: ${PAYMENT_FLAGS}`,
+      options: PAYMENT_OPTIONS,
+      exitCodeOf: (result) => submissionExitCode((result as XrplSubmission).status),
+      async run(args, env) {
+        return submitWithSendLimits(kitFactory(env), paymentIntent(args));
+      },
+    },
+  ];
+}
+
+export function xrplCommands(
+  kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKit,
+  options: { submit?: boolean } = {},
+): CliCommand[] {
   return [
     {
       name: "mcp",
@@ -165,32 +220,10 @@ export function xrplCommands(kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKi
     },
     {
       name: "prepare-payment",
-      description:
-        "Prepare an unsigned payment: --from --to --asset --amount [--destination-tag --source-asset --send-max-tolerance --fee-tier --max-fee]",
-      options: {
-        from: str,
-        to: str,
-        asset: str,
-        amount: str,
-        "destination-tag": str,
-        "source-asset": str,
-        "send-max-tolerance": str,
-        "fee-tier": str,
-        "max-fee": str,
-      },
+      description: `Prepare an unsigned payment: ${PAYMENT_FLAGS}`,
+      options: PAYMENT_OPTIONS,
       async run(args, env) {
-        const intent = defined<Parameters<XrplAgentKit["preparePayment"]>[0]>({
-          source: required(args, "from"),
-          destination: required(args, "to"),
-          asset: required(args, "asset"),
-          amount: required(args, "amount"),
-          destinationTag: num(args, "destination-tag"),
-          sourceAsset: text(args, "source-asset"),
-          sendMaxTolerancePct: text(args, "send-max-tolerance"),
-          feeTier: text(args, "fee-tier"),
-          maxFeeDrops: text(args, "max-fee"),
-        });
-        return kitFactory(env).preparePayment(intent);
+        return kitFactory(env).preparePayment(paymentIntent(args));
       },
     },
     {
@@ -405,5 +438,6 @@ export function xrplCommands(kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKi
         };
       },
     },
+    ...submitCommand(kitFactory, options.submit === true),
   ];
 }

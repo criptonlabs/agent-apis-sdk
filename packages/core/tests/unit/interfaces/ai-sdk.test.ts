@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { CriptonProblemError } from "../../../src/domain/errors.js";
+import { SIGNING_ANNOTATIONS } from "../../../src/index.js";
 import { toAiSdkTools } from "../../../src/interfaces/ai-sdk/tools.js";
+import type { ToolDefinition } from "../../../src/interfaces/tools/definition.js";
 import { resetRuns, testTools } from "../../support/test-tools.js";
+
+/** A kit tool that signs and sends, defined with the core's signing annotations. */
+const signingTool: ToolDefinition<unknown, unknown> = {
+  name: "test_submit",
+  description: "Signs and sends a transaction from the agent's wallet.",
+  inputSchema: z.object({}),
+  annotations: SIGNING_ANNOTATIONS,
+  async run() {
+    return { status: "confirmed" };
+  },
+};
 
 describe("AI SDK adapter", () => {
   it("Same tools everywhere (AI SDK side)", () => {
@@ -21,5 +34,18 @@ describe("AI SDK adapter", () => {
     const map = toAiSdkTools(testTools);
     const error = await map.fails_problem?.execute({}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CriptonProblemError);
+  });
+
+  it("Signing tool needs approval through the AI SDK", () => {
+    const readOnly = testTools.find((t) => t.name === "echo");
+    expect(readOnly?.annotations.readOnlyHint, "echo is a read-only tool").toBe(true);
+
+    const map = toAiSdkTools([signingTool, readOnly as ToolDefinition<unknown, unknown>]);
+
+    expect(map.test_submit, "the signing tool needs approval").toHaveProperty(
+      "needsApproval",
+      true,
+    );
+    expect(map.echo, "the read-only tool has no needsApproval").not.toHaveProperty("needsApproval");
   });
 });

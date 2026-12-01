@@ -1,6 +1,6 @@
 import { ApiClient, type CreditsApi } from "@criptonlabs/agent-apis-core";
-import { runCli } from "@criptonlabs/agent-apis-core/cli";
-import { describe, expect, it } from "vite-plus/test";
+import { runCli, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   creditToken,
   decodePaymentRequired,
@@ -19,6 +19,7 @@ import { readXrplEnv } from "../../../src/infrastructure/config/xrpl-env.js";
 import { XRPL_DESCRIPTOR } from "../../../src/infrastructure/descriptor.js";
 import { createXrplPayer } from "../../../src/infrastructure/x402/xrpl-payer.js";
 import { xrplCommands } from "../../../src/interfaces/cli/commands.js";
+import { main } from "../../../src/interfaces/cli/main.js";
 import { createFakeXrplClientFactory } from "../../support/fake-xrpl-client-factory.js";
 import accountSummary from "../../fixtures/responses/account-summary.json" with { type: "json" };
 import fee from "../../fixtures/responses/fee.json" with { type: "json" };
@@ -27,7 +28,13 @@ import slippage from "../../fixtures/responses/slippage.json" with { type: "json
 import token from "../../fixtures/responses/token.json" with { type: "json" };
 import metricsArbitrage from "../../fixtures/responses/metrics-arbitrage.json" with { type: "json" };
 import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
-import { DESTINATION, SOURCE, readiness } from "../../support/interface-kit.js";
+import {
+  DESTINATION,
+  SOURCE,
+  readiness,
+  submitKit,
+  submittedHash,
+} from "../../support/interface-kit.js";
 
 const USD = `USD.${DESTINATION}`;
 const GATEHUB = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
@@ -38,6 +45,39 @@ const OFFERS_ADDRESS = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
 const DOMAIN_ID = "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E";
 const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
 const READY = readiness({ verdict: "ready", reasons: [], warnings: [], checks_failed: [] });
+
+/** `xrplCommands` with the submit option task 4.2 adds (design D12), typed here for the RED file. */
+type SubmitCommands = (
+  kitFactory: (env: NodeJS.ProcessEnv) => XrplAgentKit,
+  options: { submit: boolean },
+) => CliCommand[];
+const commandsWithSubmit = xrplCommands as unknown as SubmitCommands;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** The argv of `submit-payment` from `from` to the shared destination. */
+function submitArgv(from: string, amount: string, extra: string[] = []): string[] {
+  return [
+    "submit-payment",
+    "--from",
+    from,
+    "--to",
+    DESTINATION,
+    ...extra,
+    "--asset",
+    "XRP",
+    "--amount",
+    amount,
+    "--json",
+  ];
+}
+
+/** The global `fetch` replaced by a refusal, so no scenario can reach a network. */
+function refusingFetch() {
+  return vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network in tests"));
+}
 
 /** The recorded `usd-starter` top-up challenge with its RLUSD `xrpl:0` entry priced at `amount`. */
 function topupChallengeRlusd(amount: string): ResponseFixture {
@@ -463,5 +503,70 @@ describe("XRPL CLI commands map flags to requests", () => {
       details: { field: "limit" },
     });
     expect(r.urls()).toHaveLength(0);
+  });
+});
+
+describe("XRPL CLI submit-payment", () => {
+  it("Submit command confirmed", async () => {
+    const { env, address, node, configure } = submitKit({ destinationTag: 12345 });
+    const commands = commandsWithSubmit(
+      (cliEnv) => createXrplAgentKit(configure(readXrplEnv(cliEnv))),
+      { submit: true },
+    );
+    expect(
+      commands.map((command) => command.name),
+      "submit-payment is a command",
+    ).toContain("submit-payment");
+    const out: string[] = [];
+    const err: string[] = [];
+
+    const code = await runCli(
+      commands,
+      submitArgv(address, "10", ["--destination-tag", "12345"]),
+      env,
+      { stdout: (t: string) => out.push(t), stderr: (t: string) => err.push(t) },
+    );
+
+    expect(code, `exit code (stderr: ${err.join("")})`).toBe(0);
+    expect(JSON.parse(out.join(""))).toMatchObject({
+      status: "confirmed",
+      hash: submittedHash(node),
+    });
+  });
+
+  it("Submit command without send limits", async () => {
+    const { env, address } = submitKit({ send: null });
+    const fetchSpy = refusingFetch();
+    const out: string[] = [];
+    const err: string[] = [];
+
+    const code = await main(submitArgv(address, "10"), env, {
+      stdout: (t: string) => out.push(t),
+      stderr: (t: string) => err.push(t),
+    });
+
+    expect(code).toBe(2);
+    const listing = err.join("");
+    expect(listing, "the commands are listed").toContain("prepare-payment");
+    expect(listing, "without submit-payment").not.toContain("submit-payment");
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
+
+  it("Submit command over the maximum", async () => {
+    const { env, address } = submitKit();
+    const fetchSpy = refusingFetch();
+    const listed: string[] = [];
+    await main([], env, { stdout: () => {}, stderr: (t: string) => listed.push(t) });
+    expect(listed.join(""), "submit-payment is a command").toContain("submit-payment");
+    const out: string[] = [];
+
+    const code = await main(submitArgv(address, "30"), env, {
+      stdout: (t: string) => out.push(t),
+      stderr: () => {},
+    });
+
+    expect(code).toBe(3);
+    expect(JSON.parse(out.join(""))).toMatchObject({ code: "payment-over-cap" });
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
   });
 });

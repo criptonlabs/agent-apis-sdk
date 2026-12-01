@@ -1,21 +1,34 @@
 import {
   ApiClient,
   CriptonValidationError,
+  type Clock,
   type CreditsConfig,
   type KitConfig,
   type PriceIndex,
   type PriceLookupResult,
   type RotationResult,
   type CreditsApi,
+  SendLedger,
+  type Sleeper,
+  type X402Payer,
 } from "@criptonlabs/agent-apis-core";
 import type { SolanaDataPort } from "./application/ports.js";
 import { prepareTransfer } from "./application/prepare-transfer.js";
+import { submitTransfer, type TransferSubmitDeps } from "./application/submit-transfer.js";
 import type { PreparedTransfer, TransferIntent } from "./domain/prepared-transfer.js";
 import type { SolanaNetworkName, SolanaPayAsset } from "./domain/solana-assets.js";
+import type { SolanaSubmission, TransferSubmitLimits } from "./domain/submission.js";
 import { SOLANA_DESCRIPTOR } from "./infrastructure/descriptor.js";
 import { createSolanaDataClient } from "./infrastructure/http/solana-client.js";
 import { createSolanaSiwxSigner } from "./infrastructure/siwx/solana-siwx-signer.js";
+import { IN_FLIGHT_TRANSFERS } from "./infrastructure/solana/in-flight-transfers.js";
 import { createInstructionBuilder } from "./infrastructure/solana/instruction-builder.js";
+import {
+  createSolanaLedger,
+  SYSTEM_CLOCK,
+  SYSTEM_SLEEPER,
+  walletSignerOf,
+} from "./infrastructure/solana/solana-ledger.js";
 import { createSolanaPayer } from "./infrastructure/x402/solana-payer.js";
 
 export interface SolanaKitConfig extends Omit<KitConfig, "wallet" | "payment" | "credits"> {
@@ -27,6 +40,8 @@ export interface SolanaKitConfig extends Omit<KitConfig, "wallet" | "payment" | 
   };
   payment?: { maxPerCall: string; sessionBudget?: string };
   credits?: { token?: string; siwx?: boolean; topupBudget?: string };
+  send?: { max?: Record<string, string>; budget?: Record<string, string> };
+  sleeper?: Sleeper;
 }
 
 export interface SolanaCreditsApi extends CreditsApi {
@@ -48,6 +63,65 @@ export interface SolanaAgentKit {
   spent(): string;
   credits: SolanaCreditsApi;
   prices(): Promise<PriceIndex>;
+  submitTransfer(intent: TransferIntent, limits: TransferSubmitLimits): Promise<SolanaSubmission>;
+  send: {
+    spent(): Readonly<Record<string, string>>;
+    ready(): boolean;
+    max(): Readonly<Record<string, string>>;
+  };
+}
+
+type WalletConfig = NonNullable<SolanaKitConfig["wallet"]>;
+type SendConfig = SolanaKitConfig["send"];
+
+/** The wallet's address, from its key pair as the payer derives its signer; never echoes the key. */
+async function addressOf(key: string): Promise<{ address: string }> {
+  return { address: (await walletSignerOf(key)).address };
+}
+
+/** The submitting wallet, derived once per kit; without a wallet a submission is refused at step 1. */
+function walletOf(wallet: SolanaKitConfig["wallet"]): () => Promise<TransferSubmitDeps["wallet"]> {
+  if (wallet === undefined) return () => Promise.resolve(undefined);
+  let derived: Promise<{ address: string }> | undefined;
+  return () => {
+    derived ??= addressOf(wallet.key);
+    return derived;
+  };
+}
+
+function walletRequired(): never {
+  throw new CriptonValidationError("wallet", "A submission needs a configured wallet");
+}
+
+/**
+ * The submission's Solana RPC (design D7, D8), one per submission, at the wallet's RPC URL or the
+ * network's default, bound by the submission's deadline on the kit's clock (design D10); the key
+ * stays in the adapter. Without a wallet a submission never reaches it.
+ */
+function ledgerPortOf(
+  wallet: WalletConfig | undefined,
+  clock: Clock,
+): TransferSubmitDeps["ledgerPort"] {
+  if (wallet === undefined) return walletRequired;
+  return (deadlineMs) =>
+    createSolanaLedger(
+      {
+        key: wallet.key,
+        network: wallet.network ?? "mainnet",
+        ...(wallet.rpcUrl !== undefined ? { rpcUrl: wallet.rpcUrl } : {}),
+      },
+      { deadlineMs, clock },
+    );
+}
+
+/** The kit's send view (design D11): counted spend, readiness of the limits and per-asset maxima. */
+function sendApi(ledger: SendLedger, hasWallet: boolean, send: SendConfig): SolanaAgentKit["send"] {
+  const ready = hasWallet && send?.max !== undefined && send.budget !== undefined;
+  return {
+    spent: () => ledger.spent(),
+    ready: () => ready,
+    max: () => send?.max ?? {},
+  };
 }
 
 /**
@@ -89,17 +163,21 @@ function coreCredits(
   };
 }
 
+/** The x402 payer of the wallet. */
+function payerOf(wallet: WalletConfig): X402Payer {
+  return createSolanaPayer({
+    key: wallet.key,
+    ...(wallet.network !== undefined ? { network: wallet.network } : {}),
+    ...(wallet.asset !== undefined ? { asset: wallet.asset } : {}),
+    ...(wallet.rpcUrl !== undefined ? { rpcUrl: wallet.rpcUrl } : {}),
+  });
+}
+
 export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentKit {
-  const { payment, wallet, credits, ...rest } = config;
+  // `sleeper` is kept out of the core configuration; the confirmation waits use it (design D10).
+  const { payment, wallet, credits, send, sleeper, ...rest } = config;
   const kitConfig: KitConfig = { ...rest, ...coreCredits(credits, wallet) };
-  if (wallet !== undefined) {
-    kitConfig.wallet = createSolanaPayer({
-      key: wallet.key,
-      ...(wallet.network !== undefined ? { network: wallet.network } : {}),
-      ...(wallet.asset !== undefined ? { asset: wallet.asset } : {}),
-      ...(wallet.rpcUrl !== undefined ? { rpcUrl: wallet.rpcUrl } : {}),
-    });
-  }
+  if (wallet !== undefined) kitConfig.wallet = payerOf(wallet);
   if (payment !== undefined) {
     kitConfig.payment = {
       maxPerCall: payment.maxPerCall,
@@ -108,6 +186,17 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
   }
   const api = new ApiClient(SOLANA_DESCRIPTOR, kitConfig);
   const data = createSolanaDataClient(api);
+  const ledger = new SendLedger(send?.budget);
+  const submittingWallet = walletOf(wallet);
+  const clock = rest.clock ?? SYSTEM_CLOCK;
+  const submitDeps: Omit<TransferSubmitDeps, "wallet"> = {
+    data,
+    ledger,
+    ledgerPort: ledgerPortOf(wallet, clock),
+    inFlight: IN_FLIGHT_TRANSFERS,
+    sleeper: sleeper ?? SYSTEM_SLEEPER,
+    clock,
+  };
   return {
     data,
     priceOf: (resource) => api.priceOf(resource),
@@ -125,6 +214,9 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
         config.tier === "pro" && wallet !== undefined && credits?.topupBudget !== undefined,
     },
     prices: () => api.priceIndex(),
+    submitTransfer: async (intent, limits) =>
+      submitTransfer({ ...submitDeps, wallet: await submittingWallet() }, intent, limits),
+    send: sendApi(ledger, wallet !== undefined, send),
   };
 }
 
@@ -140,6 +232,7 @@ export type {
 } from "./domain/prepared-transfer.js";
 export { TransferNotReadyError } from "./domain/prepared-transfer.js";
 export type { SolanaNetworkName, SolanaPayAsset } from "./domain/solana-assets.js";
+export type { SolanaSubmission, TransferSubmitLimits } from "./domain/submission.js";
 export { PAY_ASSET_MINTS, SOLANA_CAIP2 } from "./domain/solana-assets.js";
 export { selectSolanaOption } from "./domain/solana-option.js";
 export { createSolanaPayer } from "./infrastructure/x402/solana-payer.js";

@@ -28,6 +28,8 @@ export interface CliCommand {
     args: { values: Record<string, string | boolean | undefined>; positionals: string[] },
     env: NodeJS.ProcessEnv,
   ): Promise<unknown>;
+  /** Exit code for a successful result; absent: 0. */
+  exitCodeOf?(result: unknown): number;
 }
 
 const SECRET_FLAGS = [
@@ -75,6 +77,10 @@ function printResult(result: unknown, json: boolean, io: CliIo): void {
   }
   io.stdout(formatJson(result.reveal, json));
   io.stderr(line(result.notice));
+}
+
+function successExitCode(command: CliCommand, result: unknown): number {
+  return command.exitCodeOf === undefined ? 0 : command.exitCodeOf(result);
 }
 
 /** Prints an error and returns its exit code; an ambiguous top-up reveals its provisional token once. */
@@ -133,7 +139,7 @@ export async function runCli(
       env,
     );
     printResult(result, json, io);
-    return 0;
+    return successExitCode(command, result);
   } catch (error) {
     return printError(error, json, io);
   }

@@ -7,7 +7,7 @@
 [![types](https://img.shields.io/badge/types-included-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/solana)
 [![Solana](https://img.shields.io/badge/Solana-USDC_%7C_EURC-9945FF?style=flat-square&logo=solana&logoColor=white)](https://solana.com)
 
-Typed client and agent tools for the Solana endpoints of the hosted Criptonlabs Agent APIs (https://api.criptonlabs.com). It answers pre-transaction questions (network status, token safety, transfer readiness) and describes unsigned SOL or SPL token transfers. It never signs or sends a transaction for your own transfers.
+Typed client and agent tools for the Solana endpoints of the hosted Criptonlabs Agent APIs (https://api.criptonlabs.com). It answers pre-transaction questions (network status, token safety, transfer readiness) and describes unsigned SOL or SPL token transfers. Transfer preparation never signs or sends; of the tools, only `solana_credits_topup` (credit purchases) and `solana_submit_transfer` (transfers) sign, and only when configured: the purchase tool with the purchase limits, the submit tool with a wallet and both send limits (`CRIPTON_SOLANA_SEND_MAX`, `CRIPTON_SOLANA_SEND_BUDGET`).
 
 ## Status
 
@@ -37,27 +37,29 @@ const prepared = await kit.prepareTransfer({
   mint: "SOL",
   amount: "0.5",
 });
-// `prepared.transaction` holds unsigned instructions; the kit never signs or sends them.
+// `prepared.transaction` holds unsigned instructions; preparation never signs or sends them.
 ```
 
 Other methods: `kit.data.*` (`latestSlot`, `health`, `healthHistory`, `token`, `transferReadiness`, one per `/v1/solana/*` route), `kit.priceOf(resource)`, `kit.prices()` (the price index), `kit.spent()` and `kit.credits` (prepaid credits, see below).
 
 ## Configuration
 
-| Variable                   | Default                       | Meaning                                                                                                               |
-| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `CRIPTON_API_URL`          | `https://api.criptonlabs.com` | API base URL (must be a valid URL).                                                                                   |
-| `CRIPTON_TIER`             | `free`                        | `free` or `pro`.                                                                                                      |
-| `CRIPTON_MAX_PER_CALL`     | unset                         | Per-call spend cap, decimal string. Mandatory to pay.                                                                 |
-| `CRIPTON_SESSION_BUDGET`   | unset                         | Optional cap on the total spent in a session, decimal.                                                                |
-| `CRIPTON_SOLANA_PAYER_KEY` | unset                         | Secret key that signs x402 payments: base58 (64 bytes) or a JSON array of 64 integers. Environment only.              |
-| `CRIPTON_SOLANA_PAY_ASSET` | `USDC`                        | `USDC` or `EURC`. The kit never switches asset.                                                                       |
-| `CRIPTON_SOLANA_NETWORK`   | `mainnet`                     | `mainnet` or `devnet`.                                                                                                |
-| `CRIPTON_SOLANA_RPC_URL`   | unset                         | Optional Solana RPC URL used while paying (the public RPC is rate-limited).                                           |
-| `CRIPTON_CREDITS_TOKEN`    | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`. Environment only.                                                 |
-| `CRIPTON_SOLANA_SIWX`      | `off`                         | `on` spends credits with a Sign-In-With-X proof of the payer wallet. Needs `CRIPTON_SOLANA_PAYER_KEY` and tier `pro`. |
-| `CRIPTON_TOPUP_MAX`        | unset                         | Per-purchase maximum of the MCP tool `solana_credits_topup`, decimal. Set together with `CRIPTON_TOPUP_BUDGET`.       |
-| `CRIPTON_TOPUP_BUDGET`     | unset                         | Cap on the total of the process's top-ups, decimal. Set together with `CRIPTON_TOPUP_MAX`.                            |
+| Variable                     | Default                       | Meaning                                                                                                               |
+| ---------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `CRIPTON_API_URL`            | `https://api.criptonlabs.com` | API base URL (must be a valid URL).                                                                                   |
+| `CRIPTON_TIER`               | `free`                        | `free` or `pro`.                                                                                                      |
+| `CRIPTON_MAX_PER_CALL`       | unset                         | Per-call spend cap, decimal string. Mandatory to pay.                                                                 |
+| `CRIPTON_SESSION_BUDGET`     | unset                         | Optional cap on the total spent in a session, decimal.                                                                |
+| `CRIPTON_SOLANA_PAYER_KEY`   | unset                         | Secret key that signs x402 payments: base58 (64 bytes) or a JSON array of 64 integers. Environment only.              |
+| `CRIPTON_SOLANA_PAY_ASSET`   | `USDC`                        | `USDC` or `EURC`. The kit never switches asset.                                                                       |
+| `CRIPTON_SOLANA_NETWORK`     | `mainnet`                     | `mainnet` or `devnet`.                                                                                                |
+| `CRIPTON_SOLANA_RPC_URL`     | unset                         | Optional Solana RPC URL used while paying (the public RPC is rate-limited).                                           |
+| `CRIPTON_SOLANA_SEND_MAX`    | unset                         | Per-transfer send maximum per asset (`ASSET=amount,...`, the asset `SOL` or a mint address).                          |
+| `CRIPTON_SOLANA_SEND_BUDGET` | unset                         | Send budget per asset for the process, same format.                                                                   |
+| `CRIPTON_CREDITS_TOKEN`      | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`. Environment only.                                                 |
+| `CRIPTON_SOLANA_SIWX`        | `off`                         | `on` spends credits with a Sign-In-With-X proof of the payer wallet. Needs `CRIPTON_SOLANA_PAYER_KEY` and tier `pro`. |
+| `CRIPTON_TOPUP_MAX`          | unset                         | Per-purchase maximum of the MCP tool `solana_credits_topup`, decimal. Set together with `CRIPTON_TOPUP_BUDGET`.       |
+| `CRIPTON_TOPUP_BUDGET`       | unset                         | Cap on the total of the process's top-ups, decimal. Set together with `CRIPTON_TOPUP_MAX`.                            |
 
 Payment is enabled only when both `CRIPTON_SOLANA_PAYER_KEY` and `CRIPTON_MAX_PER_CALL` are set. `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` must be set together or not at all. An invalid value fails with an `invalid-input` error that names the variable, never its value. For a `solana-keygen` file, load it without writing the key anywhere else:
 
@@ -79,8 +81,9 @@ Addresses and mints are base58 and must decode to 32 bytes; `mint` in transfers 
 | `solana_prepare_transfer`   | Unsigned transfer description after the readiness check; never signs or sends                                                                                                                                                            | `source`, `destination`, `mint`, `amount`    |
 | `solana_credits_status`     | Whether a credit token is configured, whether SIWX spending is on, last known balance, top-up spend; no request, no token                                                                                                                | none                                         |
 | `solana_credits_topup`      | Opt-in purchase of one credit bundle (see [Purchase limits](#purchase-limits)); the result never holds the token                                                                                                                         | `bundle`                                     |
+| `solana_submit_transfer`    | Opt-in: signs and sends a transfer from the configured wallet and returns its outcome (see [Submitting transfers](#submitting-transfers))                                                                                                | `source`, `destination`, `mint`, `amount`    |
 
-Every tool except `solana_credits_topup` is read-only. `solana_credits_topup` is listed only by an MCP server configured with the purchase limits.
+Every tool except `solana_credits_topup` and `solana_submit_transfer` is read-only. `solana_credits_topup` is listed only by an MCP server configured with the purchase limits, and `solana_submit_transfer` only with a wallet and both send limits.
 
 Transfer readiness answers `verdict` `not_ready` on any blocking code in `reasons`, else `unknown` when `checks_failed` names a source or destination token account that exists but cannot be decoded, else `ready`. Base-unit amounts carry the `_atomic` names; `transfer_fee_atomic` is the Token-2022 transfer fee (`null` without one) and `net_amount_atomic` what the destination receives. The token `supply` is in display units (`supply_atomic` / 10^`decimals`) and `supply_atomic` in base units; the token `verdict` is the highest level matched (`safe`, `warn` or `danger`).
 
@@ -135,23 +138,24 @@ SOL uses a System transfer. SPL tokens use `TransferChecked` on the mint's token
 
 `agent-apis-solana <command> [options]`. Add `--json` for compact JSON output (errors also go to stdout as JSON). Secrets are rejected as arguments.
 
-| Command                                                                         | Purpose                                 |
-| ------------------------------------------------------------------------------- | --------------------------------------- |
-| `mcp`                                                                           | Start the stdio MCP server              |
-| `slot`                                                                          | Latest slot and block time              |
-| `health`                                                                        | Network health summary                  |
-| `token <mint>`                                                                  | SPL token mint data                     |
-| `readiness --from --to --mint --amount`                                         | Transfer readiness                      |
-| `prepare-transfer --from --to --mint --amount`                                  | Unsigned transfer description           |
-| `address-kind <address>`                                                        | Address kind and payment hints          |
-| `stablecoin <mint>`                                                             | Stablecoin check of a mint              |
-| `payment-verify --signature --recipient --mint --amount [--reference --source]` | Verify a settled payment                |
-| `fee-readiness <address> [--transaction-count --signatures]`                    | Fee readiness of a fee payer            |
-| `token-hygiene <address>`                                                       | Token account hygiene of a wallet       |
-| `x402-preflight --asset --amount --pay-to --payer`                              | x402 preflight of a payment requirement |
-| `topup <bundle> --max <amount>`                                                 | Buy a prepaid credit bundle             |
-| `rotate-token`                                                                  | Issue a new credit token for the wallet |
-| `credits`                                                                       | Credit status                           |
+| Command                                                                         | Purpose                                              |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `mcp`                                                                           | Start the stdio MCP server                           |
+| `slot`                                                                          | Latest slot and block time                           |
+| `health`                                                                        | Network health summary                               |
+| `token <mint>`                                                                  | SPL token mint data                                  |
+| `readiness --from --to --mint --amount`                                         | Transfer readiness                                   |
+| `prepare-transfer --from --to --mint --amount`                                  | Unsigned transfer description                        |
+| `address-kind <address>`                                                        | Address kind and payment hints                       |
+| `stablecoin <mint>`                                                             | Stablecoin check of a mint                           |
+| `payment-verify --signature --recipient --mint --amount [--reference --source]` | Verify a settled payment                             |
+| `fee-readiness <address> [--transaction-count --signatures]`                    | Fee readiness of a fee payer                         |
+| `token-hygiene <address>`                                                       | Token account hygiene of a wallet                    |
+| `x402-preflight --asset --amount --pay-to --payer`                              | x402 preflight of a payment requirement              |
+| `topup <bundle> --max <amount>`                                                 | Buy a prepaid credit bundle                          |
+| `submit-transfer --from --to --mint --amount`                                   | Sign and send a transfer (only with the send limits) |
+| `rotate-token`                                                                  | Issue a new credit token for the wallet              |
+| `credits`                                                                       | Credit status                                        |
 
 `topup` and `rotate-token` print the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (the mint's base units). An API verdict, such as a preflight `block` or a verify `underpaid`, is printed as data with exit code 0.
 
@@ -199,9 +203,9 @@ import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk"
 const tools = createCriptonSolanaTools(); // pass to generateText({ tools, ... })
 ```
 
-The AI SDK and Mastra maps expose the 13 read-only tools; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.
+The AI SDK and Mastra maps expose the 13 tools, plus `solana_submit_transfer` when the kit has a wallet and both send limits; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.
 
-The ElizaOS plugin (`criptonlabs-solana`) exposes two actions (`PREPARE_SOLANA_TRANSFER`, `CHECK_SOLANA_TRANSFER_READINESS`) and one provider (`SOLANA_NETWORK_STATUS`).
+The ElizaOS plugin (`criptonlabs-solana`) exposes two actions (`PREPARE_SOLANA_TRANSFER`, `CHECK_SOLANA_TRANSFER_READINESS`) and one provider (`SOLANA_NETWORK_STATUS`), plus `SUBMIT_SOLANA_TRANSFER` when the kit has a wallet and both send limits (the default `criptonSolanaPlugin` reads them from the environment when it loads).
 
 ## Payments and spend limits
 
@@ -255,6 +259,21 @@ const bought = await kit.credits.topup({ bundle: "<bundle-id>", maxAmount: "<max
 - When the API cannot confirm a purchase's settlement it answers `payment-settlement-failed` with a provisional token and an event id: the CLI prints the token once, and it becomes valid only if the payment is reconciled. Through the MCP tool `solana_credits_topup` the same answer is an error with `details.eventId` and no token: the purchase may still settle and its amount already counts toward the top-up budget, so do not buy it again; once the API reconciles the payment, the credits belong to the wallet and `rotate-token` gives it a token for them.
 - The MCP tool `solana_credits_topup` exists only with tier `pro` (`CRIPTON_TIER=pro`), `CRIPTON_SOLANA_PAYER_KEY`, `CRIPTON_TOPUP_MAX` (its per-purchase maximum) and `CRIPTON_TOPUP_BUDGET` (its per-process budget); programmatically, with `createSolanaMcpServer(kit, { topup: { maxAmount } })` and a kit that has tier `pro`, a wallet and `credits.topupBudget`. It keeps the bought token in process memory for later paid-tier calls and never shows it to the model. With a credit token already configured, it keeps using that token and does not keep the bought one.
 - Its result reports `tokenKept`: true when the bought token became the process's token. When `tokenKept` is false (a token was already configured, or the bought token could not be kept), the purchase still happened: `rotate-token` (`kit.credits.rotateToken()`) gives the wallet a token for its credits and revokes the wallet's earlier tokens.
+
+## Submitting transfers
+
+- `solana_submit_transfer` signs and sends a transfer from the configured wallet only: its `source` must be the address of `CRIPTON_SOLANA_PAYER_KEY`. It takes the inputs of `solana_prepare_transfer`; in one call it checks readiness again, builds the transfer itself, signs it once, sends it to the Solana RPC (`CRIPTON_SOLANA_RPC_URL`, or the network's public RPC) and waits for the outcome. The CLI command `submit-transfer`, the ElizaOS action `SUBMIT_SOLANA_TRANSFER` and the programmatic `kit.submitTransfer(intent, { maxAmount })` do the same.
+- The tool and the action exist only with a wallet and both `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET`, which are set together or not at all; the command exists only when both are set. Each is a comma list of `ASSET=amount` in the asset's units, the asset written `SOL` or as a base58 mint address, for example `CRIPTON_SOLANA_SEND_MAX=SOL=0.5,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=10` and `CRIPTON_SOLANA_SEND_BUDGET=SOL=2,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=50`. They are your own caps, not prices.
+- `CRIPTON_SOLANA_SEND_MAX` is the most one transfer may send in each asset. `CRIPTON_SOLANA_SEND_BUDGET` caps the total the process sends in each asset: `confirmed` and `pending` transfers count, `failed`, `expired` and `rejected` ones are released, and fees and rent never count. Once spent, a transfer is refused before the readiness request, so nothing is signed.
+- An asset that `CRIPTON_SOLANA_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with its `status`, `signature` and `lastValidBlockHeight`:
+  - `confirmed`: finalized without an error; `delivered` is what the destination received.
+  - `failed`: finalized with an error (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: the blockhash expired unseen past `lastValidBlockHeight`; it can no longer land.
+  - `rejected`: refused by the preflight simulation (`code`); the RPC did not forward it.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the signature after `lastValidBlockHeight`, or call verify on request.
+- The kit never verifies on its own: `solana_payment_verify` runs only when asked, with the outcome's signature, destination, mint and amount.
+- CLI exit codes of `submit-transfer`: 0 for `confirmed`, 3 for `failed`, `expired` and `rejected`, 5 for `pending`; the outcome is printed in every case.
 
 ## Errors
 

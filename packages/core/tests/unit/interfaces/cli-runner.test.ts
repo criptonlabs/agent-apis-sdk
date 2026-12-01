@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
+import * as cli from "../../../src/cli.js";
 import { ApiClient } from "../../../src/infrastructure/http/api-client.js";
 import { readCommonEnv } from "../../../src/infrastructure/config/common-env.js";
 import { runCli, type CliCommand, type CliIo } from "../../../src/interfaces/cli/runner.js";
@@ -139,6 +140,33 @@ function creditDataCommand(fake: FakeTransport): CliCommand {
 
 const occurrences = (text: string, token: string) => text.split(token).length - 1;
 
+const SUBMITTED_ID = "4F1E4B4D8B9C0E7A2D3C6B5A49382716F5E4D3C2B1A09F8E7D6C5B4A39281706";
+type SubmissionStatus = "confirmed" | "failed" | "expired" | "rejected" | "pending";
+
+/** A submission command whose outcome has `status`; its exit code comes from the outcome. */
+function submissionCommand(status: SubmissionStatus): CliCommand {
+  return {
+    name: "submit",
+    description: "Submit",
+    async run() {
+      return { status, hash: SUBMITTED_ID };
+    },
+    exitCodeOf: (result: unknown) =>
+      cli.submissionExitCode((result as { status: SubmissionStatus }).status),
+  };
+}
+
+async function runSubmission(
+  status: SubmissionStatus,
+): Promise<{ code: number; printed: unknown }> {
+  expect(typeof cli.submissionExitCode, "submissionExitCode is exported by the CLI entry").toBe(
+    "function",
+  );
+  const { io, out } = capture();
+  const code = await runCli([submissionCommand(status)], ["submit", "--json"], {}, io);
+  return { code, printed: JSON.parse(out.join("")) };
+}
+
 describe("CLI runner", () => {
   it("Invalid tier", async () => {
     const { io, out, err } = capture();
@@ -276,5 +304,23 @@ describe("CLI runner", () => {
       "the paid request carries the configured token, so the refusal is about it",
     ).toBe(true);
     expectTokenAbsent([out.join(""), err.join("")], token);
+  });
+
+  it("Confirmed outcome exit code", async () => {
+    const { code, printed } = await runSubmission("confirmed");
+    expect(printed).toEqual({ status: "confirmed", hash: SUBMITTED_ID });
+    expect(code).toBe(0);
+  });
+
+  it("Expired outcome exit code", async () => {
+    const { code, printed } = await runSubmission("expired");
+    expect(printed).toEqual({ status: "expired", hash: SUBMITTED_ID });
+    expect(code).toBe(3);
+  });
+
+  it("Pending outcome exit code", async () => {
+    const { code, printed } = await runSubmission("pending");
+    expect(printed).toEqual({ status: "pending", hash: SUBMITTED_ID });
+    expect(code).toBe(5);
   });
 });

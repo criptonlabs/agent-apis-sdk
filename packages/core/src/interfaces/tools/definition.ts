@@ -7,6 +7,14 @@ export interface ToolAnnotations {
   openWorldHint: boolean;
 }
 
+/** Annotations of a tool that signs and sends a transaction from the agent's wallet. */
+export const SIGNING_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+
 export interface ToolDefinition<I, O> {
   name: string;
   description: string;

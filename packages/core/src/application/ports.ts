@@ -30,6 +30,10 @@ export interface Clock {
   nowMs(): number;
 }
 
+export interface Sleeper {
+  sleep(ms: number): Promise<void>;
+}
+
 /** Denomination to decimal units. */
 export type CreditBalance = Readonly<Record<string, string>>;
 

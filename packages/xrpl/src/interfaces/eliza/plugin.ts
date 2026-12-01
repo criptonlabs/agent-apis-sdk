@@ -4,7 +4,7 @@ import { CriptonValidationError, loadPeer } from "@criptonlabs/agent-apis-core";
 import { toElizaResult } from "@criptonlabs/agent-apis-core/eliza";
 import type { z } from "zod";
 import type { XrplAgentKit, XrplKitConfig } from "../../index.js";
-import { resolveKit } from "../tools/kit.js";
+import { isKit, resolveKit } from "../tools/kit.js";
 import { createXrplTools } from "../tools/registry.js";
 
 export interface ElizaActionResultLike {
@@ -78,6 +78,17 @@ const ACTIONS = [
   },
 ] as const;
 
+/** Listed only when the plugin's kit or config has a wallet and both send limits (design D12). */
+const SUBMIT_ACTION = {
+  name: "SUBMIT_XRPL_PAYMENT",
+  tool: "xrpl_submit_payment",
+  similes: [],
+  description:
+    "Sign and submit an XRPL payment from the configured wallet within the send limits. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+} as const;
+
+type ActionDef = { name: string; tool: string; similes: readonly string[]; description: string };
+
 function contentOf(message: unknown): Record<string, unknown> {
   const content = (message as { content?: unknown } | null)?.content;
   return typeof content === "object" && content !== null
@@ -117,9 +128,10 @@ function validate(schema: z.ZodType, input: Record<string, unknown>): unknown {
   throw new CriptonValidationError(field, `${field}: ${issue?.message ?? "invalid input"}`);
 }
 
-function build(getKit: () => XrplAgentKit): ElizaPluginLike {
+function build(getKit: () => XrplAgentKit, submit: boolean): ElizaPluginLike {
   const tools = () => new Map(createXrplTools(getKit()).map((t) => [t.name, t]));
-  const actions: ElizaActionLike[] = ACTIONS.map((def) => ({
+  const defs: readonly ActionDef[] = submit ? [...ACTIONS, SUBMIT_ACTION] : ACTIONS;
+  const actions: ElizaActionLike[] = defs.map((def) => ({
     name: def.name,
     similes: [...def.similes],
     description: def.description,
@@ -151,7 +163,8 @@ function build(getKit: () => XrplAgentKit): ElizaPluginLike {
   };
   return {
     name: "criptonlabs-xrpl",
-    description: "Read-only XRP Ledger data, payment preparation and DEX quotes by Criptonlabs.",
+    description:
+      "XRP Ledger data, payment preparation and DEX quotes by Criptonlabs, and opt-in payment submission from the configured wallet within its send limits.",
     actions,
     providers: [provider],
   };
@@ -162,10 +175,34 @@ function lazy(make: () => XrplAgentKit): () => XrplAgentKit {
   return () => (kit ??= make());
 }
 
+/** Both send variables and the wallet seed are present (non-empty) in the environment. */
+function sendReadyInEnv(env: NodeJS.ProcessEnv): boolean {
+  return [
+    env.CRIPTON_XRPL_PAYER_SEED,
+    env.CRIPTON_XRPL_SEND_MAX,
+    env.CRIPTON_XRPL_SEND_BUDGET,
+  ].every((value) => value !== undefined && value !== "");
+}
+
+/** Whether the kit or config has a wallet and both send limits; the environment when absent. */
+function sendReady(kitOrConfig: XrplAgentKit | XrplKitConfig | undefined): boolean {
+  if (kitOrConfig === undefined) return sendReadyInEnv(process.env);
+  if (isKit(kitOrConfig)) return kitOrConfig.send.ready();
+  const { wallet, send } = kitOrConfig;
+  return wallet !== undefined && send?.max !== undefined && send.budget !== undefined;
+}
+
 export function createCriptonXrplPlugin(
   kitOrConfig?: XrplAgentKit | XrplKitConfig,
 ): ElizaPluginLike {
-  return build(lazy(() => resolveKit(kitOrConfig)));
+  return build(
+    lazy(() => resolveKit(kitOrConfig)),
+    sendReady(kitOrConfig),
+  );
 }
 
-export const criptonXrplPlugin: ElizaPluginLike = build(lazy(() => resolveKit()));
+/** The default plugin decides the submit action from the environment at module load (Open Question 14). */
+export const criptonXrplPlugin: ElizaPluginLike = build(
+  lazy(() => resolveKit()),
+  sendReadyInEnv(process.env),
+);

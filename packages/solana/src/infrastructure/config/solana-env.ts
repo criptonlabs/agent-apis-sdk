@@ -1,11 +1,13 @@
 import {
   type CommonEnv,
   CriptonValidationError,
+  parseSendLimits,
   readCommonEnv,
 } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type { SolanaKitConfig } from "../../index.js";
 import type { SolanaNetworkName, SolanaPayAsset } from "../../domain/solana-assets.js";
+import { assertMint } from "../../domain/validation.js";
 import { parsePayerKey } from "../x402/payer-key.js";
 
 const networkSchema = z.enum(["mainnet", "devnet"]);
@@ -90,13 +92,41 @@ function creditsFrom(common: CommonEnv, siwx: boolean): Pick<SolanaKitConfig, "c
   };
 }
 
+const SEND_MAX = "CRIPTON_SOLANA_SEND_MAX";
+const SEND_BUDGET = "CRIPTON_SOLANA_SEND_BUDGET";
+
+/** Names the send limit that is missing when only one of the pair is set (Open Question 12). */
+function assertSendPair(max: string | undefined, budget: string | undefined): void {
+  if (present(max) === present(budget)) return;
+  const [missing, other] = present(max) ? [SEND_BUDGET, SEND_MAX] : [SEND_MAX, SEND_BUDGET];
+  throw new CriptonValidationError(missing, `${missing} must be set together with ${other}`);
+}
+
+/** One send limit list keyed by `SOL` or a base58 mint (design D11). */
+function sendLimits(field: string, text: string): Record<string, string> {
+  return { ...parseSendLimits(field, text, (asset) => assertMint(field, asset)) };
+}
+
+/** The send limits, read with or without a wallet; nothing when neither variable is set. */
+function sendFrom(env: NodeJS.ProcessEnv): Pick<SolanaKitConfig, "send"> {
+  const max = env[SEND_MAX];
+  const budget = env[SEND_BUDGET];
+  assertSendPair(max, budget);
+  if (!present(max) || !present(budget)) return {};
+  return { send: { max: sendLimits(SEND_MAX, max), budget: sendLimits(SEND_BUDGET, budget) } };
+}
+
 export function readSolanaEnv(env: NodeJS.ProcessEnv): SolanaKitConfig {
   const common = readCommonEnv(env);
   const network = parseNetwork(env.CRIPTON_SOLANA_NETWORK);
   const asset = parseAsset(env.CRIPTON_SOLANA_PAY_ASSET);
   const rpcUrl = parseRpcUrl(env.CRIPTON_SOLANA_RPC_URL);
   const siwx = parseSiwx(env.CRIPTON_SOLANA_SIWX);
-  const config: SolanaKitConfig = { tier: common.tier, ...creditsFrom(common, siwx) };
+  const config: SolanaKitConfig = {
+    tier: common.tier,
+    ...creditsFrom(common, siwx),
+    ...sendFrom(env),
+  };
   if (common.baseUrl !== undefined) config.baseUrl = common.baseUrl;
 
   const key = env.CRIPTON_SOLANA_PAYER_KEY;

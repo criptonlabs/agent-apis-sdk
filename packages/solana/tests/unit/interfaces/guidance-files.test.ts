@@ -35,6 +35,35 @@ const TOOLS = [
   "solana_credits_topup",
 ];
 
+/** The tool that exists only with a wallet and both send limits. */
+const SUBMIT_TOOL = "solana_submit_transfer";
+
+/** What the guidance states about a submission, each file (design D13). */
+const SUBMISSION_PHRASES = [
+  SUBMIT_TOOL,
+  "CRIPTON_SOLANA_SEND_MAX",
+  "CRIPTON_SOLANA_SEND_BUDGET",
+  "pending",
+  "expired",
+  "do not submit it again",
+];
+
+/** The claims the submit tool makes false (design D13): each must be rewritten in every file. */
+const FORBIDDEN_CLAIMS: ReadonlyArray<readonly [string, RegExp]> = [
+  ["that the kit never signs or sends a transaction", /\bnever signs or sends a transaction\b/i],
+  [
+    "that every tool but solana_credits_topup is read-only",
+    /\bevery tool (?:except|but) `?solana_credits_topup`? is read-only\b/i,
+  ],
+  ["read-only access", /\bread-only access\b/i],
+  ["that the kit never signs", /\bkit never signs\b/i],
+  [
+    "that the purchase tool is the only one that is not read-only",
+    /\bonly tool that is not read-only\b/i,
+  ],
+  ["that there are 13 read-only tools", /\b13 read-only tools\b/i],
+];
+
 const PRICE = /(?:\d+|\d+\.\d+)\s*(?:EURC|EUR|USDC|USD|€|\$)|(?:€|\$)\s*\d/;
 const RETIRED_PRO_PATH = /\/v1\/pro\/(?!solana\/|credits\/|requirements)/;
 
@@ -122,6 +151,10 @@ async function toolDescriptions(): Promise<string> {
 const blockersOutsidePreflight = (units: readonly string[]): string[] =>
   units.filter((unit) => BLOCKERS.test(unit) && !unit.includes("preflight"));
 
+/** The forbidden claims `text` makes, by description. */
+const claimsIn = (text: string): string[] =>
+  FORBIDDEN_CLAIMS.filter(([, pattern]) => pattern.test(text)).map(([claim]) => claim);
+
 /** The members of `phrases` that `text` lacks. */
 const lacking = (text: string, phrases: readonly string[]): string[] =>
   phrases.filter((phrase) => !text.includes(phrase));
@@ -132,7 +165,8 @@ describe("Solana guidance files", () => {
     const rules = read(".cursorrules");
 
     expect(TOOLS).toHaveLength(14);
-    for (const tool of TOOLS) expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
+    for (const tool of [...TOOLS, SUBMIT_TOOL])
+      expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
     const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? "";
     expect(front).toMatch(/^name:\s*\S/m);
@@ -147,6 +181,20 @@ describe("Solana guidance files", () => {
       expect(text).not.toContain("X-API-Key");
       expect(text).not.toContain("X-PAYMENT");
       expect(text).not.toMatch(RETIRED_PRO_PATH);
+    }
+  });
+
+  it("Transfer submission stated in every guidance file", () => {
+    const texts = {
+      "README.md": read("README.md"),
+      "SKILL.md": read("SKILL.md"),
+      ".cursorrules": read(".cursorrules"),
+    };
+
+    // Soft per file, so the failure lists every file and what it lacks or still claims.
+    for (const [name, text] of Object.entries(texts)) {
+      expect.soft(lacking(text, SUBMISSION_PHRASES), `${name} lacks these phrases`).toEqual([]);
+      expect.soft(claimsIn(text), `${name} still claims`).toEqual([]);
     }
   });
 

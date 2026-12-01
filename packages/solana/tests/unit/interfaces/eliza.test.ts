@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createCriptonSolanaPlugin } from "../../../src/interfaces/eliza/plugin.js";
 import {
   DESTINATION,
@@ -6,9 +6,13 @@ import {
   healthFixture,
   kitOver,
   readiness,
+  sentSignature,
   slotFixture,
   solanaFake,
+  stopSubmitKits,
+  submitKit,
 } from "../../support/interface-kit.js";
+import { throwawayKey } from "../../support/keys.js";
 
 function fakeRuntime(scripted: unknown = {}) {
   return {
@@ -28,15 +32,45 @@ function action(name: string) {
   return found;
 }
 
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+  await stopSubmitKits();
+});
+
+const SUBMIT_ACTIONS = [
+  "CHECK_SOLANA_TRANSFER_READINESS",
+  "PREPARE_SOLANA_TRANSFER",
+  "SUBMIT_SOLANA_TRANSFER",
+].sort();
+
 describe("Solana ElizaOS plugin", () => {
-  it("Solana plugin shape", () => {
-    const shape = plugin();
+  it("Solana plugin shape", async () => {
+    const shape = createCriptonSolanaPlugin((await submitKit({ send: null })).kit);
     expect(shape.name.length).toBeGreaterThan(0);
     expect(shape.description.length).toBeGreaterThan(0);
     expect(shape.actions.map((a) => a.name).sort()).toEqual(
       ["CHECK_SOLANA_TRANSFER_READINESS", "PREPARE_SOLANA_TRANSFER"].sort(),
     );
     expect(shape.providers.map((p) => p.name)).toEqual(["SOLANA_NETWORK_STATUS"]);
+  });
+
+  it("Solana plugin shape with send limits", async () => {
+    const shape = createCriptonSolanaPlugin((await submitKit()).kit);
+    expect(shape.actions.map((a) => a.name).sort()).toEqual(SUBMIT_ACTIONS);
+    expect(shape.providers.map((p) => p.name)).toEqual(["SOLANA_NETWORK_STATUS"]);
+  });
+
+  it("Default Solana plugin with send limits", async () => {
+    vi.stubEnv("CRIPTON_SOLANA_PAYER_KEY", throwawayKey().base58);
+    vi.stubEnv("CRIPTON_SOLANA_SEND_MAX", "SOL=0.5");
+    vi.stubEnv("CRIPTON_SOLANA_SEND_BUDGET", "SOL=2");
+    vi.resetModules();
+
+    const { criptonSolanaPlugin } = await import("../../../src/interfaces/eliza/plugin.js");
+
+    expect(criptonSolanaPlugin.actions.map((a) => a.name).sort()).toEqual(SUBMIT_ACTIONS);
+    expect(criptonSolanaPlugin.providers.map((p) => p.name)).toEqual(["SOLANA_NETWORK_STATUS"]);
   });
 
   it("Solana action reads structured content", async () => {
@@ -68,5 +102,22 @@ describe("Solana ElizaOS plugin", () => {
     const text = JSON.stringify(result);
     expect(text).toContain(String(slotFixture.slot));
     expect(text).toContain(healthFixture.status);
+  });
+
+  it("Solana submit action confirmed", async () => {
+    const { kit, rpc, address } = await submitKit();
+    const shape = createCriptonSolanaPlugin(kit);
+    const submit = shape.actions.find((a) => a.name === "SUBMIT_SOLANA_TRANSFER");
+    expect(
+      shape.actions.map((a) => a.name),
+      "SUBMIT_SOLANA_TRANSFER is an action",
+    ).toContain("SUBMIT_SOLANA_TRANSFER");
+
+    const result = await submit?.handler(fakeRuntime(), {
+      content: { source: address, destination: DESTINATION, mint: "SOL", amount: "0.01" },
+    });
+
+    expect(result?.success, `the action succeeds (${result?.text ?? ""})`).toBe(true);
+    expect(result?.data).toMatchObject({ status: "confirmed", signature: sentSignature(rpc) });
   });
 });

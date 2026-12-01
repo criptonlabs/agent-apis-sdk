@@ -5,7 +5,7 @@ description: Check XRP Ledger payments, DEX liquidity and fees against the Cript
 
 # Criptonlabs Agent APIs: XRP Ledger
 
-Typed, read-only access to the hosted Criptonlabs Agent APIs for the XRP Ledger. The kit answers pre-transaction questions (fees, readiness, liquidity, paths) so an agent can avoid failures such as `tecPATH_DRY`, `tecNO_LINE` or a missing destination tag. The packages are pre-release and not yet published to npm.
+Typed access to the hosted Criptonlabs Agent APIs for the XRP Ledger. Preparation never signs or submits; only `xrpl_submit_payment` signs and submits a payment, and only when a wallet and both send limits are configured. The kit answers pre-transaction questions (fees, readiness, liquidity, paths) so an agent can avoid failures such as `tecPATH_DRY`, `tecNO_LINE` or a missing destination tag. The packages are pre-release and not yet published to npm.
 
 ## When to use
 
@@ -31,6 +31,7 @@ Typed, read-only access to the hosted Criptonlabs Agent APIs for the XRP Ledger.
 - `xrpl_prepare_payment`: builds an unsigned `Payment` after checking readiness, finding a path and choosing a fee. It never signs and never submits.
 - `xrpl_dex_quote`: quote for buying a base amount on the DEX; refuses above a slippage limit.
 - `xrpl_credits_status`: whether a credit token is configured, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+- `xrpl_submit_payment`: signs and submits a payment from the configured wallet, listed only with a wallet and both send limits (see Submitting payments). Not read-only.
 
 Decision tools: each informs one decision and passes the API's answer through unchanged. Verdicts, scores, bands and codes are the API's; a verdict such as `block` or `underpaid` is a result, never an error.
 
@@ -100,6 +101,20 @@ Paid calls from one XRPL wallet are paid one at a time in a process: each paymen
 - `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` are Solana settings (the per-purchase maximum of `solana_credits_topup` and the cap on a process's Solana top-ups); the XRPL kit ignores them (the core still checks that they are set together or not at all). The XRPL purchase limits are `--max` in the CLI, and `maxAmount` with `credits.topupBudget` in code.
 - A credit token is shown once, when it is bought: store it in `CRIPTON_CREDITS_TOKEN` right away. An XRPL wallet cannot recover a lost credit token (there is no token rotation on XRPL).
 - No tool buys credits in the XRPL kit. Top-ups happen only through the programmatic `kit.credits.topup` and the CLI `topup` command.
+
+## Submitting payments
+
+- `xrpl_submit_payment` signs and sends a payment from the configured wallet only: its `source` must be the address of `CRIPTON_XRPL_PAYER_SEED`. It takes the inputs of `xrpl_prepare_payment`, checks readiness again, builds the transaction itself, signs it once, submits it and waits for the node.
+- It exists only with a wallet and both `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount`, the asset written `XRP` or `CODE.issuer` (a case-sensitive 3-character code or a 40-hex code; an MPT issuance id is refused), for example `CRIPTON_XRPL_SEND_MAX=XRP=25,524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=10`. They are the operator's caps, not prices.
+- `CRIPTON_XRPL_SEND_MAX` is the most one payment may deliver in each asset (for a cross-currency payment the source asset's entry also bounds `SendMax`); `CRIPTON_XRPL_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees never count).
+- An asset that `CRIPTON_XRPL_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with `status`, `hash` and `lastLedgerSequence`:
+  - `confirmed`: validated with `tesSUCCESS`; `delivered` is what the destination received.
+  - `failed`: validated with another result (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: not found with the node's full history searched past `lastLedgerSequence`; it can no longer enter a ledger.
+  - `rejected`: refused on submission with a `tem` code; it never enters a ledger.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the hash after `lastLedgerSequence`, or call verify on request.
+- The kit never verifies on its own; call `xrpl_payment_verify` only when the user asks.
 
 ## Reading results
 

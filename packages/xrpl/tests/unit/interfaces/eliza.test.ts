@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { Wallet } from "xrpl";
 import { createCriptonXrplPlugin } from "../../../src/interfaces/eliza/plugin.js";
 import {
   DESTINATION,
@@ -6,6 +7,8 @@ import {
   kitOver,
   readiness,
   readinessFake,
+  submitKit,
+  submittedHash,
 } from "../../support/interface-kit.js";
 
 function fakeRuntime(scripted: unknown = {}) {
@@ -25,15 +28,52 @@ function action(name: string, overrides: Record<string, unknown> = {}) {
   return found;
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
 describe("XRPL ElizaOS plugin", () => {
   it("Plugin shape", () => {
-    const plugin = createCriptonXrplPlugin(kitOver(readinessFake(readiness())));
+    const plugin = createCriptonXrplPlugin(submitKit({ send: null }).kit);
     expect(plugin.name.length).toBeGreaterThan(0);
     expect(plugin.description.length).toBeGreaterThan(0);
     expect(plugin.actions.map((a) => a.name).sort()).toEqual(
       ["CHECK_XRPL_PAYMENT_READINESS", "PREPARE_XRPL_PAYMENT", "QUOTE_XRPL_DEX"].sort(),
     );
     expect(plugin.providers.map((p) => p.name)).toEqual(["XRPL_FEE_STATUS"]);
+  });
+
+  it("Plugin shape with send limits", () => {
+    const plugin = createCriptonXrplPlugin(submitKit().kit);
+    expect(plugin.actions.map((a) => a.name).sort()).toEqual(
+      [
+        "CHECK_XRPL_PAYMENT_READINESS",
+        "PREPARE_XRPL_PAYMENT",
+        "QUOTE_XRPL_DEX",
+        "SUBMIT_XRPL_PAYMENT",
+      ].sort(),
+    );
+    expect(plugin.providers.map((p) => p.name)).toEqual(["XRPL_FEE_STATUS"]);
+  });
+
+  it("Default plugin with send limits", async () => {
+    vi.stubEnv("CRIPTON_XRPL_PAYER_SEED", Wallet.generate().seed as string);
+    vi.stubEnv("CRIPTON_XRPL_SEND_MAX", "XRP=25");
+    vi.stubEnv("CRIPTON_XRPL_SEND_BUDGET", "XRP=100");
+    vi.resetModules();
+
+    const { criptonXrplPlugin } = await import("../../../src/interfaces/eliza/plugin.js");
+
+    expect(criptonXrplPlugin.actions.map((a) => a.name).sort()).toEqual(
+      [
+        "CHECK_XRPL_PAYMENT_READINESS",
+        "PREPARE_XRPL_PAYMENT",
+        "QUOTE_XRPL_DEX",
+        "SUBMIT_XRPL_PAYMENT",
+      ].sort(),
+    );
+    expect(criptonXrplPlugin.providers.map((p) => p.name)).toEqual(["XRPL_FEE_STATUS"]);
   });
 
   it("Action reads structured content", async () => {
@@ -74,5 +114,23 @@ describe("XRPL ElizaOS plugin", () => {
     const json = JSON.parse(result.text ?? "") as { code: string; details?: { field?: string } };
     expect(json.code).toBe("invalid-input");
     expect(json.details?.field).toBe("destination");
+  });
+
+  it("Submit action confirmed", async () => {
+    const { kit, node, address } = submitKit();
+    const plugin = createCriptonXrplPlugin(kit);
+    const submit = plugin.actions.find((a) => a.name === "SUBMIT_XRPL_PAYMENT");
+    expect(
+      plugin.actions.map((a) => a.name),
+      "SUBMIT_XRPL_PAYMENT is an action",
+    ).toContain("SUBMIT_XRPL_PAYMENT");
+    const runtime = fakeRuntime();
+
+    const result = await submit?.handler(runtime, {
+      content: { source: address, destination: DESTINATION, asset: "XRP", amount: "10" },
+    });
+
+    expect(result?.success, `the action succeeds (${result?.text ?? ""})`).toBe(true);
+    expect(result?.data).toMatchObject({ status: "confirmed", hash: submittedHash(node) });
   });
 });

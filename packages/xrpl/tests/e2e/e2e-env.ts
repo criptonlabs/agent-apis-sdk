@@ -28,6 +28,11 @@ export function payerSeed(): string {
   return requireEnv("CRIPTON_XRPL_PAYER_SEED");
 }
 
+/** The XRPL testnet destination of the submission suites (design D14); a missing one names the variable only. */
+export function submitDestination(): string {
+  return requireEnv("CRIPTON_E2E_XRPL_DESTINATION");
+}
+
 /** A decimal string the run needs; a missing one fails the test naming only what is missing. */
 export function decimalOf(value: string | null | undefined, what: string): string {
   if (typeof value !== "string") throw new Error(`${what} is missing`);

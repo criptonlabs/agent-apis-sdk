@@ -4,7 +4,7 @@ import { CriptonValidationError, loadPeer } from "@criptonlabs/agent-apis-core";
 import { toElizaResult } from "@criptonlabs/agent-apis-core/eliza";
 import type { z } from "zod";
 import type { SolanaAgentKit, SolanaKitConfig } from "../../index.js";
-import { resolveKit } from "../tools/kit.js";
+import { isKit, resolveKit } from "../tools/kit.js";
 import { createSolanaTools } from "../tools/registry.js";
 
 export interface ElizaActionResultLike {
@@ -71,6 +71,17 @@ const ACTIONS = [
   },
 ] as const;
 
+/** Listed only when the plugin's kit or config has a wallet and both send limits (design D12). */
+const SUBMIT_ACTION = {
+  name: "SUBMIT_SOLANA_TRANSFER",
+  tool: "solana_submit_transfer",
+  similes: [],
+  description:
+    "Sign and send a SOL or SPL token transfer from the configured wallet within the send limits. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+} as const;
+
+type ActionDef = { name: string; tool: string; similes: readonly string[]; description: string };
+
 function contentOf(message: unknown): Record<string, unknown> {
   const content = (message as { content?: unknown } | null)?.content;
   return typeof content === "object" && content !== null
@@ -112,9 +123,10 @@ function validate(schema: z.ZodType, input: Record<string, unknown>): unknown {
   throw new CriptonValidationError(field, `${field}: ${issue?.message ?? "invalid input"}`);
 }
 
-function build(getKit: () => SolanaAgentKit): ElizaPluginLike {
+function build(getKit: () => SolanaAgentKit, submit: boolean): ElizaPluginLike {
   const tools = () => new Map(createSolanaTools(getKit()).map((t) => [t.name, t]));
-  const actions: ElizaActionLike[] = ACTIONS.map((def) => ({
+  const defs: readonly ActionDef[] = submit ? [...ACTIONS, SUBMIT_ACTION] : ACTIONS;
+  const actions: ElizaActionLike[] = defs.map((def) => ({
     name: def.name,
     similes: [...def.similes],
     description: def.description,
@@ -152,7 +164,7 @@ function build(getKit: () => SolanaAgentKit): ElizaPluginLike {
   return {
     name: "criptonlabs-solana",
     description:
-      "Read-only Solana network data, token data and unsigned transfer preparation by Criptonlabs.",
+      "Solana network data, token data and unsigned transfer preparation by Criptonlabs, and opt-in transfer submission from the configured wallet within its send limits.",
     actions,
     providers: [provider],
   };
@@ -163,10 +175,34 @@ function lazy(make: () => SolanaAgentKit): () => SolanaAgentKit {
   return () => (kit ??= make());
 }
 
+/** The payer key and both send variables are present (non-empty) in the environment. */
+function sendReadyInEnv(env: NodeJS.ProcessEnv): boolean {
+  return [
+    env.CRIPTON_SOLANA_PAYER_KEY,
+    env.CRIPTON_SOLANA_SEND_MAX,
+    env.CRIPTON_SOLANA_SEND_BUDGET,
+  ].every((value) => value !== undefined && value !== "");
+}
+
+/** Whether the kit or config has a wallet and both send limits; the environment when absent. */
+function sendReady(kitOrConfig: SolanaAgentKit | SolanaKitConfig | undefined): boolean {
+  if (kitOrConfig === undefined) return sendReadyInEnv(process.env);
+  if (isKit(kitOrConfig)) return kitOrConfig.send.ready();
+  const { wallet, send } = kitOrConfig;
+  return wallet !== undefined && send?.max !== undefined && send.budget !== undefined;
+}
+
 export function createCriptonSolanaPlugin(
   kitOrConfig?: SolanaAgentKit | SolanaKitConfig,
 ): ElizaPluginLike {
-  return build(lazy(() => resolveKit(kitOrConfig)));
+  return build(
+    lazy(() => resolveKit(kitOrConfig)),
+    sendReady(kitOrConfig),
+  );
 }
 
-export const criptonSolanaPlugin: ElizaPluginLike = build(lazy(() => resolveKit()));
+/** The default plugin decides the submit action from the environment at module load (Open Question 14). */
+export const criptonSolanaPlugin: ElizaPluginLike = build(
+  lazy(() => resolveKit()),
+  sendReadyInEnv(process.env),
+);

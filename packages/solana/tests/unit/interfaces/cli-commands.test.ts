@@ -1,5 +1,5 @@
-import { runCli } from "@criptonlabs/agent-apis-core/cli";
-import { describe, expect, it } from "vite-plus/test";
+import { runCli, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   creditToken,
   loadFixture,
@@ -8,9 +8,10 @@ import {
 } from "../../../../core/tests/support/credit-fixtures.js";
 import { FakeClock } from "../../../../core/tests/support/fake-clock.js";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
-import { createSolanaAgentKit } from "../../../src/index.js";
+import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { solanaCommands } from "../../../src/interfaces/cli/commands.js";
+import { main } from "../../../src/interfaces/cli/main.js";
 import feeReadiness from "../../fixtures/responses/fee-readiness.json" with { type: "json" };
 import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import token from "../../fixtures/responses/token.json" with { type: "json" };
@@ -22,9 +23,25 @@ import {
   SOURCE,
   healthFixture,
   readiness,
+  sentSignature,
   solanaFake,
+  stopSubmitKits,
+  submitKit,
+  type SubmitOutcome,
 } from "../../support/interface-kit.js";
 import { throwawayKey } from "../../support/keys.js";
+
+/** `solanaCommands` with the submit option task 7.2 adds (design D12), typed here for the RED file. */
+type SubmitCommands = (
+  kitFactory: (env: NodeJS.ProcessEnv) => SolanaAgentKit,
+  options: { submit: boolean },
+) => CliCommand[];
+const commandsWithSubmit = solanaCommands as unknown as SubmitCommands;
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await stopSubmitKits();
+});
 
 const TRANSFER_FLAGS = ["--from", SOURCE, "--to", DESTINATION, "--mint", "SOL", "--amount", "0.01"];
 
@@ -301,5 +318,84 @@ describe("Solana CLI commands map flags to requests", () => {
     expect(await r.done).toBe(2);
     expect(r.json()).toMatchObject({ code: "invalid-input", details: { field: "asset" } });
     expect(r.urls()).toHaveLength(0);
+  });
+});
+
+/** The argv of `submit-transfer` from `from` to the shared destination, as JSON. */
+function submitArgv(from: string): string[] {
+  return [
+    "submit-transfer",
+    "--from",
+    from,
+    "--to",
+    DESTINATION,
+    "--mint",
+    "SOL",
+    "--amount",
+    "0.01",
+    "--json",
+  ];
+}
+
+/** Runs `submit-transfer` over the helper kit whose RPC ends as `outcome`. */
+async function runSubmit(outcome: SubmitOutcome) {
+  const setup = await submitKit({ outcome });
+  const commands = commandsWithSubmit(
+    (cliEnv) => createSolanaAgentKit(setup.configure(readSolanaEnv(cliEnv))),
+    { submit: true },
+  );
+  expect(
+    commands.map((command) => command.name),
+    "submit-transfer is a command",
+  ).toContain("submit-transfer");
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli(commands, submitArgv(setup.address), setup.env, {
+    stdout: (t: string) => out.push(t),
+    stderr: (t: string) => err.push(t),
+  });
+  return { setup, code, out: out.join(""), err: err.join("") };
+}
+
+describe("Solana CLI submit-transfer", () => {
+  it("Solana submit command confirmed", async () => {
+    const { setup, code, out, err } = await runSubmit("confirmed");
+
+    expect(code, `exit code (stderr: ${err})`).toBe(0);
+    expect(JSON.parse(out)).toMatchObject({
+      status: "confirmed",
+      signature: sentSignature(setup.rpc),
+    });
+  });
+
+  it("Solana submit command without send limits", async () => {
+    const { env, address, rpc } = await submitKit({ send: null });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("no network in tests"));
+    const out: string[] = [];
+    const err: string[] = [];
+
+    const code = await main(submitArgv(address), env, {
+      stdout: (t: string) => out.push(t),
+      stderr: (t: string) => err.push(t),
+    });
+
+    expect(code).toBe(2);
+    const listing = err.join("");
+    expect(listing, "the commands are listed").toContain("prepare-transfer");
+    expect(listing, "without submit-transfer").not.toContain("submit-transfer");
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+    expect(rpc.methods, "no RPC request is sent").toHaveLength(0);
+  });
+
+  it("Solana submit command with a pending outcome", async () => {
+    const { setup, code, out, err } = await runSubmit("pending");
+
+    expect(code, `exit code (stderr: ${err})`).toBe(5);
+    expect(JSON.parse(out)).toMatchObject({
+      status: "pending",
+      signature: sentSignature(setup.rpc),
+    });
   });
 });

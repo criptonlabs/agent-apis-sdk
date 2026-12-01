@@ -26,8 +26,11 @@ import {
   TOOL_NAMES,
   kitOver,
   readiness,
+  sentSignature,
   slotFixture,
   solanaFake,
+  stopSubmitKits,
+  submitKit,
 } from "../../support/interface-kit.js";
 
 const closers: Array<() => Promise<void>> = [];
@@ -55,6 +58,7 @@ function firstJson(result: { content?: unknown }): Record<string, unknown> {
 
 afterEach(async () => {
   while (closers.length > 0) await closers.pop()?.();
+  await stopSubmitKits();
 });
 
 let rpc: FakeSolanaRpc;
@@ -144,6 +148,14 @@ async function expectListed(client: Client, name: string): Promise<void> {
   ).toContain(name);
 }
 
+/** The MCP call of `solana_submit_transfer` from `source` to the shared destination. */
+function submitTransfer(client: Client, source: string, mint: string, amount: string) {
+  return client.callTool({
+    name: "solana_submit_transfer",
+    arguments: { source, destination: DESTINATION, mint, amount },
+  });
+}
+
 function lastQuery(fake: FakeTransport): Record<string, string> {
   const request = fake.requests.at(-1);
   if (request === undefined) throw new Error("no request sent");
@@ -152,7 +164,7 @@ function lastQuery(fake: FakeTransport): Record<string, string> {
 
 describe("Solana MCP server", () => {
   it("Solana MCP tool list", async () => {
-    const client = await connect(kitOver(solanaFake()));
+    const client = await connect((await submitKit({ send: null })).kit);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(TOOL_NAMES);
     for (const tool of tools) {
@@ -177,8 +189,20 @@ describe("Solana MCP server", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES, "solana_credits_topup"].sort());
   });
 
+  it("Solana MCP tool list with send limits", async () => {
+    const client = await connect((await submitKit()).kit);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      [...TOOL_NAMES, "solana_submit_transfer"].sort(),
+    );
+    for (const tool of tools) {
+      expect((tool.description ?? "").length).toBeGreaterThan(0);
+      expect(tool.inputSchema.type).toBe("object");
+    }
+  });
+
   it("Prepare transfer tool annotations", async () => {
-    const client = await connect(kitOver(solanaFake()));
+    const client = await connect((await submitKit({ send: null })).kit);
     const { tools } = await client.listTools();
     const prepare = tools.find((t) => t.name === "solana_prepare_transfer");
     const readOnly = { readOnlyHint: true, destructiveHint: false };
@@ -186,6 +210,19 @@ describe("Solana MCP server", () => {
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ ...readOnly, openWorldHint: true });
     }
+  });
+
+  it("Submit transfer tool annotations", async () => {
+    const client = await connect((await submitKit()).kit);
+    await expectListed(client, "solana_submit_transfer");
+    const { tools } = await client.listTools();
+    const submit = tools.find((t) => t.name === "solana_submit_transfer");
+    expect(submit?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    });
   });
 
   it("Transfer not ready through MCP", async () => {
@@ -532,6 +569,49 @@ describe("Solana MCP server", () => {
       details: { field: "signature" },
     });
     expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+  });
+
+  it("Solana submit tool confirmed", async () => {
+    const { kit, rpc, address } = await submitKit();
+    const client = await connect(kit);
+    await expectListed(client, "solana_submit_transfer");
+
+    const result = await submitTransfer(client, address, "SOL", "0.01");
+
+    expect(result.isError, "a confirmed transfer is not an error").not.toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      status: "confirmed",
+      signature: sentSignature(rpc),
+      delivered: { mint: "SOL", amount: "0.01" },
+    });
+  });
+
+  it("Expired outcome is a result", async () => {
+    const { kit, address } = await submitKit({ outcome: "expired" });
+    const client = await connect(kit);
+    await expectListed(client, "solana_submit_transfer");
+
+    const result = await submitTransfer(client, address, "SOL", "0.01");
+
+    expect(result.isError, "an expired outcome is not an error").not.toBe(true);
+    expect(firstJson(result)).toMatchObject({ status: "expired" });
+  });
+
+  it("Mint not listed through MCP", async () => {
+    const { kit, fake, rpc, address } = await submitKit();
+    const client = await connect(kit);
+    await expectListed(client, "solana_submit_transfer");
+
+    const result = await submitTransfer(client, address, USDC_MINT, "1");
+
+    expect(result.isError).toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      code: "payment-over-cap",
+      details: { reason: "asset_not_listed" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+    expect(rpc.methods, "no RPC request is sent").toHaveLength(0);
+    expect(rpc.sent, "nothing is signed or sent").toHaveLength(0);
   });
 
   it("Solana MCP server name", async () => {

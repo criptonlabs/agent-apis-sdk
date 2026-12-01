@@ -28,6 +28,7 @@ import type {
   TokenResponse,
   X402PreflightResponse,
 } from "../domain/api-types.js";
+import type { UnsignedPayment } from "../domain/prepared-payment.js";
 
 export type Depth = number;
 
@@ -157,4 +158,29 @@ export interface XrplDataPort {
     q: { asset: string },
     options?: CallOptions,
   ): Promise<KitResponse<MetricsLiquidityStressResponse>>;
+}
+
+export type XrplLookup =
+  | {
+      kind: "validated";
+      result: string;
+      ledgerIndex: number;
+      deliveredAmount: unknown;
+      fee: string;
+    }
+  | { kind: "not-found"; searchedAll: boolean }
+  | { kind: "not-validated" };
+
+export interface XrplLedgerPort {
+  /** Current-ledger Sequence of `account` and the latest validated ledger index. */
+  accountState(account: string): Promise<{ sequence: number; validatedLedger: number }>;
+  validatedLedger(): Promise<number>;
+  /** Signs with the wallet; the seed never leaves the adapter. */
+  sign(tx: UnsignedPayment & { Sequence: number; LastLedgerSequence: number }): {
+    blob: string;
+    hash: string;
+  };
+  submit(blob: string): Promise<{ engineResult: string }>;
+  lookup(hash: string, minLedger: number, maxLedger: number): Promise<XrplLookup>;
+  close(): Promise<void>;
 }

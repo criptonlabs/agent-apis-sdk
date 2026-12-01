@@ -3,6 +3,7 @@ import { CriptonValidationError } from "@criptonlabs/agent-apis-core";
 import { describe, expect, it } from "vite-plus/test";
 import { creditToken } from "../../../../core/tests/support/credit-fixtures.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
+import { USDC_MINT } from "../../support/interface-kit.js";
 
 function failure(env: NodeJS.ProcessEnv): { field?: string; message: string } {
   try {
@@ -98,5 +99,34 @@ describe("readSolanaEnv", () => {
     });
     expect(config.tier).toBe("pro");
     expect(config.baseUrl).toBe("https://staging.example.test");
+  });
+
+  it("Solana send budget without a send maximum", () => {
+    const result = failure({ CRIPTON_SOLANA_SEND_BUDGET: "SOL=2" });
+    expect(result, "an invalid-input error naming CRIPTON_SOLANA_SEND_MAX").toMatchObject({
+      field: "CRIPTON_SOLANA_SEND_MAX",
+    });
+  });
+
+  it("Solana send limit with an invalid mint", () => {
+    const result = failure({
+      CRIPTON_SOLANA_SEND_MAX: "USDC=10",
+      CRIPTON_SOLANA_SEND_BUDGET: "SOL=2",
+    });
+    expect(result, "an invalid-input error naming CRIPTON_SOLANA_SEND_MAX").toMatchObject({
+      field: "CRIPTON_SOLANA_SEND_MAX",
+    });
+  });
+
+  it("Solana send limits read from the environment", () => {
+    const config = readSolanaEnv({
+      CRIPTON_SOLANA_PAYER_KEY: throwawayKey(),
+      CRIPTON_SOLANA_SEND_MAX: `SOL=0.5,${USDC_MINT}=10`,
+      CRIPTON_SOLANA_SEND_BUDGET: `SOL=2,${USDC_MINT}=50`,
+    });
+    expect(config.send).toEqual({
+      max: { SOL: "0.5", [USDC_MINT]: "10" },
+      budget: { SOL: "2", [USDC_MINT]: "50" },
+    });
   });
 });

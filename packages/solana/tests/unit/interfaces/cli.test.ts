@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { runCli } from "@criptonlabs/agent-apis-core/cli";
+import { runCli, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
 import type { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
-import { createSolanaAgentKit } from "../../../src/index.js";
+import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { solanaCommands } from "../../../src/interfaces/cli/commands.js";
 import { main } from "../../../src/interfaces/cli/main.js";
@@ -23,28 +23,37 @@ function commandsOver(fake: FakeTransport) {
   );
 }
 
+const COMMANDS = [
+  "mcp",
+  "slot",
+  "health",
+  "token",
+  "readiness",
+  "prepare-transfer",
+  "topup",
+  "rotate-token",
+  "credits",
+  "address-kind",
+  "stablecoin",
+  "payment-verify",
+  "fee-readiness",
+  "token-hygiene",
+  "x402-preflight",
+];
+
 describe("Solana CLI", () => {
   it("commands list", () => {
     const commands = solanaCommands(() => createSolanaAgentKit({}));
-    expect(commands.map((c) => c.name).sort()).toEqual(
-      [
-        "mcp",
-        "slot",
-        "health",
-        "token",
-        "readiness",
-        "prepare-transfer",
-        "topup",
-        "rotate-token",
-        "credits",
-        "address-kind",
-        "stablecoin",
-        "payment-verify",
-        "fee-readiness",
-        "token-hygiene",
-        "x402-preflight",
-      ].sort(),
-    );
+    expect(commands.map((c) => c.name).sort()).toEqual([...COMMANDS].sort());
+  });
+
+  it("commands list with the submit command", () => {
+    const withSubmit = solanaCommands as unknown as (
+      kitFactory: () => SolanaAgentKit,
+      options: { submit: boolean },
+    ) => CliCommand[];
+    const commands = withSubmit(() => createSolanaAgentKit({}), { submit: true });
+    expect(commands.map((c) => c.name).sort()).toEqual([...COMMANDS, "submit-transfer"].sort());
   });
 
   it("Solana slot command", async () => {

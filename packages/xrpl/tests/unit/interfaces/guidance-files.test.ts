@@ -28,6 +28,30 @@ const TOOLS = [
   "xrpl_credits_status",
 ];
 
+/** The tool that exists only with a wallet and both send limits. */
+const SUBMIT_TOOL = "xrpl_submit_payment";
+
+/** What the guidance states about a submission, each file (design D13). */
+const SUBMISSION_PHRASES = [
+  SUBMIT_TOOL,
+  "CRIPTON_XRPL_SEND_MAX",
+  "CRIPTON_XRPL_SEND_BUDGET",
+  "pending",
+  "expired",
+  "do not submit it again",
+];
+
+/** The claims the submit tool makes false (design D13): each must be rewritten in every file. */
+const FORBIDDEN_CLAIMS: ReadonlyArray<readonly [string, RegExp]> = [
+  ["that every tool is read-only", /\b(?:every|all) (?:XRPL )?tools? (?:is|are) read-only\b/i],
+  [
+    "that the kit never signs or submits a transaction",
+    /\bnever signs or submits a transaction\b/i,
+  ],
+  ["read-only access", /\bread-only access\b/i],
+  ["that the kit never signs", /\bkit never signs\b/i],
+];
+
 /** The 13 tools of the API 0.27 routes. */
 const ROUTE_TOOLS_027 = [
   "xrpl_address_kind",
@@ -141,7 +165,7 @@ describe("Guidance files", () => {
     const rules = read(".cursorrules");
 
     expect([...TOOLS, ...ROUTE_TOOLS_027]).toHaveLength(28);
-    for (const tool of [...TOOLS, ...ROUTE_TOOLS_027])
+    for (const tool of [...TOOLS, ...ROUTE_TOOLS_027, SUBMIT_TOOL])
       expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
     expect(skill).toMatch(/^---\r?\n[\s\S]*?\bname:\s*\S[\s\S]*?\r?\n---/);
@@ -158,6 +182,23 @@ describe("Guidance files", () => {
       expect(text).not.toContain("X-API-Key");
       expect(text).not.toContain("X-PAYMENT");
       expect(text).not.toMatch(RETIRED_PRO_PATH);
+    }
+  });
+
+  it("Submission stated in every guidance file", () => {
+    const texts = {
+      "README.md": read("README.md"),
+      "SKILL.md": read("SKILL.md"),
+      ".cursorrules": read(".cursorrules"),
+    };
+
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of SUBMISSION_PHRASES) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
+      for (const [claim, pattern] of FORBIDDEN_CLAIMS) {
+        expect(text, `${name} does not claim ${claim}`).not.toMatch(pattern);
+      }
     }
   });
 

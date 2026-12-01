@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { runCli } from "@criptonlabs/agent-apis-core/cli";
-import { createXrplAgentKit } from "../../../src/index.js";
+import { runCli, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import { createXrplAgentKit, type XrplAgentKit } from "../../../src/index.js";
 import { readXrplEnv } from "../../../src/infrastructure/config/xrpl-env.js";
 import { main } from "../../../src/interfaces/cli/main.js";
 import { xrplCommands } from "../../../src/interfaces/cli/commands.js";
@@ -16,35 +16,44 @@ function capture() {
   };
 }
 
+const COMMANDS = [
+  "mcp",
+  "fee",
+  "account",
+  "token",
+  "readiness",
+  "prepare-payment",
+  "quote-dex",
+  "topup",
+  "credits",
+  "address-kind",
+  "stablecoin",
+  "mpt",
+  "payment-verify",
+  "x402-preflight",
+  "domain-eligibility",
+  "account-offers",
+  "account-commitments",
+  "metrics-pressure",
+  "metrics-peg",
+  "metrics-fx-basis",
+  "metrics-arbitrage",
+  "metrics-liquidity-stress",
+];
+
 describe("XRPL CLI", () => {
   it("commands list", () => {
     const commands = xrplCommands(() => createXrplAgentKit({}));
-    expect(commands.map((c) => c.name).sort()).toEqual(
-      [
-        "mcp",
-        "fee",
-        "account",
-        "token",
-        "readiness",
-        "prepare-payment",
-        "quote-dex",
-        "topup",
-        "credits",
-        "address-kind",
-        "stablecoin",
-        "mpt",
-        "payment-verify",
-        "x402-preflight",
-        "domain-eligibility",
-        "account-offers",
-        "account-commitments",
-        "metrics-pressure",
-        "metrics-peg",
-        "metrics-fx-basis",
-        "metrics-arbitrage",
-        "metrics-liquidity-stress",
-      ].sort(),
-    );
+    expect(commands.map((c) => c.name).sort()).toEqual([...COMMANDS].sort());
+  });
+
+  it("commands list with the submit command", () => {
+    const withSubmit = xrplCommands as unknown as (
+      kitFactory: () => XrplAgentKit,
+      options: { submit: boolean },
+    ) => CliCommand[];
+    const commands = withSubmit(() => createXrplAgentKit({}), { submit: true });
+    expect(commands.map((c) => c.name).sort()).toEqual([...COMMANDS, "submit-payment"].sort());
   });
 
   it("Invalid XRPL network", async () => {

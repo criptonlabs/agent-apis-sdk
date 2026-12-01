@@ -1,7 +1,8 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
-import type { CliCommand } from "@criptonlabs/agent-apis-core/cli";
-import type { SolanaAgentKit, TransferIntent } from "../../index.js";
+import { submissionExitCode, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
+import type { SolanaAgentKit, SolanaSubmission, TransferIntent } from "../../index.js";
 import { solanaMcpOptions, startSolanaMcpServerWithKit } from "../mcp/server.js";
+import { submitWithSendLimits } from "../tools/registry.js";
 
 type Args = Parameters<CliCommand["run"]>[0];
 
@@ -110,8 +111,32 @@ Runs only when called: the kit never calls it on its own.
 the requirement states it.
 `;
 
+/**
+ * `submit-transfer`, only when both send variables are present (design D12), with the options of
+ * `prepare-transfer`; the limits are read when it runs.
+ */
+function submitCommand(
+  kitFactory: (env: NodeJS.ProcessEnv) => SolanaAgentKit,
+  submit: boolean,
+): CliCommand[] {
+  if (!submit) return [];
+  return [
+    {
+      name: "submit-transfer",
+      description:
+        "Sign and send a transfer from the wallet within the send limits: --from --to --mint --amount",
+      options: transferOptions,
+      exitCodeOf: (result) => submissionExitCode((result as SolanaSubmission).status),
+      async run(args, env) {
+        return submitWithSendLimits(kitFactory(env), transferIntent(args));
+      },
+    },
+  ];
+}
+
 export function solanaCommands(
   kitFactory: (env: NodeJS.ProcessEnv) => SolanaAgentKit,
+  options: { submit?: boolean } = {},
 ): CliCommand[] {
   return [
     {
@@ -288,5 +313,6 @@ export function solanaCommands(
         };
       },
     },
+    ...submitCommand(kitFactory, options.submit === true),
   ];
 }
