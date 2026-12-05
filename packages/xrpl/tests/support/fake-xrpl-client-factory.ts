@@ -380,8 +380,7 @@ export function createFakeXrplClientFactory(options: FakeNodeOptions = {}): Fake
           const name = String(property);
           const handler = handlers[name];
           if (handler) return handler;
-          return async (...args: unknown[]) => {
-            void args;
+          return async () => {
             if (name.startsWith("submit")) submissions.push(name);
             else calls.push(name);
             return { result: {} };

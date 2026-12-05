@@ -37,7 +37,10 @@ function serialized(): ExclusiveSection {
 const refusing: ExclusiveSection = () =>
   Promise.reject(new CriptonPaymentError("payment-busy", []));
 
-/** Fixed-signature payer; records what it signed and never exposes its secret. */
+/**
+ * Fixed-signature payer; records what it signed. A given secret is carried in the signature header
+ * (as a real payer's signed payload would be), so leak tests catch an error that echoes the header.
+ */
 export class FakePayer implements X402Payer {
   readonly signed: PaymentOption[] = [];
   readonly requirements: unknown[] = [];
@@ -79,8 +82,9 @@ export class FakePayer implements X402Payer {
     if (this.#delayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.#delayMs));
     this.requirements.push(paymentRequired);
     this.signed.push(option);
-    void this.#secret;
-    return { "PAYMENT-SIGNATURE": "fake-signature" };
+    const signature =
+      this.#secret === undefined ? "fake-signature" : `fake-signature ${this.#secret}`;
+    return { "PAYMENT-SIGNATURE": signature };
   }
 }
 
