@@ -15,6 +15,7 @@ const ENTRIES = {
 
 const NAMED = {
   "core/index": ["ApiClient", "CriptonKitError", "assertDecimal", "codeList", "loadPeer"],
+  "core/eliza": ["toElizaResult", "extractElizaFields"],
   "xrpl/index": ["createXrplAgentKit", "PaymentNotReadyError"],
   "xrpl/mcp": ["createXrplMcpServer", "startXrplMcpServer"],
   "xrpl/ai-sdk": ["createCriptonXrplTools"],
@@ -56,4 +57,56 @@ await test("data client entries have no static framework import", () => {
 await test("xrpl package exports no ./cli", () => {
   const manifest = JSON.parse(readFileSync(new URL("packages/xrpl/package.json", root), "utf8"));
   assert.equal(Object.hasOwn(manifest.exports, "./cli"), false);
+});
+
+const PACKAGES = ["core", "xrpl", "solana"];
+const readManifest = (pkg) =>
+  JSON.parse(readFileSync(new URL(`packages/${pkg}/package.json`, root), "utf8"));
+
+await test("ElizaOS peer range in every manifest", () => {
+  for (const pkg of PACKAGES) {
+    const manifest = readManifest(pkg);
+    assert.equal(
+      manifest.peerDependencies["@elizaos/core"],
+      "^1.7.2 || ^2.0.5",
+      `${pkg} peer @elizaos/core range`,
+    );
+    assert.deepEqual(
+      manifest.peerDependenciesMeta["@elizaos/core"],
+      { optional: true },
+      `${pkg} peer @elizaos/core must be optional`,
+    );
+    assert.equal(manifest.engines.node, ">=22.18.0", `${pkg} engines.node`);
+  }
+});
+
+const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)["'](\.\/[^"']+\.js)["']/g;
+
+/** The relative `./*.js` specifiers a built file imports, statically or dynamically. */
+function relativeImports(source) {
+  return [...source.matchAll(SPECIFIER)].map((match) => match[1]);
+}
+
+/** `file` and every relative chunk it imports, transitively, as file URLs (each read once). */
+function chunkClosure(file, visited = new Set()) {
+  if (visited.has(file.href)) return visited;
+  visited.add(file.href);
+  for (const specifier of relativeImports(readFileSync(file, "utf8"))) {
+    chunkClosure(new URL(specifier, file), visited);
+  }
+  return visited;
+}
+
+await test("ElizaOS entries load no ElizaOS module", () => {
+  for (const pkg of PACKAGES) {
+    const files = chunkClosure(dist(pkg, "eliza"));
+    assert.ok(files.size > 1, `${pkg}/dist/eliza.js reaches its chunks`);
+    for (const href of files) {
+      assert.equal(
+        readFileSync(new URL(href), "utf8").includes("@elizaos/core"),
+        false,
+        `${href} (reached from ${pkg}/dist/eliza.js) contains the module specifier @elizaos/core`,
+      );
+    }
+  }
 });

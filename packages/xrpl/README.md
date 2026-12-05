@@ -202,7 +202,7 @@ import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
 const tools = createCriptonXrplTools(); // pass to generateText({ tools, ... })
 ```
 
-The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`), plus `SUBMIT_XRPL_PAYMENT` when the kit has a wallet and both send limits (the default `criptonXrplPlugin` reads them from the environment when it loads).
+The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`), plus `SUBMIT_XRPL_PAYMENT` when the kit has a wallet and both send limits (the default `criptonXrplPlugin` reads them from the environment when it loads). The plugin works with `@elizaos/core` 1.7.2+ and 2.0.5+. ElizaOS 2 itself requires Node.js >= 24; the kit requires Node.js >= 22.18.
 
 ## Payments and spend limits
 

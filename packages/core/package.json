@@ -54,14 +54,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@elizaos/core": "^1.7.2",
+    "@elizaos/core": "^2.0.5",
     "@mastra/core": "^1.86.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "@types/big.js": "^7.0.0",
     "ai": "^7.0.185"
   },
   "peerDependencies": {
-    "@elizaos/core": "^1.7.2",
+    "@elizaos/core": "^1.7.2 || ^2.0.5",
     "@mastra/core": "^1.86.0",
     "@modelcontextprotocol/server": "^2.4.0",
     "ai": "^7.0.185"

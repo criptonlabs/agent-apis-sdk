@@ -22,6 +22,25 @@ describe("toElizaResult", () => {
     expect(typeof result.text).toBe("string");
   });
 
+  it("Object value as data", () => {
+    const value = { a: 1 };
+    const result = toElizaResult({ ok: true, value });
+    expect(result.success).toBe(true);
+    expect(result.data).toStrictEqual({ a: 1 });
+    expect(result.text).toBe(JSON.stringify(value));
+  });
+
+  it("Non-object value as text only", () => {
+    for (const value of [[1], "x", null]) {
+      const result = toElizaResult({ ok: true, value });
+      expect(result.success).toBe(true);
+      expect(Object.hasOwn(result, "data"), `${JSON.stringify(value)} has no data member`).toBe(
+        false,
+      );
+      expect(result.text).toBe(JSON.stringify(value));
+    }
+  });
+
   it("kit error becomes the KitErrorJson text", () => {
     const error = new CriptonProblemError("upstream-unavailable", 503, "Service Unavailable");
     const result = toElizaResult({ ok: false, error });

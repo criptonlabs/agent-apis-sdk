@@ -4,4 +4,4 @@ export type {
   ElizaActionResultLike,
   ElizaPluginLike,
   ElizaProviderLike,
-} from "./interfaces/eliza/plugin.js";
+} from "@criptonlabs/agent-apis-core/eliza";

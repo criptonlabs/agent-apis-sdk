@@ -1,59 +1,15 @@
-// Local structural types: @elizaos/core 1.7.2 ships extensionless relative re-exports in its
-// .d.ts files that NodeNext cannot resolve, so its `Plugin` type is unreachable here.
-import { CriptonValidationError, loadPeer } from "@criptonlabs/agent-apis-core";
-import { toElizaResult } from "@criptonlabs/agent-apis-core/eliza";
+import { CriptonValidationError } from "@criptonlabs/agent-apis-core";
+import {
+  extractElizaFields,
+  toElizaResult,
+  type ElizaActionLike,
+  type ElizaPluginLike,
+  type ElizaProviderLike,
+} from "@criptonlabs/agent-apis-core/eliza";
 import type { z } from "zod";
 import type { SolanaAgentKit, SolanaKitConfig } from "../../index.js";
 import { isKit, resolveKit } from "../tools/kit.js";
 import { createSolanaTools } from "../tools/registry.js";
-
-export interface ElizaActionResultLike {
-  success: boolean;
-  text?: string;
-  data?: unknown;
-}
-
-export interface ElizaActionLike {
-  name: string;
-  similes?: string[];
-  description: string;
-  examples?: unknown[][];
-  validate(runtime: unknown, message: unknown, state?: unknown): Promise<boolean>;
-  handler(
-    runtime: unknown,
-    message: unknown,
-    state?: unknown,
-    options?: unknown,
-    callback?: unknown,
-  ): Promise<ElizaActionResultLike>;
-}
-
-export interface ElizaProviderLike {
-  name: string;
-  description?: string;
-  get(
-    runtime: unknown,
-    message: unknown,
-    state?: unknown,
-  ): Promise<{ text?: string; values?: Record<string, unknown>; data?: Record<string, unknown> }>;
-}
-
-export interface ElizaPluginLike {
-  name: string;
-  description: string;
-  actions: ElizaActionLike[];
-  providers: ElizaProviderLike[];
-}
-
-interface ElizaRuntimeLike {
-  useModel(type: string, params: { prompt: string }): Promise<unknown>;
-  composeState(message: unknown): Promise<unknown>;
-}
-
-interface ElizaCoreModule {
-  ModelType: { OBJECT_SMALL: string };
-  composePromptFromState(args: { state: unknown; template: string }): string;
-}
 
 const ACTIONS = [
   {
@@ -94,7 +50,7 @@ function pickFields(source: Record<string, unknown>, keys: string[]): Record<str
 }
 
 async function extract(
-  runtime: ElizaRuntimeLike,
+  runtime: unknown,
   message: unknown,
   keys: string[],
   description: string,
@@ -102,16 +58,8 @@ async function extract(
   const content = contentOf(message);
   const structured = pickFields(content, keys);
   if (Object.keys(structured).length === keys.length) return structured;
-  const eliza = await loadPeer<ElizaCoreModule>("@elizaos/core");
-  const state = await runtime.composeState(message);
-  const template = `Extract the parameters for this request: ${description}\nFields: ${keys.join(", ")}.\nAnswer with a JSON object holding only the fields found in the message.`;
   const text = typeof content.text === "string" ? content.text : "";
-  const prompt = `${eliza.composePromptFromState({ state, template })}\n\nMessage:\n${text}`;
-  const extracted = await runtime.useModel(eliza.ModelType.OBJECT_SMALL, { prompt });
-  const fromModel =
-    typeof extracted === "object" && extracted !== null
-      ? pickFields(extracted as Record<string, unknown>, keys)
-      : {};
+  const fromModel = await extractElizaFields(runtime, { description, keys, text });
   return { ...fromModel, ...structured };
 }
 
@@ -136,7 +84,7 @@ function build(getKit: () => SolanaAgentKit, submit: boolean): ElizaPluginLike {
         const tool = tools().get(def.tool);
         if (tool === undefined) throw new Error(`missing tool ${def.tool}`);
         const keys = Object.keys((tool.inputSchema as unknown as z.ZodObject).shape);
-        const input = await extract(runtime as ElizaRuntimeLike, message, keys, def.description);
+        const input = await extract(runtime, message, keys, def.description);
         const value = await tool.run(validate(tool.inputSchema, input));
         return toElizaResult({ ok: true, value });
       } catch (error) {

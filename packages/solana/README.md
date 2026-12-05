@@ -217,7 +217,7 @@ const tools = createCriptonSolanaTools(); // pass to generateText({ tools, ... }
 
 The AI SDK and Mastra maps expose the 17 tools, plus `solana_submit_transfer` when the kit has a wallet and both send limits; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.
 
-The ElizaOS plugin (`criptonlabs-solana`) exposes two actions (`PREPARE_SOLANA_TRANSFER`, `CHECK_SOLANA_TRANSFER_READINESS`) and one provider (`SOLANA_NETWORK_STATUS`), plus `SUBMIT_SOLANA_TRANSFER` when the kit has a wallet and both send limits (the default `criptonSolanaPlugin` reads them from the environment when it loads).
+The ElizaOS plugin (`criptonlabs-solana`) exposes two actions (`PREPARE_SOLANA_TRANSFER`, `CHECK_SOLANA_TRANSFER_READINESS`) and one provider (`SOLANA_NETWORK_STATUS`), plus `SUBMIT_SOLANA_TRANSFER` when the kit has a wallet and both send limits (the default `criptonSolanaPlugin` reads them from the environment when it loads). The plugin works with `@elizaos/core` 1.7.2+ and 2.0.5+. ElizaOS 2 itself requires Node.js >= 24; the kit requires Node.js >= 22.18.
 
 ## Payments and spend limits
 

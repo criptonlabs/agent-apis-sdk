@@ -1,0 +1,7 @@
+---
+"@criptonlabs/agent-apis-core": minor
+"@criptonlabs/agent-apis-xrpl": minor
+"@criptonlabs/agent-apis-solana": minor
+---
+
+The ElizaOS plugins now work with `@elizaos/core` 2.x as well as 1.x: the optional peer range is `^1.7.2 || ^2.0.5`. ElizaOS 2 itself requires Node.js >= 24; the kits still require Node.js >= 22.18. Core: `extractElizaFields` (from `/eliza`) asks the runtime model once for the asked fields, with `OBJECT_SMALL` when the runtime registers it (the 1.x call, same prompt) and `TEXT_SMALL` otherwise, with `stream: false` and no composed state; it reads a JSON object answer, given as an object or as JSON text (one Markdown code fence allowed), and keeps only the asked keys. The structural types `ElizaPluginLike`, `ElizaActionLike`, `ElizaProviderLike`, `ElizaActionResultLike` and the rest are exported, so a 2.x TypeScript agent registers the plugins with no cast; `toElizaResult` sets `data` only for an object value. The plugins no longer import `@elizaos/core` at runtime, so a missing `@elizaos/core` never raises `MissingPeerDependencyError`. XRPL and Solana: the plugins use the core extraction and keep their actions, provider, results and input rules (XRPL: any structured field skips the model; Solana: structured fields win over the model's); `SUBMIT_XRPL_PAYMENT` and `SUBMIT_SOLANA_TRANSFER` keep text extraction, still bounded by the send limits and the readiness check.

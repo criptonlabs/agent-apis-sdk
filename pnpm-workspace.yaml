@@ -4,11 +4,3 @@ minimumReleaseAge: 1440
 blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds: {}
-# Audit note (2026-12-01; review by 2027-03-01 or with the ElizaOS 2.x migration): @elizaos/core 1.7.2
-# (dev-only optional peer, never shipped) keeps glob 13 (moderate, GHSA-qxr8-q827-836c; GHSA-c6wh-w8c3-cv3g
-# added 2026-12-05), minimatch 10 (moderate, GHSA-g3hv-75wg-m249; GHSA-c859-jr93-m5j4 added 2026-12-05) and
-# elliptic <=6.6.1 (low, GHSA-848j-6mx2-7j84, no patched version).
-# @elizaos/core 2.x removes APIs the ElizaOS adapters use and needs Node >= 24. CI audits at level high.
-overrides:
-  # @elizaos/core 1.7.2 pins pdfjs-dist ^5 (GHSA high, fixed in >=6.2.108); dev-only optional peer, never shipped
-  pdfjs-dist: ^6.2.108
