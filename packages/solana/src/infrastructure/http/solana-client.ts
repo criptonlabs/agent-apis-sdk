@@ -3,8 +3,11 @@ import type { SolanaDataPort } from "../../application/ports.js";
 import { assertSolDecimals, validateIntent } from "../../domain/prepared-transfer.js";
 import {
   assertBaseUnits,
+  assertBlockHeight,
+  assertBlockhash,
   assertCount,
   assertHistoryWindow,
+  assertMetricWindow,
   assertMint,
   assertSignature,
   assertSolanaAddress,
@@ -127,6 +130,36 @@ export function createSolanaDataClient(api: ApiClient): SolanaDataPort {
         route: "x402/preflight",
         query: { asset, amount, pay_to: payTo, payer },
         schema: RESPONSE_SCHEMAS["/v1/solana/x402/preflight"],
+        ...call(options),
+      });
+    },
+    transactionExpiry: async (q, options) => {
+      const signature = assertSignature("signature", q.signature);
+      const blockhash = assertBlockhash("blockhash", q.blockhash);
+      const height = opt(q.lastValidBlockHeight, (n) =>
+        String(assertBlockHeight("lastValidBlockHeight", n)),
+      );
+      return api.request({
+        route: "transaction/expiry",
+        query: { signature, blockhash, last_valid_block_height: height },
+        schema: RESPONSE_SCHEMAS["/v1/solana/transaction/expiry"],
+        ...call(options),
+      });
+    },
+    metricsFeeRegime: async (options) =>
+      api.request({
+        route: "metrics/fee-regime",
+        schema: RESPONSE_SCHEMAS["/v1/solana/metrics/fee-regime"],
+        ...call(options),
+      }),
+    metricsStablecoinSupply: async (q, options) => {
+      // The supply route takes a registry mint, never the native `SOL`; membership is the API's call.
+      const mint = assertSolanaAddress("mint", q.mint);
+      const window = opt(q.window, (w) => assertMetricWindow("window", w));
+      return api.request({
+        route: "metrics/stablecoin-supply",
+        query: { mint, window },
+        schema: RESPONSE_SCHEMAS["/v1/solana/metrics/stablecoin-supply"],
         ...call(options),
       });
     },

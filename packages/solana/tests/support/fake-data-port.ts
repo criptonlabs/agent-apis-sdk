@@ -36,5 +36,8 @@ export class FakeDataPort {
     feeReadiness: unexpected("feeReadiness"),
     tokenHygiene: unexpected("tokenHygiene"),
     x402Preflight: unexpected("x402Preflight"),
+    transactionExpiry: unexpected("transactionExpiry"),
+    metricsFeeRegime: unexpected("metricsFeeRegime"),
+    metricsStablecoinSupply: unexpected("metricsStablecoinSupply"),
   };
 }

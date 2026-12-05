@@ -11,6 +11,7 @@ import type {
   TopupResult,
 } from "../../application/ports.js";
 import { parseCreditBalance } from "../../domain/credit-balance.js";
+import type { CreditSummaryResponse } from "../../domain/credit-summary.js";
 import { assertCreditToken, assertIdempotencyKey } from "../../domain/credit-token.js";
 import { assertDecimal } from "../../domain/decimal.js";
 import {
@@ -22,6 +23,7 @@ import {
 import { SpendLedger } from "../../domain/spend-ledger.js";
 import { TopupLedger } from "../../domain/topup-ledger.js";
 import { CORE_VERSION } from "../config/version.js";
+import { readCreditSummary } from "../credits/credit-summary.js";
 import { rotateCreditToken, SiwxSpending, type SiwxSend } from "../credits/siwx-flow.js";
 import { buyBundle, validTopup } from "../credits/topup.js";
 import { toPriceIndex } from "../x402/price-index.js";
@@ -108,6 +110,13 @@ function siwxSpendingOf(config: KitConfig): SiwxSpending | undefined {
 function idempotencyHeaders(idempotencyKey: string | undefined): Record<string, string> {
   if (idempotencyKey === undefined) return {};
   return { "Idempotency-Key": assertIdempotencyKey("idempotencyKey", idempotencyKey) };
+}
+
+/** The summary's pockets as a credit balance: the units left per denomination (design D9). */
+function pocketBalance(summary: CreditSummaryResponse): CreditBalance {
+  return Object.freeze(
+    Object.fromEntries(summary.pockets.map((pocket) => [pocket.denomination, pocket.remaining])),
+  );
 }
 
 /** The configuration without the credit token, which lives only in a private field (design D8). */
@@ -246,6 +255,30 @@ export class ApiClient {
         url,
         send: (headers) => this.send(url, timeoutMs, headers, "POST"),
       });
+    } catch (error) {
+      throw toNetworkError(error);
+    }
+  }
+
+  /**
+   * Reads the credit summary (design D9): `GET /v1/pro/credits/summary` whatever the tier, with the
+   * credit token, else the kit's SIWX signer, else no request. Its pockets become the last known
+   * balance. Never paid, cached or retried.
+   */
+  async creditSummary(): Promise<KitResponse<CreditSummaryResponse>> {
+    const base = this.config.baseUrl ?? DEFAULT_BASE_URL;
+    const url = new URL(`${base}/v1/pro/credits/summary`).toString();
+    const timeoutMs = this.config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    try {
+      const data = await readCreditSummary({
+        token: this.#token,
+        signer: this.config.credits?.siwxSigner,
+        baseUrl: base,
+        url,
+        send: (headers) => this.send(url, timeoutMs, headers),
+      });
+      this.#balance = pocketBalance(data);
+      return { data, receipt: null, credits: null, replayed: false };
     } catch (error) {
       throw toNetworkError(error);
     }

@@ -1,5 +1,6 @@
-// Generated from the API OpenAPI document 0.27.0 (tests/fixtures/openapi.json): one type per 200 body
-// of /v1/xrpl/*, with the API's names, JSON types and nullability (kit-api-sync-0-27 design D1).
+// Generated from the API OpenAPI document 0.35.0 (tests/fixtures/openapi.json): one type per 200 body
+// of /v1/xrpl/*, with the API's names, JSON types and nullability (kit-api-sync-0-27 design D1,
+// kit-sync-035 design D2).
 // Code-list fields are open: a known code or any other string (kit-api-sync design D3, D2 of 0-27).
 // Refresh together with tests/fixtures/openapi.json.
 
@@ -1012,18 +1013,11 @@ export type AccountCommitmentsResponse = {
   };
 };
 
-type MetricsBaseline = {
+// The 7-day baseline of a metric: its figure list names the figures the route reports.
+type MetricsBaselineOf<Figure extends string> = {
   window: "7d" | (string & {});
   figures: Array<{
-    figure:
-      | "spread_bps"
-      | "depth_bid_10"
-      | "depth_ask_10"
-      | "depth_bid_50"
-      | "depth_ask_50"
-      | "depth_bid_100"
-      | "depth_ask_100"
-      | (string & {});
+    figure: Figure | (string & {});
     points: number;
     gaps: number;
     median: string | null;
@@ -1031,8 +1025,20 @@ type MetricsBaseline = {
     stddev: string | null;
     live: string | null;
     zscore: string | null;
+    robust_zscore: string | null;
+    truncated_points: number | null;
   }>;
 };
+
+type MetricsBaseline = MetricsBaselineOf<
+  | "spread_bps"
+  | "depth_bid_10"
+  | "depth_ask_10"
+  | "depth_bid_50"
+  | "depth_ask_50"
+  | "depth_bid_100"
+  | "depth_ask_100"
+>;
 
 export type MetricsPressureResponse = {
   base: string;
@@ -1093,6 +1099,14 @@ export type MetricsPegResponse = {
     data_source: string;
   } | null;
   baseline: MetricsBaseline | null;
+  time_in_band?: {
+    window: "7d" | (string & {});
+    points: number;
+    gaps: number;
+    on_peg_ratio: string;
+    drifting_ratio: string;
+    off_peg_ratio: string;
+  } | null;
   reasons: Array<"warming_up" | "not_tracked" | "baseline_unavailable" | (string & {})>;
   meta: {
     ledger_index: number;
@@ -1209,4 +1223,142 @@ export type MetricsLiquidityStressResponse = {
     cache: "hit" | "miss" | "stale" | (string & {});
     stale: boolean;
   };
+};
+
+type LedgerMeta = {
+  ledger_index: number;
+  ledger_state: "validated" | "open" | (string & {});
+  as_of: string;
+  age_seconds: number;
+  cache: "hit" | "miss" | "stale" | (string & {});
+  stale: boolean;
+};
+
+type WindowRange = {
+  from_ledger: number;
+  to_ledger: number;
+  from_close_time: string;
+  to_close_time: string;
+  seconds: number;
+};
+
+export type MetricsNetworkResponse = {
+  window_range: WindowRange | null;
+  burn: {
+    total_coins_start_xrp: string;
+    total_coins_end_xrp: string;
+    burned_xrp: string;
+    burned_xrp_per_hour: string | null;
+    close_time_error_ratio: string | null;
+  } | null;
+  fee: {
+    open_ledger_fee_drops: string;
+    current_ledger_size: number;
+    expected_ledger_size: number;
+    ledger_fill_ratio: string | null;
+    queue_size: number;
+    escalated: boolean;
+    open_ledger_fee_multiplier: string;
+    queue_fill_ratio: string | null;
+  };
+  fee_regime: "normal" | "elevated" | "spike" | (string & {}) | null;
+  baseline: MetricsBaselineOf<"open_ledger_fee_drops" | "ledger_fill_ratio"> | null;
+  reasons: Array<
+    | "beyond_history"
+    | "close_time_no_consensus"
+    | "warming_up"
+    | "baseline_unavailable"
+    | (string & {})
+  >;
+  meta: LedgerMeta;
+};
+
+export type MetricsNetworkHistoryResponse = {
+  window: "30d" | "1y" | (string & {});
+  day_columns: Array<string>;
+  days: Array<
+    Array<
+      string | number | null | Array<"warming_up" | "beyond_raw_retention" | "gap" | (string & {})>
+    >
+  >;
+  reasons: Array<"warming_up" | (string & {})>;
+  meta: LedgerMeta;
+};
+
+type AmmFlowReserve = {
+  start: string | null;
+  now: string;
+  change: string | null;
+  per_lp_token_change_pct: string | null;
+};
+
+type AmmFlowAmounts = { liquidity: string; trades: string };
+
+export type MetricsAmmFlowResponse = {
+  asset_a: string;
+  asset_a_currency_ascii?: string | null;
+  asset_b: string;
+  asset_b_currency_ascii?: string | null;
+  window_range: WindowRange | null;
+  now_ledger: number;
+  reserves: { a: AmmFlowReserve; b: AmmFlowReserve };
+  lp_supply: {
+    currency: string;
+    currency_ascii: string | null;
+    start: string | null;
+    now: string;
+    change: string | null;
+    change_pct: string | null;
+  };
+  flows: { a: AmmFlowAmounts; b: AmmFlowAmounts } | null;
+  trading_fee_pct: string;
+  start_trading_fee_pct: string | null;
+  drain: {
+    lp_supply_change_1h_pct: string;
+    band: "normal" | "draining" | "severe" | (string & {});
+    window_range: WindowRange;
+  } | null;
+  baseline: MetricsBaselineOf<"reserve_a" | "reserve_b" | "lp_supply" | "trading_fee_pct"> | null;
+  yield: {
+    lp_token_growth_pct: string | null;
+    lp_token_growth_annualized_pct: string | null;
+    impermanent_loss_pct: string | null;
+    lp_vs_hold_pct: string | null;
+    close_time_error_ratio: string | null;
+  };
+  reasons: Array<
+    | "beyond_history"
+    | "no_pool_at_window_start"
+    | "close_time_no_consensus"
+    | "annualization_window_too_short"
+    | "warming_up"
+    | "not_tracked"
+    | "baseline_unavailable"
+    | (string & {})
+  >;
+  meta: LedgerMeta;
+};
+
+export type MetricsBookTrendResponse = {
+  base: string;
+  base_currency_ascii?: string | null;
+  quote: string;
+  quote_currency_ascii?: string | null;
+  window: "7d" | "30d" | "1y" | (string & {});
+  figures: Array<
+    | "spread_bps"
+    | "depth_bid_10"
+    | "depth_ask_10"
+    | "depth_bid_50"
+    | "depth_ask_50"
+    | "depth_bid_100"
+    | "depth_ask_100"
+    | (string & {})
+  >;
+  bucket_columns: Array<string>;
+  buckets: Array<Array<string | number | null>> | null;
+  profile_columns: Array<string>;
+  hourly_profile: Array<Array<string | number | null>> | null;
+  reasons: Array<"not_tracked" | "warming_up" | (string & {})>;
+  meta: LedgerMeta;
 };

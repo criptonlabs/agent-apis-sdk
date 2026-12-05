@@ -1,6 +1,6 @@
 ---
 name: agent-apis-solana
-description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 13 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase and transfer submission tools.
+description: Check Solana network status, SPL token data and transfer readiness against the Criptonlabs Agent APIs, and prepare unsigned SOL or SPL token transfers, using the 17 tools of @criptonlabs/agent-apis-solana and its opt-in credit purchase and transfer submission tools.
 ---
 
 # Criptonlabs Agent APIs: Solana
@@ -12,6 +12,7 @@ Typed access to the hosted Criptonlabs Agent APIs for Solana. Transfer preparati
 - Before building a SOL or SPL token transfer: check readiness (balance, token accounts, fees) and prepare the unsigned instructions.
 - Before accepting or sending a token: read its mint data and safety verdict (`safe`, `warn` or `danger`).
 - To check network health and the latest slot before relying on fresh data.
+- After sending a transaction: whether it landed, can still land or must be signed again.
 
 ## Tools
 
@@ -21,7 +22,8 @@ Typed access to the hosted Criptonlabs Agent APIs for Solana. Transfer preparati
 - `solana_token`: SPL mint data (token program, decimals, `supply` in display units and `supply_atomic` in base units, mint and freeze authorities, extensions, transfer fee) and a safety `verdict` (`safe`, `warn` or `danger`, the highest level matched) with every matched code in `reasons`. Takes a mint address only; `SOL` is not a mint.
 - `solana_transfer_readiness`: whether a SOL or SPL token transfer between two wallets can succeed. Its `verdict` is `ready`, `not_ready` or `unknown`: `not_ready` on any blocking code in `reasons`, else `unknown` when `checks_failed` names a source or destination token account that exists but cannot be decoded, else `ready`. It also returns `warnings` and, in base units, `amount_atomic`, `transfer_fee_atomic` (Token-2022 fee, `null` without one) and `net_amount_atomic` (what the destination receives).
 - `solana_prepare_transfer`: builds an unsigned transfer description after checking readiness. It never signs and never sends.
-- `solana_credits_status`: whether a credit token is configured, whether SIWX spending is on, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+- `solana_credits_status`: whether a credit token is configured, whether SIWX spending is on, the last known credit balance per denomination (`null` before any credit-paid response or credit summary) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+- `solana_credits_summary`: top up or not, and when. Reads the credit summary: units left per denomination (`pockets`), lots with their expiry (`lots`), the last 14 days of use (`usage`). Free, never pays (see Prepaid credits).
 - `solana_credits_topup` (opt-in, listed only when the operator configured the purchase limits): buys one credit bundle (`bundle`, an id from the API's prepaid credits offer) with the wallet. It is not read-only: each call is a new purchase. It returns the purchase without the token (see Purchase limits).
 - `solana_submit_transfer` (opt-in, listed only with a wallet and both send limits): signs and sends a transfer from the configured wallet and returns its outcome (see Submitting transfers). Not read-only.
 
@@ -33,6 +35,11 @@ Decision tools: each informs one decision and passes the API's answer through un
 - `solana_fee_readiness`: can this fee payer pay N transactions now? Carried by `verdict`, `reasons`, `required_fee_sol`.
 - `solana_token_hygiene`: wallet risk (delegates, frozen accounts) and reclaimable rent. Carried by `verdict`, `reasons`, the account counts (such as `delegated_accounts` and `frozen_accounts`), `reclaimable_rent_sol`.
 - `solana_x402_preflight`: after a 402 from any x402 server, before signing, can this payer settle this requirement? Carried by `verdict`, `blockers` (including `pay_to_ata_missing`), `warnings`, `readiness`.
+- `solana_transaction_expiry`: after sending a transaction, did it land, can it still land (`wait`), or did its blockhash expire so a new transaction is safe to sign (`re_sign`)? Carried by `verdict`, `blockhash_valid`. Not for what a payment delivered (`solana_payment_verify`).
+- `solana_metrics_fee_regime`: is Solana under unusual load now, so delay a non-urgent transaction? Carried by `load_regime`, `slot_rate_regime`, `fee_regime`, `nonvote_tps_zscore`, `slot_rate_zscore`, `coverage`, `reasons`. It gives no fee value to set on a transaction; whether a wallet can pay its fees is `solana_fee_readiness`.
+- `solana_metrics_stablecoin_supply`: is a registry stablecoin being net minted or burned over a window, as an input to stablecoin exposure? Carried by `net_change` (signed), `window_range`, `reasons` (`warming_up`, `gap`, `ui_amount_scaled`). Which mints the registry holds is the API's call. Not for the current supply or authorities (`solana_token`) or the canonical check (`solana_stablecoin`).
+
+A metric baseline answers `warming_up` in `reasons` at first, until the API has stored enough history. A verdict of `solana_transaction_expiry`, a regime or a reason is a result, never an error.
 
 The kit calls `solana_payment_verify` and `solana_x402_preflight` only when asked and never on its own: no payment, top-up or other tool triggers them. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
 
@@ -43,6 +50,8 @@ Decision tool inputs:
 - `solana_payment_verify`: `signature` (base58, 64 bytes once decoded), `recipient` (the wallet, not its token account), `mint` (a mint address or `"SOL"`) and `amount` in the asset's units (at most 9 decimals for SOL); optional `reference` (the Solana Pay reference key) and `source`.
 - `solana_fee_readiness`: `address`, optional `transactionCount` (1 to 1000) and `signatures` (1 to 10), each 1 when omitted.
 - `solana_x402_preflight`: `asset` is the mint of the requirement (`SOL` is not a mint), `amount` is in the mint's base units (digits only), `payTo` and `payer` are wallets.
+- `solana_transaction_expiry`: `signature` (base58, 64 bytes once decoded), `blockhash` (the recent blockhash the transaction was signed with, base58, 32 bytes once decoded) and optional `lastValidBlockHeight` (an integer from 0, as returned with that blockhash).
+- `solana_metrics_stablecoin_supply`: `mint` (a registry stablecoin mint; `SOL` is not a mint) and optional `window` (`1h`, `24h`, `7d` or `30d`); omitted, the API default applies.
 
 ## Prepared transfers
 
@@ -57,8 +66,8 @@ Before building, it verifies the readiness against the intent: `source`, `destin
 ## Route families
 
 - `/v1/solana/*`: free tier, the default.
-- `/v1/pro/solana/*`: paid tier, same data. Every route is paid per call with x402 (USDC or EURC on Solana) or with prepaid credits; production (API 0.27.0) has no credits-only route. When the kit cannot pay (no payer or no `maxPerCall`), a paid answer raises `payment-disabled` carrying the API's credit offer in `details.prepaidOffer` and its `details.reason` when sent.
-- `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`) and token rotation (`POST /v1/pro/credits/token`), used only on an explicit call.
+- `/v1/pro/solana/*`: paid tier, same data. Every route is paid per call with x402 (USDC or EURC on Solana) or with prepaid credits; production (API 0.35.0) has no credits-only route. When the kit cannot pay (no payer or no `maxPerCall`), a paid answer raises `payment-disabled` carrying the API's credit offer in `details.prepaidOffer` and its `details.reason` when sent.
+- `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`), token rotation (`POST /v1/pro/credits/token`) and the free credit summary (`GET /v1/pro/credits/summary`), used only on an explicit call.
 - `/v1/pro/requirements`: the price index of the paid routes, free to read.
 
 Prices are never fixed in the kit or in this file: they come from the API at runtime (`GET /v1/pro/requirements`, `kit.prices()` or `kit.priceOf(resource)`).
@@ -83,6 +92,7 @@ The kit never switches to the paid tier on its own and never pays without these 
 - `CRIPTON_SOLANA_SIWX=on`: Sign-In-With-X (SIWX) spending. With `CRIPTON_TIER=pro`, `CRIPTON_SOLANA_PAYER_KEY` and no credit token, the kit answers the API's SIWX challenges with a signature of the wallet and spends the wallet's credits without a token. A configured token always comes first. `off` or unset leaves it off.
 - A credit token is a secret, like a key: supply it only through the environment. No tool result or tool error ever contains it.
 - A lost token is replaced with `agent-apis-solana rotate-token`, which signs a SIWX proof with the wallet and revokes the wallet's earlier tokens.
+- `solana_credits_summary` (CLI `credits-summary`) reads the credit summary: remaining units per denomination, lots with their expiry and the last 14 days of use. Units are consumption units, not money amounts. The read is free and uses the credit token (`CRIPTON_CREDITS_TOKEN`) or, without one, a SIWX proof of the wallet (`CRIPTON_SOLANA_PAYER_KEY`, whether `CRIPTON_SOLANA_SIWX` is on or not); with neither it fails with `invalid-input` (field `credentials`) before any request. It has a small daily read quota per wallet; once spent, it answers `rate-limited` until 00:00 UTC, so read it when a top-up decision needs it, not on every call. It never pays and never returns the token; its pockets also become the last known balance that `solana_credits_status` shows.
 
 ## Purchase limits
 
@@ -100,13 +110,13 @@ The kit never switches to the paid tier on its own and never pays without these 
 - It exists only with a wallet and both `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount` in the asset's units, the asset written `SOL` or as a base58 mint address, for example `CRIPTON_SOLANA_SEND_MAX=SOL=0.5,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=10`. They are the operator's caps, not prices.
 - `CRIPTON_SOLANA_SEND_MAX` is the most one transfer may send in each asset; `CRIPTON_SOLANA_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees and rent never count). Once spent, a transfer is refused before the readiness request.
 - An asset that `CRIPTON_SOLANA_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
-- Every outcome is a result, never an error, with `status`, `signature` and `lastValidBlockHeight`:
+- Every outcome is a result, never an error, with `status`, `signature`, `blockhash` (the recent blockhash it was signed with) and `lastValidBlockHeight`:
   - `confirmed`: finalized without an error; `delivered` is what the destination received.
   - `failed`: finalized with an error (`code`); nothing was delivered, but the network fee was paid.
   - `expired`: the blockhash expired unseen past `lastValidBlockHeight`; it can no longer land.
   - `rejected`: refused by the preflight simulation (`code`); the RPC did not forward it.
-  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the signature after `lastValidBlockHeight`, or call verify on request.
-- The kit never verifies on its own; call `solana_payment_verify` only when the user asks.
+  - `pending`: the outcome is not known yet; do not submit it again unless `solana_transaction_expiry`, asked with its `signature`, `blockhash` and `lastValidBlockHeight`, answers `re_sign` (it never landed and can no longer land); `wait` means it can still land. Or call verify on request.
+- The kit never verifies or checks expiry on its own: `solana_payment_verify` and `solana_transaction_expiry` run only when called; call `solana_payment_verify` only when the user asks.
 
 ## Reading results
 
@@ -114,7 +124,7 @@ Every response carries `meta` (`slot`, which may be `null`; `commitment` = `fina
 
 ## Errors
 
-Tool errors have the shape `{ code, message, ... }` (for example validation, problem, payment, refusal or network errors). Read `code` and `message`; do not retry blindly. `transfer-not-ready` carries the API `reasons` in `details.reasons` and its `warnings` in `details.warnings`; `transfer-readiness-unknown` carries the same plus the API `checks_failed` in `details.checksFailed`. Do not send the transfer in either case. When the API names the failing fields (for example `invalid-parameters`), `details.errors` lists them with `field` and `message`; fix those inputs. `credits-required` means the route is paid only with prepaid credits; when `details.prepaidOffer` is present (also on a free-tier 429), tell the user about the offer instead of retrying. Credits are bought only through `solana_credits_topup` when the operator configured it, the CLI `topup` command or the programmatic `kit.credits.topup`; never automatically.
+Tool errors have the shape `{ code, message, ... }` (for example validation, problem, payment, refusal or network errors). Read `code` and `message`; do not retry blindly. `transfer-not-ready` carries the API `reasons` in `details.reasons` and its `warnings` in `details.warnings`; `transfer-readiness-unknown` carries the same plus the API `checks_failed` in `details.checksFailed`. Do not send the transfer in either case. When the API names the failing fields (for example `invalid-parameters`), `details.errors` lists them with `field` and `message`; fix those inputs. `credits-required` means the route is paid only with prepaid credits or, on a credit summary or token rotation, that the token or wallet has no usable credits (`details.reason`, for example `credits_insufficient` or `credits_invalid`); when `details.prepaidOffer` is present (also on a free-tier 429), tell the user about the offer instead of retrying. Credits are bought only through `solana_credits_topup` when the operator configured it, the CLI `topup` command or the programmatic `kit.credits.topup`; never automatically.
 
 ## Safety
 

@@ -16,6 +16,7 @@ export interface SolanaSubmission {
   delivered: { mint: string; amount: string } | null;
   code: string | null; // JSON text of the transaction or simulation error
   slot: number | null;
+  blockhash: string; // the recent blockhash the transfer was signed with
   lastValidBlockHeight: number;
   feeSol: string | null;
   ataCreated: boolean;
@@ -51,11 +52,15 @@ export interface NodeVerdict {
   feeLamports: string | null;
 }
 
-/** The parts of an outcome fixed once the transfer is signed: the intent, its readiness and window. */
+/**
+ * The parts of an outcome fixed once the transfer is signed: the intent, its readiness, and the
+ * lifetime it was signed with (recent blockhash and window).
+ */
 export interface SignedFacts {
   intent: TransferIntent;
   readiness: TransferReadinessResponse;
   signature: string;
+  blockhash: string;
   lastValidBlockHeight: number;
 }
 
@@ -151,6 +156,7 @@ export function submissionOutcome(facts: SignedFacts, verdict: NodeVerdict): Sol
     delivered: verdict.delivered,
     code: verdict.code,
     slot: verdict.slot,
+    blockhash: facts.blockhash,
     lastValidBlockHeight: facts.lastValidBlockHeight,
     feeSol: verdict.feeLamports === null ? null : divPow10(verdict.feeLamports, LAMPORT_DECIMALS),
     ataCreated: readiness.requires_ata_creation,

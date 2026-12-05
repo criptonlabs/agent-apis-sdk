@@ -206,6 +206,7 @@ export function createXrplAgentKit(config: XrplKitConfig = {}): XrplAgentKit {
       lastKnownBalance: () => api.lastKnownBalance(),
       topupSpent: () => api.topupSpent(),
       hasToken: () => api.hasCreditToken(),
+      summary: () => api.creditSummary(),
     },
     prices: () => api.priceIndex(),
     submitPayment: (intent, limits) => submitPayment(submitDeps, intent, limits),

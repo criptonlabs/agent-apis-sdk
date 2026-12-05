@@ -11,6 +11,12 @@ export {
 export type { KitErrorJson, PrepaidSignals, ProblemFieldError } from "./domain/errors.js";
 export type { PrepaidBundle, PrepaidOffer } from "./domain/prepaid-offer.js";
 export type { Meta } from "./domain/meta.js";
+export type {
+  CreditSummaryLot,
+  CreditSummaryPocket,
+  CreditSummaryResponse,
+  CreditSummaryUsage,
+} from "./domain/credit-summary.js";
 export type { PaymentOption, PaymentOptionSummary } from "./domain/payment-option.js";
 export { ApiClient } from "./infrastructure/http/api-client.js";
 export type { RouteCall } from "./infrastructure/http/api-client.js";

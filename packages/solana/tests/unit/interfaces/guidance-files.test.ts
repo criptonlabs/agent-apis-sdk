@@ -23,6 +23,13 @@ const ROUTE_TOOLS_027 = [
   "solana_x402_preflight",
 ];
 
+/** The 3 tools of the API 0.35 routes. */
+const ROUTE_TOOLS_035 = [
+  "solana_transaction_expiry",
+  "solana_metrics_fee_regime",
+  "solana_metrics_stablecoin_supply",
+];
+
 const TOOLS = [
   "solana_latest_slot",
   "solana_network_health",
@@ -31,7 +38,9 @@ const TOOLS = [
   "solana_transfer_readiness",
   "solana_prepare_transfer",
   "solana_credits_status",
+  "solana_credits_summary",
   ...ROUTE_TOOLS_027,
+  ...ROUTE_TOOLS_035,
   "solana_credits_topup",
 ];
 
@@ -62,6 +71,23 @@ const FORBIDDEN_CLAIMS: ReadonlyArray<readonly [string, RegExp]> = [
     /\bonly tool that is not read-only\b/i,
   ],
   ["that there are 13 read-only tools", /\b13 read-only tools\b/i],
+];
+
+/** What every guidance file states about the credit summary (design D8). */
+const SUMMARY_PHRASES = [
+  "solana_credits_summary",
+  "credits-summary",
+  "CRIPTON_CREDITS_TOKEN",
+  "SIWX",
+  "rate-limited",
+];
+
+/** What every guidance file states about the expiry check of a pending transfer (design OQ6). */
+const EXPIRY_PHRASES = [
+  "solana_transaction_expiry",
+  "blockhash",
+  "lastValidBlockHeight",
+  "re_sign",
 ];
 
 const PRICE = /(?:\d+|\d+\.\d+)\s*(?:EURC|EUR|USDC|USD|€|\$)|(?:€|\$)\s*\d/;
@@ -164,7 +190,7 @@ describe("Solana guidance files", () => {
     const skill = read("SKILL.md");
     const rules = read(".cursorrules");
 
-    expect(TOOLS).toHaveLength(14);
+    expect(TOOLS).toHaveLength(18);
     for (const tool of [...TOOLS, SUBMIT_TOOL])
       expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
@@ -291,6 +317,48 @@ describe("Solana guidance files", () => {
       ]) {
         expect(text, `${name} contains "${phrase}"`).toContain(phrase);
       }
+    }
+  });
+
+  it("Expiry check of a pending transfer stated", () => {
+    const texts = {
+      "README.md": read("README.md"),
+      "SKILL.md": read("SKILL.md"),
+      ".cursorrules": read(".cursorrules"),
+    };
+
+    for (const [name, text] of Object.entries(texts)) {
+      expect.soft(lacking(text, EXPIRY_PHRASES), `${name} lacks these phrases`).toEqual([]);
+    }
+  });
+
+  it("Solana API 0.35 routes stated in every guidance file", () => {
+    const files = { "README.md": read("README.md"), "SKILL.md": read("SKILL.md") };
+    const texts = { ...files, ".cursorrules": read(".cursorrules") };
+
+    expect(ROUTE_TOOLS_035).toHaveLength(3);
+    for (const [name, text] of Object.entries(files)) {
+      for (const tool of ROUTE_TOOLS_035) {
+        expect(text.includes(tool) ? tool : `${name} is missing ${tool}`).toBe(tool);
+      }
+      expect(text, `${name} contains "warming_up"`).toContain("warming_up");
+    }
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of ["solana_metrics_fee_regime", "solana_fee_readiness"]) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
+    }
+  });
+
+  it("Solana credit summary stated in every guidance file", () => {
+    const texts = {
+      "README.md": read("README.md"),
+      "SKILL.md": read("SKILL.md"),
+      ".cursorrules": read(".cursorrules"),
+    };
+
+    for (const [name, text] of Object.entries(texts)) {
+      expect.soft(lacking(text, SUMMARY_PHRASES), `${name} lacks these phrases`).toEqual([]);
     }
   });
 });

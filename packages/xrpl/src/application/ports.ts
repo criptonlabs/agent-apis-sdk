@@ -12,9 +12,13 @@ import type {
   HealthHistoryResponse,
   HealthResponse,
   LedgerLatestResponse,
+  MetricsAmmFlowResponse,
   MetricsArbitrageResponse,
+  MetricsBookTrendResponse,
   MetricsFxBasisResponse,
   MetricsLiquidityStressResponse,
+  MetricsNetworkHistoryResponse,
+  MetricsNetworkResponse,
   MetricsPegResponse,
   MetricsPressureResponse,
   MptResponse,
@@ -29,8 +33,19 @@ import type {
   X402PreflightResponse,
 } from "../domain/api-types.js";
 import type { UnsignedPayment } from "../domain/prepared-payment.js";
+import type {
+  BOOK_FIGURES,
+  METRIC_WINDOWS,
+  NETWORK_HISTORY_WINDOWS,
+  TREND_WINDOWS,
+} from "../domain/validation.js";
 
 export type Depth = number;
+
+type MetricWindow = (typeof METRIC_WINDOWS)[number];
+type BookFigure = (typeof BOOK_FIGURES)[number];
+type NetworkHistoryWindow = (typeof NETWORK_HISTORY_WINDOWS)[number];
+type TrendWindow = (typeof TREND_WINDOWS)[number];
 
 /** Every data method takes the call options last (design D11). */
 export interface XrplDataPort {
@@ -158,6 +173,27 @@ export interface XrplDataPort {
     q: { asset: string },
     options?: CallOptions,
   ): Promise<KitResponse<MetricsLiquidityStressResponse>>;
+  metricsNetwork(
+    q?: { window?: MetricWindow },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsNetworkResponse>>;
+  metricsNetworkHistory(
+    q?: { window?: NetworkHistoryWindow },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsNetworkHistoryResponse>>;
+  metricsAmmFlow(
+    q: { a: string; b: string; window?: MetricWindow },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsAmmFlowResponse>>;
+  metricsBookTrend(
+    q: {
+      base: string;
+      quote: string;
+      window?: TrendWindow;
+      figures?: readonly BookFigure[];
+    },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsBookTrendResponse>>;
 }
 
 export type XrplLookup =

@@ -11,6 +11,7 @@ import {
 } from "@solana/kit";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
+import recorded from "../../../../core/tests/fixtures/challenge-slippage-three-facilitators.json" with { type: "json" };
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
 import { challenge, problem } from "../../../../core/tests/support/x402-fixtures.js";
 import { createSolanaAgentKit } from "../../../src/index.js";
@@ -23,6 +24,7 @@ import {
 import { throwawayAddress, throwawayKey, toBase58 } from "../../support/keys.js";
 
 const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+const MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 const DEVNET_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const RESOURCE_URL = "https://api.criptonlabs.com/v1/pro/solana/transfer-readiness";
 
@@ -45,8 +47,8 @@ function required(option: PaymentOption): unknown {
   return { x402Version: 2, resource: { url: RESOURCE_URL }, accepts: [option] };
 }
 
-function paid() {
-  const settle = { success: true, transaction: "5".repeat(88), network: DEVNET, payer: "x" };
+function paid(network = DEVNET) {
+  const settle = { success: true, transaction: "5".repeat(88), network, payer: "x" };
   return {
     status: 200,
     headers: { "PAYMENT-RESPONSE": Buffer.from(JSON.stringify(settle)).toString("base64") },
@@ -77,6 +79,18 @@ function decodePayment(header: string | undefined): DecodedPayment {
     blockhash: message.lifetimeToken,
     version: message.version,
   };
+}
+
+interface RecordedChallenge {
+  resource: unknown;
+  accepts: PaymentOption[];
+  extensions: Record<string, unknown>;
+}
+
+/** The recorded `/v1/pro/xrpl/slippage` challenge, decoded from its `PAYMENT-REQUIRED` as the core does. */
+function recordedChallenge(): RecordedChallenge {
+  const header = recorded.headers["payment-required"];
+  return JSON.parse(Buffer.from(header, "base64").toString("utf8"));
 }
 
 function captureError(fn: () => unknown): unknown {
@@ -258,6 +272,41 @@ describe("createSolanaPayer", () => {
 
     expect(error).toBeInstanceOf(CriptonPaymentError);
     expect(error).toMatchObject({ code: "no-supported-payment-option" });
+  });
+});
+
+describe("Solana payment payload", () => {
+  it("Solana payment keeps the challenge extensions", async () => {
+    const required = recordedChallenge();
+    const usdc = required.accepts[0] as PaymentOption;
+    const payer = createSolanaPayer({
+      key: throwawayKey().base58,
+      network: "mainnet",
+      asset: "USDC",
+      rpcUrl: rpc.url,
+    });
+    expect(payer.selectOption(required.accepts), "the chosen USDC entry").toBe(usdc);
+    const fake = new FakeTransport().respond(recorded).respond(paid(MAINNET));
+    const client = new ApiClient(descriptor, {
+      tier: "pro",
+      transport: fake.transport,
+      wallet: payer,
+      payment: { maxPerCall: "0.05" },
+    });
+
+    await client.request({ route: "slippage", schema: anyBody });
+
+    const signature = fake.requests.at(-1)?.headers["payment-signature"];
+    expect(signature, "the paid retry carries PAYMENT-SIGNATURE").toBeTypeOf("string");
+    const payload = JSON.parse(Buffer.from(signature ?? "", "base64").toString("utf8"));
+    expect(Object.keys(required.extensions)).toEqual([
+      "bazaar",
+      "com.criptonlabs/prepaid-credits",
+      "sign-in-with-x",
+    ]);
+    expect(payload.extensions).toEqual(required.extensions);
+    expect(payload.resource).toEqual(required.resource);
+    expect(payload.accepted).toEqual(usdc);
   });
 });
 

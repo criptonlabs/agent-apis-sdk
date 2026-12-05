@@ -43,6 +43,10 @@ export const TOOL_NAMES = [
   "solana_fee_readiness",
   "solana_token_hygiene",
   "solana_x402_preflight",
+  "solana_transaction_expiry",
+  "solana_metrics_fee_regime",
+  "solana_metrics_stablecoin_supply",
+  "solana_credits_summary",
 ].sort();
 
 export { slotFixture, healthFixture };

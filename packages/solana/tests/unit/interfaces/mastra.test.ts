@@ -6,7 +6,7 @@ import { TOOL_NAMES, kitOver, stopSubmitKits, submitKit } from "../../support/in
 afterEach(stopSubmitKits);
 
 describe("Solana Mastra tools", () => {
-  it("exposes exactly the 13 Solana tool names", async () => {
+  it("exposes exactly the 17 Solana tool names", async () => {
     const map = await createMastraSolanaTools(kitOver(new FakeTransport()));
     expect(Object.keys(map).sort()).toEqual(TOOL_NAMES);
   });

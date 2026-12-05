@@ -11,10 +11,12 @@ Applies when writing Solana SOL or SPL token transfer code.
 - Verdicts, reasons and codes are the API's, passed through unchanged. A verdict of `solana_payment_verify`, `solana_fee_readiness`, `solana_token_hygiene` or `solana_x402_preflight` is a result, never an error.
 - Read `meta.stale` on every response and treat stale data as possibly out of date.
 - Amounts are decimal strings in the asset's units; never use floats. SOL amounts have at most 9 decimals. Addresses and mints are base58 decoding to 32 bytes; `mint` is a mint address or `"SOL"`.
-- Free routes live under `/v1/solana/*`; paid routes under `/v1/pro/solana/*` (per-call x402 in USDC or EURC, or prepaid credits; production has no credits-only route). Credit purchases and token rotation use `/v1/pro/credits/*`; the price index is `GET /v1/pro/requirements`.
+- Free routes live under `/v1/solana/*`; paid routes under `/v1/pro/solana/*` (per-call x402 in USDC or EURC, or prepaid credits; production has no credits-only route). Credit purchases, token rotation and the free credit summary use `/v1/pro/credits/*`; the price index is `GET /v1/pro/requirements`.
 - Payment is opt-in: `CRIPTON_TIER=pro`, `CRIPTON_SOLANA_PAYER_KEY` and a mandatory `CRIPTON_MAX_PER_CALL`; `CRIPTON_SESSION_BUDGET`, `CRIPTON_SOLANA_PAY_ASSET`, `CRIPTON_SOLANA_NETWORK` and `CRIPTON_SOLANA_RPC_URL` are optional.
 - Never hardcode prices or amounts to pay; read them from the API (`GET /v1/pro/requirements`, `kit.prices()`, `kit.priceOf(resource)`).
 - Prepaid credits: `CRIPTON_CREDITS_TOKEN` (a `clc_...` token, needs `CRIPTON_TIER=pro`) is sent as `Authorization: Bearer` on paid-tier calls. `CRIPTON_SOLANA_SIWX=on` (needs `CRIPTON_SOLANA_PAYER_KEY`) spends the wallet's credits with a Sign-In-With-X (SIWX) signature when no token is configured. `solana_credits_status` reports whether a token is configured, whether SIWX is on and the last known balance, never the token.
+- `solana_credits_summary` (CLI `credits-summary`) reads the credit summary (units left per denomination, lots with their expiry, the last 14 days of use) for free, with the credit token (`CRIPTON_CREDITS_TOKEN`) or, without one, a SIWX proof of the wallet (`CRIPTON_SOLANA_PAYER_KEY`). It has a small daily read quota per wallet; once spent, it answers `rate-limited` until 00:00 UTC. It never pays and never returns the token; do not poll it.
+- `solana_metrics_fee_regime` gives no fee value to set on a transaction; whether a wallet can pay its fees is `solana_fee_readiness`. Metric baselines answer `warming_up` at first; verdicts, regimes and reasons are results, never errors.
 - Never hardcode, log or commit a secret key or credit token; read it from the environment only.
 - Handle errors by their `{ code, message }` shape.
 
@@ -34,10 +36,10 @@ Applies when writing Solana SOL or SPL token transfer code.
 - It exists only with a wallet and both `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount` in the asset's units, the asset written `SOL` or as a base58 mint address, for example `CRIPTON_SOLANA_SEND_MAX=SOL=0.5,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=10`. They are the operator's caps, not prices.
 - `CRIPTON_SOLANA_SEND_MAX` is the most one transfer may send in each asset; `CRIPTON_SOLANA_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees and rent never count). Once spent, a transfer is refused before the readiness request.
 - An asset that `CRIPTON_SOLANA_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
-- Every outcome is a result, never an error, with `status`, `signature` and `lastValidBlockHeight`:
+- Every outcome is a result, never an error, with `status`, `signature`, `blockhash` (the recent blockhash it was signed with) and `lastValidBlockHeight`:
   - `confirmed`: finalized without an error; `delivered` is what the destination received.
   - `failed`: finalized with an error (`code`); nothing was delivered, but the network fee was paid.
   - `expired`: the blockhash expired unseen past `lastValidBlockHeight`; it can no longer land.
   - `rejected`: refused by the preflight simulation (`code`); the RPC did not forward it.
-  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the signature after `lastValidBlockHeight`, or call verify on request.
-- The kit never verifies on its own; call `solana_payment_verify` only when the user asks.
+  - `pending`: the outcome is not known yet; do not submit it again unless `solana_transaction_expiry`, asked with its `signature`, `blockhash` and `lastValidBlockHeight`, answers `re_sign` (it never landed and can no longer land); `wait` means it can still land. Or call verify on request.
+- The kit never verifies or checks expiry on its own: `solana_payment_verify` and `solana_transaction_expiry` run only when called; call `solana_payment_verify` only when the user asks.

@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { SolanaAgentKit } from "../../index.js";
 import type { TransferIntent } from "../../domain/prepared-transfer.js";
 import type { SolanaSubmission } from "../../domain/submission.js";
-import { assertMint } from "../../domain/validation.js";
+import { METRIC_WINDOWS, assertMint } from "../../domain/validation.js";
 
 const ANNOTATIONS = {
   readOnlyHint: true,
@@ -175,7 +175,7 @@ function submitTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     {
       name: "solana_submit_transfer",
       description:
-        "Signs and sends a SOL or SPL token transfer from the configured wallet (source must be its address): checks readiness again, builds the transfer itself, signs it once, sends it and waits for its outcome for at most 45 seconds from the call; a transfer not final by then is returned pending with its signature. Exists only with a wallet, CRIPTON_SOLANA_SEND_MAX and CRIPTON_SOLANA_SEND_BUDGET; an asset without a send maximum is never sent. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+        "Signs and sends a SOL or SPL token transfer from the configured wallet (source must be its address): checks readiness again, builds the transfer itself, signs it once, sends it and waits for its outcome for at most 45 seconds from the call; a transfer not final by then is returned pending with its signature. Exists only with a wallet, CRIPTON_SOLANA_SEND_MAX and CRIPTON_SOLANA_SEND_BUDGET; an asset without a send maximum is never sent. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again unless solana_transaction_expiry, asked with its signature, blockhash and lastValidBlockHeight, answers re_sign.",
       inputSchema: transfer,
       annotations: SIGNING_ANNOTATIONS,
       run: async (input) => submitWithSendLimits(kit, transfer.parse(input)),
@@ -184,7 +184,7 @@ function submitTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
 }
 
 /**
- * The 13 Solana tools, plus `solana_credits_topup` only when `options.topup` is given and the kit
+ * The 17 Solana tools, plus `solana_credits_topup` only when `options.topup` is given and the kit
  * has tier pro, a wallet and a top-up budget, and `solana_submit_transfer` only when the kit has a
  * wallet and both send limits.
  */
@@ -320,8 +320,50 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
       async (i) => unwrap(await data.x402Preflight(i)),
     ),
     define(
+      "solana_transaction_expiry",
+      `After sending a Solana transaction: did it land, can it still land (wait), or has its blockhash expired so a new transaction is safe to sign (re_sign)? Carried by verdict and blockhash_valid, as the API sends them; every verdict is a result, never an error. A pending solana_submit_transfer outcome is checked with its signature, blockhash and lastValidBlockHeight. Not for what a payment delivered: solana_payment_verify gives it. ${RUNS_ON_REQUEST} Read-only.`,
+      z.object({
+        signature: z
+          .string()
+          .describe("Signature of the sent transaction: base58, 64 bytes once decoded."),
+        blockhash: z
+          .string()
+          .describe(
+            "Recent blockhash the transaction was signed with: base58, 32 bytes once decoded.",
+          ),
+        lastValidBlockHeight: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "Last block height at which that blockhash is valid, as returned with it (an integer from 0).",
+          ),
+      }),
+      async (i) => unwrap(await data.transactionExpiry(strip(i))),
+    ),
+    define(
+      "solana_metrics_fee_regime",
+      "Whether Solana is under unusual load now, to decide whether to delay a non-urgent transaction. Carried by load_regime, slot_rate_regime, fee_regime, nonvote_tps_zscore, slot_rate_zscore, coverage and reasons; the regimes and reasons are the API's, passed through unchanged, and every regime is a result, never an error. It returns no fee value to set on a transaction; whether a wallet can pay its fees is solana_fee_readiness. Read-only.",
+      empty,
+      async () => unwrap(await data.metricsFeeRegime()),
+    ),
+    define(
+      "solana_metrics_stablecoin_supply",
+      "Whether a registry stablecoin on Solana is being net minted or net burned over a window, as an input to stablecoin exposure. Carried by net_change (signed), window_range and reasons (warming_up, gap, ui_amount_scaled), as the API sends them; every reason is a result, never an error. Which mints the registry holds is the API's call. Not for the current supply or authorities (solana_token) or the canonical check (solana_stablecoin). Read-only.",
+      z.object({
+        mint: address("Mint of a registry stablecoin (SOL is not a mint)"),
+        window: z
+          .enum(METRIC_WINDOWS)
+          .optional()
+          .describe(
+            `Window the net change covers, one of ${METRIC_WINDOWS.join(", ")}; omit it for the API default.`,
+          ),
+      }),
+      async (i) => unwrap(await data.metricsStablecoinSupply(strip(i))),
+    ),
+    define(
       "solana_credits_status",
-      "Prepaid credit status of this process: whether a credit token is configured, whether SIWX spending is on, the last known balance per denomination (null before any credit-paid response) and the amount spent on top-ups. Sends no request and never returns the token. Read-only.",
+      "Prepaid credit status of this process: whether a credit token is configured, whether SIWX spending is on, the last known balance per denomination (null before any credit-paid response or credit summary) and the amount spent on top-ups. Sends no request and never returns the token. Read-only.",
       empty,
       async () => ({
         hasToken: kit.credits.hasToken(),
@@ -329,6 +371,12 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
         balance: kit.credits.lastKnownBalance(),
         topupSpent: kit.credits.topupSpent(),
       }),
+    ),
+    define(
+      "solana_credits_summary",
+      "Prepaid credit summary, to decide whether and when to top up. Carried by pockets (units left per denomination), lots (each with its expires_at and lot_state), usage (units and calls per day and route), usage_truncated and usage_complete_from; units are consumption units, not money amounts. The read is free and uses the credit token (CRIPTON_CREDITS_TOKEN) or, without one, a SIWX proof of the configured wallet; it has a small daily read quota per wallet; when spent, rate-limited until 00:00 UTC. Never pays and never returns the token; solana_credits_status gives the last known balance without a request. Read-only.",
+      empty,
+      async () => unwrap(await kit.credits.summary()),
     ),
   ];
 }

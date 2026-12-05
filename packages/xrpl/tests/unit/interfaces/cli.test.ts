@@ -39,6 +39,11 @@ const COMMANDS = [
   "metrics-fx-basis",
   "metrics-arbitrage",
   "metrics-liquidity-stress",
+  "metrics-network",
+  "metrics-network-history",
+  "metrics-amm-flow",
+  "metrics-book-trend",
+  "credits-summary",
 ];
 
 describe("XRPL CLI", () => {

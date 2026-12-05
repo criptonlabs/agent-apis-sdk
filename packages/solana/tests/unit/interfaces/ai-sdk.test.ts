@@ -13,7 +13,7 @@ import {
 afterEach(stopSubmitKits);
 
 describe("Solana AI SDK tools", () => {
-  it("exposes exactly the 13 Solana tool names", () => {
+  it("exposes exactly the 17 Solana tool names", () => {
     const map = createCriptonSolanaTools(kitOver(new FakeTransport()));
     expect(Object.keys(map).sort()).toEqual(TOOL_NAMES);
     for (const tool of Object.values(map)) {

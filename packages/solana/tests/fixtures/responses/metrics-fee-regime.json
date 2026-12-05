@@ -1,0 +1,28 @@
+{
+  "nonvote_tps_zscore": null,
+  "slot_rate_zscore": null,
+  "load_regime": null,
+  "slot_rate_regime": null,
+  "fee_regime": null,
+  "coverage": [
+    {
+      "figure": "nonvote_tps",
+      "points": 0,
+      "gaps": 672
+    },
+    {
+      "figure": "slot_rate",
+      "points": 0,
+      "gaps": 672
+    }
+  ],
+  "reasons": ["warming_up"],
+  "meta": {
+    "slot": 476358226,
+    "commitment": "finalized",
+    "as_of": "2026-12-01T23:57:35.000Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

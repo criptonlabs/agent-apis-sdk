@@ -73,6 +73,28 @@ const API_027_ROUTES: RouteCase[] = [
   },
 ];
 
+// Design D10 and D13 of `kit-sync-035`: the inputs of the 3 routes of API 0.35, the ones of the
+// recorded fixtures (`tests/fixtures/PROVENANCE.md`). The expiry pair is the OpenAPI example: the
+// payments of this run expose no blockhash, and the API reads Solana data from mainnet, where it
+// answers a verdict for that pair. The metrics answer `warming_up` on a fresh stack, so the cases
+// assert parsing, receipts and the `PAYMENT-SIGNATURE` size, never a value.
+const API_035_ROUTES: RouteCase[] = [
+  {
+    route: "transaction/expiry",
+    call: (data) =>
+      data.transactionExpiry({
+        signature:
+          "B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF",
+        blockhash: "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV",
+      }),
+  },
+  { route: "metrics/fee-regime", call: (data) => data.metricsFeeRegime() },
+  {
+    route: "metrics/stablecoin-supply",
+    call: (data) => data.metricsStablecoinSupply({ mint: USDC_MINT, window: "24h" }),
+  },
+];
+
 describe("Solana x402 devnet end to end (opt-in)", () => {
   it("reads the free latest slot without credentials or payment", async () => {
     const baseUrl = guardedBaseUrl();
@@ -142,46 +164,51 @@ describe("Solana x402 devnet end to end (opt-in)", () => {
   }, 90_000);
 
   describe("API 0.27 routes on the free tier", () => {
-    it.each(API_027_ROUTES)(
-      "$route",
-      async ({ call }) => {
-        const kit = createSolanaAgentKit({ baseUrl: guardedBaseUrl() });
-        const response = await call(kit.data);
-
-        expect(response.data.meta).toBeDefined();
-        expect(response.receipt).toBeNull();
-      },
-      60_000,
-    );
+    it.each(API_027_ROUTES)("$route", expectFreeAnswer, 60_000);
   });
 
   // One kit per route, with the budget of the paid case above: the 6 calls run one after the other.
   describe("API 0.27 routes paid per call", () => {
-    it.each(API_027_ROUTES)(
-      "$route",
-      async ({ route, call }) => {
-        const asset = (process.env["CRIPTON_SOLANA_PAY_ASSET"] ?? "USDC") as SolanaPayAsset;
-        const sent: SentRequest[] = [];
-        const kit = createSolanaAgentKit({
-          baseUrl: guardedBaseUrl(),
-          tier: "pro",
-          wallet: { key: payerKey(), network: "devnet", asset },
-          payment: { maxPerCall: "0.05", sessionBudget: "0.2" },
-          transport: recordingTransport(sent),
-        });
-        const response = await call(kit.data);
+    it.each(API_027_ROUTES)("$route", expectPaidAnswer, 90_000);
+  });
 
-        expect(response.data.meta).toBeDefined();
-        expect(response.receipt).not.toBeNull();
-        expect(response.receipt?.network).toBe(SOLANA_CAIP2.devnet);
-        const sizes = sent.flatMap((request) =>
-          request.paymentSignatureBytes === null ? [] : [request.paymentSignatureBytes],
-        );
-        expect(sizes.length).toBeGreaterThan(0);
-        for (const size of sizes) expect(size).toBeLessThanOrEqual(PAYMENT_SIGNATURE_LIMIT);
-        console.info(`payment-signature-bytes ${route} ${Math.max(...sizes)}`);
-      },
-      90_000,
-    );
+  describe("API 0.35 routes on the free tier", () => {
+    it.each(API_035_ROUTES)("$route", expectFreeAnswer, 60_000);
+  });
+
+  // One kit per route, with the budget of the paid case above: the 3 calls run one after the other.
+  describe("API 0.35 routes paid per call", () => {
+    it.each(API_035_ROUTES)("$route", expectPaidAnswer, 90_000);
   });
 });
+
+async function expectFreeAnswer({ call }: RouteCase): Promise<void> {
+  const kit = createSolanaAgentKit({ baseUrl: guardedBaseUrl() });
+  const response = await call(kit.data);
+
+  expect(response.data.meta).toBeDefined();
+  expect(response.receipt).toBeNull();
+}
+
+async function expectPaidAnswer({ route, call }: RouteCase): Promise<void> {
+  const asset = (process.env["CRIPTON_SOLANA_PAY_ASSET"] ?? "USDC") as SolanaPayAsset;
+  const sent: SentRequest[] = [];
+  const kit = createSolanaAgentKit({
+    baseUrl: guardedBaseUrl(),
+    tier: "pro",
+    wallet: { key: payerKey(), network: "devnet", asset },
+    payment: { maxPerCall: "0.05", sessionBudget: "0.2" },
+    transport: recordingTransport(sent),
+  });
+  const response = await call(kit.data);
+
+  expect(response.data.meta).toBeDefined();
+  expect(response.receipt).not.toBeNull();
+  expect(response.receipt?.network).toBe(SOLANA_CAIP2.devnet);
+  const sizes = sent.flatMap((request) =>
+    request.paymentSignatureBytes === null ? [] : [request.paymentSignatureBytes],
+  );
+  expect(sizes.length).toBeGreaterThan(0);
+  for (const size of sizes) expect(size).toBeLessThanOrEqual(PAYMENT_SIGNATURE_LIMIT);
+  console.info(`payment-signature-bytes ${route} ${Math.max(...sizes)}`);
+}

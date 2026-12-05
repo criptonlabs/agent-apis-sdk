@@ -1,6 +1,6 @@
 ---
 name: agent-apis-xrpl
-description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 28 tools of @criptonlabs/agent-apis-xrpl.
+description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 33 tools of @criptonlabs/agent-apis-xrpl.
 ---
 
 # Criptonlabs Agent APIs: XRP Ledger
@@ -30,7 +30,8 @@ Typed access to the hosted Criptonlabs Agent APIs for the XRP Ledger. Preparatio
 - `xrpl_paths`: multi-hop payment paths for a cross-currency payment (can take up to about 25 seconds).
 - `xrpl_prepare_payment`: builds an unsigned `Payment` after checking readiness, finding a path and choosing a fee. It never signs and never submits.
 - `xrpl_dex_quote`: quote for buying a base amount on the DEX; refuses above a slippage limit.
-- `xrpl_credits_status`: whether a credit token is configured, the last known credit balance per denomination (`null` before any credit-paid response) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+- `xrpl_credits_status`: whether a credit token is configured, the last known credit balance per denomination (`null` before any credit-paid response or credit summary) and the amount spent on top-ups in this process. It sends no request and never returns the token.
+- `xrpl_credits_summary`: top up or not, and when. Reads the credit summary of the credit token: units left per denomination (`pockets`), lots with their expiry (`lots`), the last 14 days of use (`usage`). Free, never pays (see Prepaid credits).
 - `xrpl_submit_payment`: signs and submits a payment from the configured wallet, listed only with a wallet and both send limits (see Submitting payments). Not read-only.
 
 Decision tools: each informs one decision and passes the API's answer through unchanged. Verdicts, scores, bands and codes are the API's; a verdict such as `block` or `underpaid` is a result, never an error.
@@ -44,10 +45,16 @@ Decision tools: each informs one decision and passes the API's answer through un
 - `xrpl_account_offers`: cancel or replace offers, which can still execute? Carried by `offers[].funded_ratio`, `expired`, `totals`.
 - `xrpl_account_commitments`: delete an account, or weigh its open obligations. Carried by `deletion_blockers`, `owner_reserve_xrp`, `escrows`, `payment_channels`, `checks`.
 - `xrpl_metrics_pressure`: time a trade on a pair. Carried by `score`, `band`, `bands`, `spread_bps`.
-- `xrpl_metrics_peg`: settle in a stablecoin, is it on peg? Carried by `status`, `deviation_bps`, `routes`, `depth_at_peg_50`.
+- `xrpl_metrics_peg`: settle in a stablecoin, is it on peg, and has its on-peg time been stable over the week? Carried by `status`, `deviation_bps`, `routes`, `depth_at_peg_50`, `time_in_band`.
 - `xrpl_metrics_liquidity_stress`: size exposure to a stablecoin. Carried by `score`, `band`, `components`.
 - `xrpl_metrics_arbitrage`: AMM against order book after fees, is there an executable gap? Carried by `amm_to_clob`, `clob_to_amm`, `triangles`.
 - `xrpl_metrics_fx_basis`: the EUR/USD rate implied on the DEX against the ECB reference. Carried by `legs`, `basis_bps`, `reference_rate`, `warnings`.
+- `xrpl_metrics_network`: is the ledger under unusual fee pressure now, so wait or accept fee escalation before a fee-sensitive submission? How much XRP is the ledger burning? Carried by `fee.escalated`, `fee.open_ledger_fee_multiplier`, `fee.queue_fill_ratio`, `fee.ledger_fill_ratio`, `fee_regime`, `burn.burned_xrp`, `burn.burned_xrp_per_hour`, `baseline`, `reasons`. It gives no fee to set on a transaction: `xrpl_fee` does.
+- `xrpl_metrics_network_history`: on which days did fees escalate, and how much XRP was burned per day, for cost planning and timing? Carried by `day_columns`, `days`. Not for live signals (`xrpl_metrics_network`).
+- `xrpl_metrics_amm_flow`: provide, keep or withdraw liquidity in a pool; is the pool being drained? Carried by `flows`, `yield.lp_vs_hold_pct`, `yield.impermanent_loss_pct`, `yield.lp_token_growth_pct`, `drain.band`, `reserves`, `lp_supply`, `trading_fee_pct`. Not for the current reserves or price (`xrpl_amm`) or the cost of a trade (`xrpl_slippage`).
+- `xrpl_metrics_book_trend`: when (which UTC hours) to trade a pair, with a tighter spread and a deeper book? Carried by `bucket_columns`, `buckets`, `profile_columns`, `hourly_profile`, `reasons` (`not_tracked` for a pair the API does not track). Not for the book now (`xrpl_orderbook`).
+
+A metric `baseline` answers `warming_up` in `reasons` at first, until the API has stored enough history. Each baseline figure carries `zscore`, `robust_zscore` (a modified z-score that resists outliers) and `truncated_points` (for a book depth figure, the stored slots whose book page was truncated, so that depth is a lower bound). The `time_in_band` of `xrpl_metrics_peg` is the share of the week's stored slots in each status band. A drain band, a fee regime or a reason is a result, never an error.
 
 The kit calls `xrpl_payment_verify` and `xrpl_x402_preflight` only when asked and never on its own: no payment, top-up or other tool triggers them. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
 
@@ -63,12 +70,14 @@ Tool inputs:
 - `asset` (`xrpl_x402_preflight`): `XRP`, a case-sensitive 3-character code or a 40-hex code, with the issuer in `issuer`; its `amount` is in drops for XRP and in token units for an issued asset.
 - `limit` (`xrpl_account_offers`): an integer from 10 to 50.
 - `includeTriangles` (`xrpl_metrics_arbitrage`): `true` adds `triangles`; omitted or `false` leaves them out.
+- `window`: `1h`, `24h`, `7d` or `30d` (`xrpl_metrics_network`, `xrpl_metrics_amm_flow`); `30d` or `1y` (`xrpl_metrics_network_history`); `7d`, `30d` or `1y` (`xrpl_metrics_book_trend`). Omitted, the API default applies.
+- `figures` (`xrpl_metrics_book_trend`): distinct names from `spread_bps`, `depth_bid_10`, `depth_ask_10`, `depth_bid_50`, `depth_ask_50`, `depth_bid_100`, `depth_ask_100`; omitted, the API default applies.
 
 ## Route families
 
 - `/v1/xrpl/*`: free tier, the default.
-- `/v1/pro/xrpl/*`: paid tier, same data, paid per call with x402 or with prepaid credits; production (API 0.27.0) has no credits-only route.
-- `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`), used only by an explicit top-up.
+- `/v1/pro/xrpl/*`: paid tier, same data, paid per call with x402 or with prepaid credits; production (API 0.35.0) has no credits-only route.
+- `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`), used only by an explicit top-up, and the free credit summary (`GET /v1/pro/credits/summary`), read only on request.
 - `/v1/pro/requirements`: the price index of the paid routes, free to read.
 
 Prices are never fixed in the kit or in this file: they come from the API at runtime (`GET /v1/pro/requirements`, `kit.prices()` or `kit.priceOf(resource)`).
@@ -92,6 +101,7 @@ Paid calls from one XRPL wallet are paid one at a time in a process: each paymen
 
 - `CRIPTON_CREDITS_TOKEN`: a prepaid credit token (`clc_...`, needs `CRIPTON_TIER=pro`). Paid-tier calls then carry it as `Authorization: Bearer`; the balance the API reports on credit-paid answers is what `xrpl_credits_status` shows.
 - A credit token is a secret, like a seed: supply it only through the environment. No tool result or tool error ever contains it.
+- `xrpl_credits_summary` (CLI `credits-summary`) reads the credit summary: remaining units per denomination, lots with their expiry and the last 14 days of use. Units are consumption units, not money amounts. The read is free and needs the credit token: on XRPL only a `clc_` token in `CRIPTON_CREDITS_TOKEN`; without one it fails with `invalid-input` (field `credentials`) before any request. It has a small daily read quota per wallet; once spent, it answers `rate-limited` until 00:00 UTC, so read it when a top-up decision needs it, not on every call. It never pays and never returns the token; its pockets also update what `xrpl_credits_status` shows.
 
 ## Purchase limits
 
@@ -124,7 +134,7 @@ In a slippage answer, `partial` is true when `filled` is above 0 and below `amou
 
 ## Errors
 
-Tool errors have the shape `{ code, message, ... }` (for example validation, problem, payment, refusal or network errors). Read `code` and `message`; do not retry blindly. `credits-required` means the route is paid only with prepaid credits; when `details.prepaidOffer` is present (also on a free-tier 429), tell the user about the offer instead of retrying. No tool buys credits.
+Tool errors have the shape `{ code, message, ... }` (for example validation, problem, payment, refusal or network errors). Read `code` and `message`; do not retry blindly. `credits-required` means the route is paid only with prepaid credits or, on a credit summary, that the token has no usable credits (`details.reason`, for example `credits_insufficient` or `credits_invalid`); when `details.prepaidOffer` is present (also on a free-tier 429), tell the user about the offer instead of retrying. No tool buys credits.
 
 ## Safety
 

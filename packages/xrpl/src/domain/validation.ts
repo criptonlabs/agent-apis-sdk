@@ -8,6 +8,18 @@ const HEX_48 = /^[0-9A-Fa-f]{48}$/;
 const MAX_LEDGER_SEQUENCE = 4294967295;
 const MAX_CREDENTIALS = 8;
 const WINDOWS = ["1h", "24h", "7d"] as const;
+export const METRIC_WINDOWS = ["1h", "24h", "7d", "30d"] as const;
+export const NETWORK_HISTORY_WINDOWS = ["30d", "1y"] as const;
+export const TREND_WINDOWS = ["7d", "30d", "1y"] as const;
+export const BOOK_FIGURES = [
+  "spread_bps",
+  "depth_bid_10",
+  "depth_ask_10",
+  "depth_bid_50",
+  "depth_ask_50",
+  "depth_bid_100",
+  "depth_ask_100",
+] as const;
 
 export function assertClassicAddress(field: string, value: unknown): string {
   if (typeof value !== "string" || !CLASSIC_ADDRESS.test(value)) {
@@ -72,6 +84,42 @@ export function assertHistoryWindow(field: string, value: unknown): "1h" | "24h"
     throw new CriptonValidationError(field, `${field} must be one of 1h, 24h, 7d`);
   }
   return found;
+}
+
+function oneOf<const T extends readonly string[]>(
+  field: string,
+  value: unknown,
+  allowed: T,
+): T[number] {
+  const found = allowed.find((name) => name === value);
+  if (found === undefined) {
+    throw new CriptonValidationError(field, `${field} must be one of ${allowed.join(", ")}`);
+  }
+  return found;
+}
+
+export function assertMetricWindow(field: string, value: unknown): "1h" | "24h" | "7d" | "30d" {
+  return oneOf(field, value, METRIC_WINDOWS);
+}
+
+export function assertNetworkHistoryWindow(field: string, value: unknown): "30d" | "1y" {
+  return oneOf(field, value, NETWORK_HISTORY_WINDOWS);
+}
+
+export function assertTrendWindow(field: string, value: unknown): "7d" | "30d" | "1y" {
+  return oneOf(field, value, TREND_WINDOWS);
+}
+
+/** A non-empty list of distinct book trend figures, returned comma-joined in the order given. */
+export function assertBookFigures(field: string, value: unknown): string {
+  if (!Array.isArray(value) || value.length < 1) {
+    throw new CriptonValidationError(field, `${field} must be a non-empty list of figure names`);
+  }
+  const names = value.map((name) => oneOf(field, name, BOOK_FIGURES));
+  if (new Set(names).size !== names.length) {
+    throw new CriptonValidationError(field, `${field} must not repeat a figure name`);
+  }
+  return names.join(",");
 }
 
 export function assertLimit(field: string, value: unknown, min: number, max: number): number {

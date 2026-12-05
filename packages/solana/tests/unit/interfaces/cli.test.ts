@@ -39,6 +39,10 @@ const COMMANDS = [
   "fee-readiness",
   "token-hygiene",
   "x402-preflight",
+  "transaction-expiry",
+  "metrics-fee-regime",
+  "metrics-stablecoin-supply",
+  "credits-summary",
 ];
 
 describe("Solana CLI", () => {

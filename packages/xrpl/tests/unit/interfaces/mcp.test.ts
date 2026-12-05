@@ -11,7 +11,11 @@ import { FakeTransport } from "../../../../core/tests/support/fake-transport.js"
 import { createXrplMcpServer } from "../../../src/interfaces/mcp/server.js";
 import { createXrplAgentKit, type XrplAgentKit } from "../../../src/index.js";
 import { readXrplEnv } from "../../../src/infrastructure/config/xrpl-env.js";
+import creditSummary from "../../../../core/tests/fixtures/credit-summary.json" with { type: "json" };
+import metricsAmmFlow from "../../fixtures/responses/metrics-amm-flow.json" with { type: "json" };
 import metricsArbitrage from "../../fixtures/responses/metrics-arbitrage.json" with { type: "json" };
+import metricsBookTrend from "../../fixtures/responses/metrics-book-trend.json" with { type: "json" };
+import metricsNetwork from "../../fixtures/responses/metrics-network.json" with { type: "json" };
 import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import slippage from "../../fixtures/responses/slippage.json" with { type: "json" };
 import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
@@ -35,6 +39,7 @@ const PAY_TO = "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq";
 const PAYER = "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
 const OFFERS_ADDRESS = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
 const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+const USDC = "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE";
 
 /** Answers each 0.27 route by path with the recorded body (or a per-scenario override). */
 function routeFake(bodies: Record<string, object>): FakeTransport {
@@ -434,5 +439,165 @@ describe("XRPL MCP submit tool", () => {
     expect(json.details?.reason, "the maximum is found, not an unlisted asset").not.toBe(
       "asset_not_listed",
     );
+  });
+});
+
+describe("XRPL MCP tools of the API 0.35 routes", () => {
+  it("Book trend tool with figures", async () => {
+    const fake = routeFake({ "/v1/xrpl/metrics/book-trend": metricsBookTrend });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_metrics_book_trend");
+
+    const result = await client.callTool({
+      name: "xrpl_metrics_book_trend",
+      arguments: {
+        base: "XRP",
+        quote: USDC,
+        window: "7d",
+        figures: ["spread_bps", "depth_bid_10"],
+      },
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(fake.requests).toHaveLength(1);
+    expect(
+      lastQuery(fake),
+      "the request carries the inputs, figures comma-joined in order",
+    ).toEqual({ base: "XRP", quote: USDC, window: "7d", figures: "spread_bps,depth_bid_10" });
+    expect(resultJson(result), "the result is the book trend JSON").toEqual(metricsBookTrend);
+  });
+
+  it("Severe drain is a result, not an error", async () => {
+    const severe = { ...metricsAmmFlow, drain: { ...metricsAmmFlow.drain, band: "severe" } };
+    const fake = routeFake({ "/v1/xrpl/metrics/amm-flow": severe });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_metrics_amm_flow");
+
+    const result = await client.callTool({
+      name: "xrpl_metrics_amm_flow",
+      arguments: { a: "XRP", b: RLUSD },
+    });
+
+    expect(result.isError, "a severe drain is not an error").not.toBe(true);
+    expect(lastQuery(fake), "the request carries a and b").toEqual({ a: "XRP", b: RLUSD });
+    expect(resultJson(result)).toMatchObject({ drain: { band: "severe" } });
+  });
+
+  it("Unknown figure through MCP", async () => {
+    const fake = routeFake({ "/v1/xrpl/metrics/book-trend": metricsBookTrend });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "xrpl_metrics_book_trend");
+
+    // The SDK reports an input validation failure as an error result or as a rejected call.
+    const outcome = await client
+      .callTool({
+        name: "xrpl_metrics_book_trend",
+        arguments: { base: "XRP", quote: USDC, figures: ["depth_bid_20"] },
+      })
+      .then(
+        (result) => ({ failed: result.isError === true, text: JSON.stringify(result.content) }),
+        (error: unknown) => ({ failed: true, text: String(error) }),
+      );
+
+    expect(outcome.failed, "the call fails").toBe(true);
+    expect(outcome.text, "the failure names figures").toContain("figures");
+    expect(
+      outcome.text,
+      "the input schema refuses it: the kit's own invalid-input problem would mean the handler ran",
+    ).not.toContain("invalid-input");
+    expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
+  });
+
+  it("Network metric tool points to the fee tool", async () => {
+    const client = await connect(
+      kitOver(routeFake({ "/v1/xrpl/metrics/network": metricsNetwork })),
+    );
+    const tools = await expectListed(client, "xrpl_metrics_network");
+    const description = tools.find((t) => t.name === "xrpl_metrics_network")?.description ?? "";
+
+    expect(description, "the description names xrpl_fee").toContain("xrpl_fee");
+    expect(description, "the description says the tool does not give the fee").toMatch(
+      /\b(?:not|no|never)\b[^.]*\bfee\b/i,
+    );
+  });
+});
+
+describe("XRPL MCP credit summary tool", () => {
+  /** A pro-tier kit with a credit token over a summary route that answers `response`. */
+  function summaryKit(
+    token: string,
+    response: { status: number; headers?: Record<string, string>; body: object },
+  ) {
+    const fake = new FakeTransport().respond(response);
+    const kit = createXrplAgentKit({ transport: fake.transport, tier: "pro", credits: { token } });
+    return { fake, kit };
+  }
+
+  it("Credit summary tool with a token", async () => {
+    const token = creditToken();
+    const { fake, kit } = summaryKit(token, { status: 200, body: creditSummary });
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_credits_summary");
+
+    const result = await client.callTool({ name: "xrpl_credits_summary", arguments: {} });
+
+    expect(result.isError).not.toBe(true);
+    const json = resultJson(result);
+    for (const member of ["pockets", "lots", "usage", "usage_truncated", "usage_complete_from"]) {
+      expect(json, `the result carries ${member}`).toHaveProperty(member);
+    }
+    expect(json).toHaveProperty(
+      "pockets",
+      expect.arrayContaining([
+        expect.objectContaining({ denomination: "USD", remaining: "0.985" }),
+      ]),
+    );
+    expectTokenAbsent([result, JSON.stringify(json)], token);
+    expect(fake.requests).toHaveLength(1);
+    const headers = fake.requests[0]?.headers ?? {};
+    // Compared as a boolean, so a failure never prints the token.
+    expect(
+      headers.authorization === `Bearer ${token}`,
+      "the request carried Authorization: Bearer",
+    ).toBe(true);
+    expect(headers, "the request carried no PAYMENT-SIGNATURE").not.toHaveProperty(
+      "payment-signature",
+    );
+  });
+
+  it("Credit summary tool without a token", async () => {
+    const fake = new FakeTransport();
+    const client = await connect(createXrplAgentKit({ transport: fake.transport }));
+    await expectListed(client, "xrpl_credits_summary");
+
+    const result = await client.callTool({ name: "xrpl_credits_summary", arguments: {} });
+
+    expect(result.isError).toBe(true);
+    expect(resultJson(result)).toMatchObject({
+      code: "invalid-input",
+      details: { field: "credentials" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+  });
+
+  it("Daily read quota spent through MCP", async () => {
+    const { kit } = summaryKit(creditToken(), {
+      status: 429,
+      headers: { "content-type": "application/problem+json", "Retry-After": "41000" },
+      body: {
+        type: "https://api.criptonlabs.com/errors/rate-limited.md",
+        title: "Too Many Requests",
+        status: 429,
+        detail: "Daily credit summary reads of this wallet are spent.",
+        instance: "/v1/pro/credits/summary",
+      },
+    });
+    const client = await connect(kit);
+    await expectListed(client, "xrpl_credits_summary");
+
+    const result = await client.callTool({ name: "xrpl_credits_summary", arguments: {} });
+
+    expect(result.isError).toBe(true);
+    expect(resultJson(result)).toMatchObject({ code: "rate-limited", retryAfterSeconds: 41000 });
   });
 });

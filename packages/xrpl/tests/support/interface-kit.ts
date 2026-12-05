@@ -45,6 +45,11 @@ export const TOOL_NAMES = [
   "xrpl_metrics_fx_basis",
   "xrpl_metrics_arbitrage",
   "xrpl_metrics_liquidity_stress",
+  "xrpl_metrics_network",
+  "xrpl_metrics_network_history",
+  "xrpl_metrics_amm_flow",
+  "xrpl_metrics_book_trend",
+  "xrpl_credits_summary",
 ].sort();
 
 export function readiness(overrides: Record<string, unknown> = {}): object {

@@ -1,9 +1,11 @@
-// Zod response schemas per OpenAPI path (snapshot 0.27.0), typed against the generated api-types
-// (kit-api-sync-0-27 design D1, D2).
+// Zod response schemas per OpenAPI path (snapshot 0.35.0), typed against the generated api-types
+// (kit-api-sync-0-27 design D1, D2; kit-sync-035 design D2).
 import { codeList } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type {
   FeeReadinessResponse,
+  MetricsFeeRegimeResponse,
+  MetricsStablecoinSupplyResponse,
   SlotLatestResponse,
   SolanaAddressKindResponse,
   SolanaHealthHistoryResponse,
@@ -13,6 +15,7 @@ import type {
   SolanaTokenResponse,
   SolanaX402PreflightResponse,
   TokenHygieneResponse,
+  TransactionExpiryResponse,
   TransferReadinessResponse,
 } from "../../domain/api-types.js";
 
@@ -28,6 +31,9 @@ export const SOLANA_ROUTE_PATHS = [
   "/v1/solana/account/{address}/fee-readiness",
   "/v1/solana/account/{address}/token-hygiene",
   "/v1/solana/x402/preflight",
+  "/v1/solana/transaction/expiry",
+  "/v1/solana/metrics/fee-regime",
+  "/v1/solana/metrics/stablecoin-supply",
 ] as const;
 
 export type SolanaRoutePath = (typeof SOLANA_ROUTE_PATHS)[number];
@@ -335,6 +341,36 @@ const x402PreflightSchema = z.object({
   meta: metaNullableSlot,
 }) satisfies z.ZodType<SolanaX402PreflightResponse>;
 
+const transactionExpirySchema = z.object({
+  signature: str,
+  blockhash: str,
+  last_valid_block_height: int.nullable(),
+  blockhash_valid: z.boolean(),
+  verdict: codeList(["landed", "failed", "wait", "re_sign"]),
+  meta,
+}) satisfies z.ZodType<TransactionExpiryResponse>;
+
+const metricsFeeRegimeSchema = z.object({
+  nonvote_tps_zscore: strNull,
+  slot_rate_zscore: strNull,
+  load_regime: codeList(["normal", "elevated", "spike"]).nullable(),
+  slot_rate_regime: codeList(["normal", "slow", "stalling"]).nullable(),
+  fee_regime: codeList(["normal", "elevated", "spike"]).nullable(),
+  coverage: z
+    .array(z.object({ figure: codeList(["nonvote_tps", "slot_rate"]), points: int, gaps: int }))
+    .nullable(),
+  reasons: z.array(codeList(["warming_up", "baseline_unavailable", "sample_unavailable"])),
+  meta: metaNullableSlot,
+}) satisfies z.ZodType<MetricsFeeRegimeResponse>;
+
+const metricsStablecoinSupplySchema = z.object({
+  mint: str,
+  net_change: z.object({ value: strNull, value_atomic: str }).nullable(),
+  window_range: z.object({ from_time: str, to_time: str, seconds: int }).nullable(),
+  reasons: z.array(codeList(["warming_up", "gap", "ui_amount_scaled"])),
+  meta,
+}) satisfies z.ZodType<MetricsStablecoinSupplyResponse>;
+
 /** Response schema of each Solana route, keyed by its OpenAPI path. */
 export const RESPONSE_SCHEMAS = {
   "/v1/solana/slot/latest": slotLatestSchema,
@@ -348,4 +384,7 @@ export const RESPONSE_SCHEMAS = {
   "/v1/solana/account/{address}/fee-readiness": feeReadinessSchema,
   "/v1/solana/account/{address}/token-hygiene": tokenHygieneSchema,
   "/v1/solana/x402/preflight": x402PreflightSchema,
+  "/v1/solana/transaction/expiry": transactionExpirySchema,
+  "/v1/solana/metrics/fee-regime": metricsFeeRegimeSchema,
+  "/v1/solana/metrics/stablecoin-supply": metricsStablecoinSupplySchema,
 } satisfies Record<SolanaRoutePath, z.ZodType>;

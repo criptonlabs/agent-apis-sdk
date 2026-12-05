@@ -13,6 +13,12 @@ import {
   type PaymentSubmitLimits,
   type XrplSubmission,
 } from "../../domain/submission.js";
+import {
+  BOOK_FIGURES,
+  METRIC_WINDOWS,
+  NETWORK_HISTORY_WINDOWS,
+  TREND_WINDOWS,
+} from "../../domain/validation.js";
 import { LINES_LIMIT, OFFERS_LIMIT, TX_LIMIT } from "../../infrastructure/http/xrpl-client.js";
 
 const ANNOTATIONS = {
@@ -141,6 +147,12 @@ function submitTool(kit: XrplAgentKit): ToolDefinition<unknown, unknown>[] {
 
 const empty = z.object({});
 const RUNS_ON_REQUEST = "Runs only when called: the kit never calls it on its own.";
+
+const windowOf = <const W extends readonly [string, ...string[]]>(windows: W, what: string) =>
+  z
+    .enum(windows)
+    .optional()
+    .describe(`Window ${what}, one of ${windows.join(", ")}; omit it for the API default.`);
 
 export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unknown>[] {
   const { data } = kit;
@@ -452,14 +464,58 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
       async (i) => unwrap(await data.metricsLiquidityStress(i)),
     ),
     define(
+      "xrpl_metrics_network",
+      "Whether the XRP Ledger is under unusual fee pressure now, to decide whether to wait or accept fee escalation before a fee-sensitive submission, and how much XRP the ledger is destroying. Carried by fee.escalated, fee.open_ledger_fee_multiplier, fee.queue_fill_ratio, fee.ledger_fill_ratio, fee_regime, burn.burned_xrp and burn.burned_xrp_per_hour (burn.close_time_error_ratio is their precision), baseline and reasons; the regime and reasons are the API's, passed through unchanged. It gives no fee to set on a transaction: xrpl_fee does. Read-only.",
+      z.object({ window: windowOf(METRIC_WINDOWS, "the figures cover") }),
+      async (i) => unwrap(await data.metricsNetwork(strip(i))),
+    ),
+    define(
+      "xrpl_metrics_network_history",
+      "On which days XRP Ledger fees escalated and how much XRP was burned per day, for cost planning and timing. Carried by day_columns, which name the cells of each row, and days (burned_xrp, escalated_slot_ratio, coverage points and per-day reasons), as the API sends them. Not for live signals: xrpl_metrics_network gives them. Read-only.",
+      z.object({ window: windowOf(NETWORK_HISTORY_WINDOWS, "the daily rows cover") }),
+      async (i) => unwrap(await data.metricsNetworkHistory(strip(i))),
+    ),
+    define(
+      "xrpl_metrics_amm_flow",
+      "Liquidity flows and LP yield of an AMM pool over a window, to decide whether to provide, keep or withdraw liquidity, and whether the pool is being drained. Carried by flows (liquidity against trades), yield.lp_vs_hold_pct, yield.impermanent_loss_pct, yield.lp_token_growth_pct, drain.band, reserves, lp_supply and trading_fee_pct; the band is the API's, passed through unchanged, and every band is a result, never an error. Not for the current reserves or price (xrpl_amm) or the cost of a trade (xrpl_slippage). Read-only.",
+      z.object({
+        a: asset("First asset of the pool"),
+        b: asset("Second asset of the pool"),
+        window: windowOf(METRIC_WINDOWS, "the flows cover"),
+      }),
+      async (i) => unwrap(await data.metricsAmmFlow(strip(i))),
+    ),
+    define(
+      "xrpl_metrics_book_trend",
+      "Spread and depth of a pair's order book by UTC hour over a window, to decide when to trade it: the hours with a tighter spread and a deeper book. Carried by bucket_columns and buckets, profile_columns and hourly_profile, and reasons (not_tracked when the API does not track the pair), as the API sends them. Not for the book now: xrpl_orderbook gives it. Read-only.",
+      z.object({
+        base: asset("Base asset of the pair"),
+        quote: asset("Quote asset of the pair"),
+        window: windowOf(TREND_WINDOWS, "the trend covers"),
+        figures: z
+          .array(z.enum(BOOK_FIGURES))
+          .optional()
+          .describe(
+            `Figures to return: distinct names from ${BOOK_FIGURES.join(", ")}; omit it for the API default.`,
+          ),
+      }),
+      async (i) => unwrap(await data.metricsBookTrend(strip(i))),
+    ),
+    define(
       "xrpl_credits_status",
-      "Prepaid credit status of this process: whether a credit token is configured, the last known balance per denomination (null before any credit-paid response) and the amount spent on top-ups. Sends no request and never returns the token. Read-only.",
+      "Prepaid credit status of this process: whether a credit token is configured, the last known balance per denomination (null before any credit-paid response or credit summary) and the amount spent on top-ups. Sends no request and never returns the token. Read-only.",
       empty,
       async () => ({
         hasToken: kit.credits.hasToken(),
         balance: kit.credits.lastKnownBalance(),
         topupSpent: kit.credits.topupSpent(),
       }),
+    ),
+    define(
+      "xrpl_credits_summary",
+      "Prepaid credit summary of the configured credit token, to decide whether and when to top up. Carried by pockets (units left per denomination), lots (each with its expires_at and lot_state), usage (units and calls per day and route), usage_truncated and usage_complete_from; units are consumption units, not money amounts. The read is free and needs the credit token (CRIPTON_CREDITS_TOKEN); it has a small daily read quota per wallet; when spent, rate-limited until 00:00 UTC. Never pays and never returns the token; xrpl_credits_status gives the last known balance without a request. Read-only.",
+      empty,
+      async () => unwrap(await kit.credits.summary()),
     ),
     ...submitTool(kit),
   ];

@@ -394,6 +394,56 @@ export function xrplCommands(
       },
     },
     {
+      name: "metrics-network",
+      description: "Fee pressure and XRP burn of the ledger (no fee to set; see fee): [--window]",
+      options: { window: str },
+      async run(args, env) {
+        const query = withoutUndefined<
+          NonNullable<Parameters<XrplAgentKit["data"]["metricsNetwork"]>[0]>
+        >({ window: optionText(args, "window") });
+        return (await kitFactory(env).data.metricsNetwork(query)).data;
+      },
+    },
+    {
+      name: "metrics-network-history",
+      description: "Daily fee escalation and XRP burn of the ledger: [--window]",
+      options: { window: str },
+      async run(args, env) {
+        const query = withoutUndefined<
+          NonNullable<Parameters<XrplAgentKit["data"]["metricsNetworkHistory"]>[0]>
+        >({ window: optionText(args, "window") });
+        return (await kitFactory(env).data.metricsNetworkHistory(query)).data;
+      },
+    },
+    {
+      name: "metrics-amm-flow",
+      description: "Liquidity flows, LP yield and drain band of an AMM pool: --a --b [--window]",
+      options: { a: str, b: str, window: str },
+      async run(args, env) {
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["metricsAmmFlow"]>[0]>({
+          a: required(args, "a"),
+          b: required(args, "b"),
+          window: optionText(args, "window"),
+        });
+        return (await kitFactory(env).data.metricsAmmFlow(query)).data;
+      },
+    },
+    {
+      name: "metrics-book-trend",
+      description:
+        "Spread and depth of a pair's order book by UTC hour: --base --quote [--window --figures <name[,name...]>]",
+      options: { base: str, quote: str, window: str, figures: str },
+      async run(args, env) {
+        const query = withoutUndefined<Parameters<XrplAgentKit["data"]["metricsBookTrend"]>[0]>({
+          base: required(args, "base"),
+          quote: required(args, "quote"),
+          window: optionText(args, "window"),
+          figures: optionText(args, "figures")?.split(","),
+        });
+        return (await kitFactory(env).data.metricsBookTrend(query)).data;
+      },
+    },
+    {
       name: "topup",
       description: "Buy a prepaid credit bundle: topup <bundle> --max <amount>",
       help: TOPUP_HELP,
@@ -430,6 +480,14 @@ export function xrplCommands(
           balance: credits.lastKnownBalance(),
           topupSpent: credits.topupSpent(),
         };
+      },
+    },
+    {
+      name: "credits-summary",
+      description:
+        "Credit summary of CRIPTON_CREDITS_TOKEN: units left, lots and recent use (free; a small daily read quota per wallet; when spent, rate-limited until 00:00 UTC; never pays)",
+      async run(_args, env) {
+        return (await kitFactory(env).credits.summary()).data;
       },
     },
     ...submitCommand(kitFactory, options.submit === true),

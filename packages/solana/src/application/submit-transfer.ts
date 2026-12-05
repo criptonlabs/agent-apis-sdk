@@ -192,6 +192,7 @@ async function signTransfer(
       intent,
       readiness: built.readiness,
       signature,
+      blockhash: lifetime.blockhash,
       lastValidBlockHeight: lifetime.lastValidBlockHeight,
     };
   } catch (error) {

@@ -2,6 +2,7 @@ import { assertDecimal, type ApiClient, type CallOptions } from "@criptonlabs/ag
 import type { XrplDataPort } from "../../application/ports.js";
 import { parseAsset, parseCurrencyCode } from "../../domain/asset.js";
 import {
+  assertBookFigures,
   assertBoolean,
   assertClassicAddress,
   assertCredentials,
@@ -11,8 +12,11 @@ import {
   assertHistoryWindow,
   assertLedgerSequence,
   assertLimit,
+  assertMetricWindow,
   assertMptIssuanceId,
+  assertNetworkHistoryWindow,
   assertSide,
+  assertTrendWindow,
   assertTxHash,
 } from "../../domain/validation.js";
 import { PATHS_TIMEOUT_MS } from "../descriptor.js";
@@ -319,5 +323,46 @@ export function createXrplDataClient(
         schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/liquidity-stress"],
         ...call(options),
       }),
+    metricsNetwork: async (q, options) => {
+      const window = opt(q?.window, (w) => assertMetricWindow("window", w));
+      return api.request({
+        route: "metrics/network",
+        query: { window },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/network"],
+        ...call(options),
+      });
+    },
+    metricsNetworkHistory: async (q, options) => {
+      const window = opt(q?.window, (w) => assertNetworkHistoryWindow("window", w));
+      return api.request({
+        route: "metrics/network-history",
+        query: { window },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/network-history"],
+        ...call(options),
+      });
+    },
+    metricsAmmFlow: async (q, options) => {
+      const a = asset("a", q.a);
+      const b = asset("b", q.b);
+      const window = opt(q.window, (w) => assertMetricWindow("window", w));
+      return api.request({
+        route: "metrics/amm-flow",
+        query: { a, b, window },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/amm-flow"],
+        ...call(options),
+      });
+    },
+    metricsBookTrend: async (q, options) => {
+      const base = asset("base", q.base);
+      const quote = asset("quote", q.quote);
+      const window = opt(q.window, (w) => assertTrendWindow("window", w));
+      const figures = opt(q.figures, (f) => assertBookFigures("figures", f));
+      return api.request({
+        route: "metrics/book-trend",
+        query: { base, quote, window, figures },
+        schema: RESPONSE_SCHEMAS["/v1/xrpl/metrics/book-trend"],
+        ...call(options),
+      });
+    },
   };
 }

@@ -1,4 +1,4 @@
-// Generated from the API OpenAPI document 0.27.0 (tests/fixtures/openapi.json): one type per 200 body
+// Generated from the API OpenAPI document 0.35.0 (tests/fixtures/openapi.json): one type per 200 body
 // of /v1/solana/*, with the API's names, JSON types and nullability (kit-api-sync-0-27 design D1).
 // Code-list fields are open: a known code or any other string (kit-api-sync design D3, D2 of 0-27).
 // Refresh together with tests/fixtures/openapi.json.
@@ -295,4 +295,36 @@ export type SolanaX402PreflightResponse = {
   warnings: string[];
   readiness: TransferReadinessFields;
   meta: SolanaMeta;
+};
+
+export type TransactionExpiryResponse = {
+  signature: string;
+  blockhash: string;
+  last_valid_block_height: number | null;
+  blockhash_valid: boolean;
+  verdict: "landed" | "failed" | "wait" | "re_sign" | (string & {});
+  meta: SolanaMeta & { slot: number };
+};
+
+export type MetricsFeeRegimeResponse = {
+  nonvote_tps_zscore: string | null;
+  slot_rate_zscore: string | null;
+  load_regime: "normal" | "elevated" | "spike" | (string & {}) | null;
+  slot_rate_regime: "normal" | "slow" | "stalling" | (string & {}) | null;
+  fee_regime: "normal" | "elevated" | "spike" | (string & {}) | null;
+  coverage: Array<{
+    figure: "nonvote_tps" | "slot_rate" | (string & {});
+    points: number;
+    gaps: number;
+  }> | null;
+  reasons: Array<"warming_up" | "baseline_unavailable" | "sample_unavailable" | (string & {})>;
+  meta: SolanaMeta;
+};
+
+export type MetricsStablecoinSupplyResponse = {
+  mint: string;
+  net_change: { value: string | null; value_atomic: string } | null;
+  window_range: { from_time: string; to_time: string; seconds: number } | null;
+  reasons: Array<"warming_up" | "gap" | "ui_amount_scaled" | (string & {})>;
+  meta: SolanaMeta & { slot: number };
 };

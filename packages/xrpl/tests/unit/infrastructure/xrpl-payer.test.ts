@@ -7,6 +7,7 @@ import {
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Wallet } from "xrpl";
 import { z } from "zod";
+import recorded from "../../../../core/tests/fixtures/challenge-slippage-three-facilitators.json" with { type: "json" };
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
 import { challenge, paid, problem } from "../../../../core/tests/support/x402-fixtures.js";
 import { createXrplAgentKit } from "../../../src/index.js";
@@ -88,6 +89,45 @@ describe("createXrplPayer", () => {
     const solana: PaymentOption = { ...wanted, network: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp" };
 
     expect(payer.selectOption([solana, wanted])).toBe(wanted);
+  });
+});
+
+interface RecordedChallenge {
+  resource: unknown;
+  accepts: PaymentOption[];
+  extensions: Record<string, unknown>;
+}
+
+/** The recorded `/v1/pro/xrpl/slippage` challenge, decoded from its `PAYMENT-REQUIRED` as the core does. */
+function recordedChallenge(): RecordedChallenge {
+  const header = recorded.headers["payment-required"];
+  return JSON.parse(Buffer.from(header, "base64").toString("utf8"));
+}
+
+describe("XRPL payment payload", () => {
+  it("XRPL payment keeps the challenge extensions", async () => {
+    const required = recordedChallenge();
+    const rlusd = required.accepts.at(-1) as PaymentOption;
+    const payer = createXrplPayer({
+      seed: Wallet.generate().seed as string,
+      network: "mainnet",
+      clientFactory: createFakeXrplClientFactory().factory,
+    });
+    const option = payer.selectOption(required.accepts);
+    expect(option).toBe(rlusd);
+
+    const headers = await payer.createPaymentHeaders(required, option as PaymentOption);
+
+    const signature = headers["PAYMENT-SIGNATURE"] as string;
+    const payload = JSON.parse(Buffer.from(signature, "base64").toString("utf8"));
+    expect(Object.keys(required.extensions)).toEqual([
+      "bazaar",
+      "com.criptonlabs/prepaid-credits",
+      "sign-in-with-x",
+    ]);
+    expect(payload.extensions).toEqual(required.extensions);
+    expect(payload.resource).toEqual(required.resource);
+    expect(payload.accepted).toEqual(rlusd);
   });
 });
 

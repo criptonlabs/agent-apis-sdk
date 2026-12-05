@@ -1,5 +1,5 @@
-// Zod response schemas per OpenAPI path (snapshot 0.27.0), typed against the generated api-types
-// (kit-api-sync-0-27 design D1, D2).
+// Zod response schemas per OpenAPI path (snapshot 0.35.0), typed against the generated api-types
+// (kit-api-sync-0-27 design D1, D2; kit-sync-035 design D2).
 import { codeList } from "@criptonlabs/agent-apis-core";
 import { z } from "zod";
 import type {
@@ -15,9 +15,13 @@ import type {
   HealthHistoryResponse,
   HealthResponse,
   LedgerLatestResponse,
+  MetricsAmmFlowResponse,
   MetricsArbitrageResponse,
+  MetricsBookTrendResponse,
   MetricsFxBasisResponse,
   MetricsLiquidityStressResponse,
+  MetricsNetworkHistoryResponse,
+  MetricsNetworkResponse,
   MetricsPegResponse,
   MetricsPressureResponse,
   MptResponse,
@@ -60,6 +64,10 @@ export const XRPL_ROUTE_PATHS = [
   "/v1/xrpl/metrics/fx-basis",
   "/v1/xrpl/metrics/arbitrage",
   "/v1/xrpl/metrics/liquidity-stress",
+  "/v1/xrpl/metrics/network",
+  "/v1/xrpl/metrics/network-history",
+  "/v1/xrpl/metrics/amm-flow",
+  "/v1/xrpl/metrics/book-trend",
 ] as const;
 
 export type XrplRoutePath = (typeof XRPL_ROUTE_PATHS)[number];
@@ -757,32 +765,41 @@ const accountCommitmentsSchema = z.object({
   meta,
 }) satisfies z.ZodType<AccountCommitmentsResponse>;
 
-// The 7-day baseline shared by the pressure, peg and liquidity stress metrics.
-const baseline = z
-  .object({
-    window: codeList(["7d"]),
-    figures: z.array(
-      z.object({
-        figure: codeList([
-          "spread_bps",
-          "depth_bid_10",
-          "depth_ask_10",
-          "depth_bid_50",
-          "depth_ask_50",
-          "depth_bid_100",
-          "depth_ask_100",
-        ]),
-        points: int,
-        gaps: int,
-        median: strNull,
-        mean: strNull,
-        stddev: strNull,
-        live: strNull,
-        zscore: strNull,
-      }),
-    ),
-  })
-  .nullable();
+const BOOK_FIGURES = [
+  "spread_bps",
+  "depth_bid_10",
+  "depth_ask_10",
+  "depth_bid_50",
+  "depth_ask_50",
+  "depth_bid_100",
+  "depth_ask_100",
+] as const;
+
+// The 7-day baseline of a metric over its own figure list: the book figures serve the pressure, peg
+// and liquidity stress metrics, the network metric and AMM flow list theirs.
+function baselineOf<const Figures extends readonly [string, ...string[]]>(figures: Figures) {
+  return z
+    .object({
+      window: codeList(["7d"]),
+      figures: z.array(
+        z.object({
+          figure: codeList(figures),
+          points: int,
+          gaps: int,
+          median: strNull,
+          mean: strNull,
+          stddev: strNull,
+          live: strNull,
+          zscore: strNull,
+          robust_zscore: strNull,
+          truncated_points: intNull,
+        }),
+      ),
+    })
+    .nullable();
+}
+
+const baseline = baselineOf(BOOK_FIGURES);
 
 const priceRoute = z.object({
   route: codeList(["clob_direct", "amm_direct", "via_xrp"]),
@@ -842,6 +859,18 @@ const metricsPegSchema = z.object({
   depth_at_peg_50: strNull,
   reference_rate: referenceRate,
   baseline,
+  time_in_band: z.exactOptional(
+    z
+      .object({
+        window: codeList(["7d"]),
+        points: int,
+        gaps: int,
+        on_peg_ratio: str,
+        drifting_ratio: str,
+        off_peg_ratio: str,
+      })
+      .nullable(),
+  ),
   reasons: z.array(codeList(["warming_up", "not_tracked", "baseline_unavailable"])),
   meta,
 }) satisfies z.ZodType<MetricsPegResponse>;
@@ -935,6 +964,135 @@ const metricsLiquidityStressSchema = z.object({
   meta,
 }) satisfies z.ZodType<MetricsLiquidityStressResponse>;
 
+const windowRange = z.object({
+  from_ledger: int,
+  to_ledger: int,
+  from_close_time: str,
+  to_close_time: str,
+  seconds: int,
+});
+
+const metricsNetworkSchema = z.object({
+  window_range: windowRange.nullable(),
+  burn: z
+    .object({
+      total_coins_start_xrp: str,
+      total_coins_end_xrp: str,
+      burned_xrp: str,
+      burned_xrp_per_hour: strNull,
+      close_time_error_ratio: strNull,
+    })
+    .nullable(),
+  fee: z.object({
+    open_ledger_fee_drops: str,
+    current_ledger_size: int,
+    expected_ledger_size: int,
+    ledger_fill_ratio: strNull,
+    queue_size: int,
+    escalated: bool,
+    open_ledger_fee_multiplier: str,
+    queue_fill_ratio: strNull,
+  }),
+  fee_regime: codeList(["normal", "elevated", "spike"]).nullable(),
+  baseline: baselineOf(["open_ledger_fee_drops", "ledger_fill_ratio"]),
+  reasons: z.array(
+    codeList(["beyond_history", "close_time_no_consensus", "warming_up", "baseline_unavailable"]),
+  ),
+  meta,
+}) satisfies z.ZodType<MetricsNetworkResponse>;
+
+// A row is a list of cells of the OpenAPI item union; `day_columns` names them, so the kit neither
+// names nor reorders them.
+const metricsNetworkHistorySchema = z.object({
+  window: codeList(["30d", "1y"]),
+  day_columns: z.array(str),
+  days: z.array(
+    z.array(
+      z.union([
+        str,
+        int,
+        z.null(),
+        z.array(codeList(["warming_up", "beyond_raw_retention", "gap"])),
+      ]),
+    ),
+  ),
+  reasons: z.array(codeList(["warming_up"])),
+  meta,
+}) satisfies z.ZodType<MetricsNetworkHistoryResponse>;
+
+const ammFlowReserve = z.object({
+  start: strNull,
+  now: str,
+  change: strNull,
+  per_lp_token_change_pct: strNull,
+});
+const ammFlowAmounts = z.object({ liquidity: str, trades: str });
+
+const metricsAmmFlowSchema = z.object({
+  asset_a: str,
+  asset_a_currency_ascii: currencyAscii,
+  asset_b: str,
+  asset_b_currency_ascii: currencyAscii,
+  window_range: windowRange.nullable(),
+  now_ledger: int,
+  reserves: z.object({ a: ammFlowReserve, b: ammFlowReserve }),
+  lp_supply: z.object({
+    currency: str,
+    currency_ascii: strNull,
+    start: strNull,
+    now: str,
+    change: strNull,
+    change_pct: strNull,
+  }),
+  flows: z.object({ a: ammFlowAmounts, b: ammFlowAmounts }).nullable(),
+  trading_fee_pct: str,
+  start_trading_fee_pct: strNull,
+  drain: z
+    .object({
+      lp_supply_change_1h_pct: str,
+      band: codeList(["normal", "draining", "severe"]),
+      window_range: windowRange,
+    })
+    .nullable(),
+  baseline: baselineOf(["reserve_a", "reserve_b", "lp_supply", "trading_fee_pct"]),
+  yield: z.object({
+    lp_token_growth_pct: strNull,
+    lp_token_growth_annualized_pct: strNull,
+    impermanent_loss_pct: strNull,
+    lp_vs_hold_pct: strNull,
+    close_time_error_ratio: strNull,
+  }),
+  reasons: z.array(
+    codeList([
+      "beyond_history",
+      "no_pool_at_window_start",
+      "close_time_no_consensus",
+      "annualization_window_too_short",
+      "warming_up",
+      "not_tracked",
+      "baseline_unavailable",
+    ]),
+  ),
+  meta,
+}) satisfies z.ZodType<MetricsAmmFlowResponse>;
+
+const bookTrendRows = z.array(z.array(z.union([str, int, z.null()]))).nullable();
+
+const metricsBookTrendSchema = z.object({
+  base: str,
+  base_currency_ascii: currencyAscii,
+  quote: str,
+  quote_currency_ascii: currencyAscii,
+  window: codeList(["7d", "30d", "1y"]),
+  figures: z.array(codeList(BOOK_FIGURES)),
+  bucket_columns: z.array(str),
+  buckets: bookTrendRows,
+  profile_columns: z.array(str),
+  hourly_profile: bookTrendRows,
+  reasons: z.array(codeList(["not_tracked", "warming_up"])),
+  meta,
+}) satisfies z.ZodType<MetricsBookTrendResponse>;
+
 /** Response schema of each XRPL route, keyed by its OpenAPI path. */
 export const RESPONSE_SCHEMAS = {
   "/v1/xrpl/fee": feeSchema,
@@ -964,4 +1122,8 @@ export const RESPONSE_SCHEMAS = {
   "/v1/xrpl/metrics/fx-basis": metricsFxBasisSchema,
   "/v1/xrpl/metrics/arbitrage": metricsArbitrageSchema,
   "/v1/xrpl/metrics/liquidity-stress": metricsLiquidityStressSchema,
+  "/v1/xrpl/metrics/network": metricsNetworkSchema,
+  "/v1/xrpl/metrics/network-history": metricsNetworkHistorySchema,
+  "/v1/xrpl/metrics/amm-flow": metricsAmmFlowSchema,
+  "/v1/xrpl/metrics/book-trend": metricsBookTrendSchema,
 } satisfies Record<XrplRoutePath, z.ZodType>;

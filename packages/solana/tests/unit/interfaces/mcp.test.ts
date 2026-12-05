@@ -2,20 +2,26 @@ import type { McpServerLike } from "@criptonlabs/agent-apis-core/mcp";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
+  SOLANA_DEVNET,
   expectTokenAbsent,
   creditToken,
   loadFixture,
+  siwxChallenge,
   type ResponseFixture,
 } from "../../../../core/tests/support/credit-fixtures.js";
+import { FakeClock } from "../../../../core/tests/support/fake-clock.js";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
 import { challenge } from "../../../../core/tests/support/x402-fixtures.js";
 import pkg from "../../../package.json" with { type: "json" };
 import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { createSolanaMcpServer, solanaMcpOptions } from "../../../src/interfaces/mcp/server.js";
+import creditSummary from "../../../../core/tests/fixtures/credit-summary.json" with { type: "json" };
 import unknownReadiness from "../../fixtures/derived/transfer-readiness-unknown.json" with { type: "json" };
 import feeReadiness from "../../fixtures/responses/fee-readiness.json" with { type: "json" };
+import metricsFeeRegime from "../../fixtures/responses/metrics-fee-regime.json" with { type: "json" };
 import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
+import transactionExpiry from "../../fixtures/responses/transaction-expiry.json" with { type: "json" };
 import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import { eurOneCreated, eurOneDevnetChallenge } from "../../support/eur-one-topup.js";
 import { startFakeSolanaRpc, type FakeSolanaRpc } from "../../support/fake-solana-rpc.js";
@@ -140,12 +146,13 @@ function routeFake(bodies: Record<string, object>): FakeTransport {
 }
 
 /** Lists the tools and asserts `name` is among them before the scenario calls it. */
-async function expectListed(client: Client, name: string): Promise<void> {
+async function expectListed(client: Client, name: string) {
   const { tools } = await client.listTools();
   expect(
     tools.map((t) => t.name),
     `${name} is listed`,
   ).toContain(name);
+  return tools;
 }
 
 /** The MCP call of `solana_submit_transfer` from `source` to the shared destination. */
@@ -620,5 +627,128 @@ describe("Solana MCP server", () => {
       name: "criptonlabs-agent-apis-solana",
       version: pkg.version,
     });
+  });
+});
+
+const EXPIRY_BLOCKHASH = "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV";
+const EXPIRY_HEIGHT = 444222848;
+
+describe("Solana MCP tools of the API 0.35 routes", () => {
+  it("Transaction expiry tool", async () => {
+    const waiting = { ...transactionExpiry, verdict: "wait", blockhash_valid: true };
+    const fake = routeFake({ "/v1/solana/transaction/expiry": waiting });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_transaction_expiry");
+
+    const result = await client.callTool({
+      name: "solana_transaction_expiry",
+      arguments: {
+        signature: VERIFY_SIGNATURE,
+        blockhash: EXPIRY_BLOCKHASH,
+        lastValidBlockHeight: EXPIRY_HEIGHT,
+      },
+    });
+
+    expect(result.isError, "a wait verdict is not an error").not.toBe(true);
+    expect(fake.requests).toHaveLength(1);
+    expect(lastQuery(fake), "the request carries the three query parameters").toEqual({
+      signature: VERIFY_SIGNATURE,
+      blockhash: EXPIRY_BLOCKHASH,
+      last_valid_block_height: String(EXPIRY_HEIGHT),
+    });
+    expect(firstJson(result)).toMatchObject({ verdict: "wait" });
+  });
+
+  it("Load spike is a result, not an error", async () => {
+    const spike = { ...metricsFeeRegime, load_regime: "spike", fee_regime: "spike" };
+    const fake = routeFake({ "/v1/solana/metrics/fee-regime": spike });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_metrics_fee_regime");
+
+    const result = await client.callTool({ name: "solana_metrics_fee_regime", arguments: {} });
+
+    expect(result.isError, "a spike is not an error").not.toBe(true);
+    expect(firstJson(result)).toMatchObject({ load_regime: "spike", fee_regime: "spike" });
+  });
+
+  it("Blockhash of the wrong length through MCP", async () => {
+    const fake = routeFake({ "/v1/solana/transaction/expiry": transactionExpiry });
+    const client = await connect(kitOver(fake));
+    await expectListed(client, "solana_transaction_expiry");
+
+    const result = await client.callTool({
+      name: "solana_transaction_expiry",
+      arguments: { signature: VERIFY_SIGNATURE, blockhash: VERIFY_SIGNATURE },
+    });
+
+    expect(result.isError).toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      code: "invalid-input",
+      details: { field: "blockhash" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
+  });
+
+  it("Fee regime tool gives no fee value", async () => {
+    const client = await connect(kitOver(solanaFake()));
+    const tools = await expectListed(client, "solana_metrics_fee_regime");
+    const description =
+      tools.find((t) => t.name === "solana_metrics_fee_regime")?.description ?? "";
+
+    expect(description, "the description names solana_fee_readiness").toContain(
+      "solana_fee_readiness",
+    );
+    expect(description, "the description says the tool returns no fee value").toMatch(
+      /\b(?:not|no|never)\b[^.]*\bfee\b/i,
+    );
+  });
+});
+
+describe("Solana MCP credit summary tool", () => {
+  /** The recorded credits-only challenge (`accepts` `[]`), bound to the summary and listing devnet. */
+  const summaryChallenge = () =>
+    siwxChallenge("challenge-fee-credits-only", {
+      url: "https://api.criptonlabs.com/v1/pro/credits/summary",
+      chainIds: [SOLANA_DEVNET],
+    });
+
+  it("Solana credit summary tool with a SIWX proof", async () => {
+    const fake = new FakeTransport()
+      .respond(summaryChallenge())
+      .respond({ status: 200, headers: {}, body: creditSummary });
+    const kit = createSolanaAgentKit({
+      transport: fake.transport,
+      clock: new FakeClock(),
+      wallet: { key: throwawayKey().base58, network: "devnet", rpcUrl: rpc.url },
+    });
+    const client = await connect(kit);
+    await expectListed(client, "solana_credits_summary");
+
+    const result = await client.callTool({ name: "solana_credits_summary", arguments: {} });
+
+    expect(result.isError).not.toBe(true);
+    const json = firstJson(result);
+    for (const member of ["pockets", "lots", "usage"]) {
+      expect(json, `the result carries ${member}`).toHaveProperty(member);
+    }
+    expect(fake.requests).toHaveLength(2);
+    const retry = fake.requests[1]?.headers ?? {};
+    expect(retry["sign-in-with-x"], "the retry carried SIGN-IN-WITH-X").toBeDefined();
+    expect(retry, "the retry carried no PAYMENT-SIGNATURE").not.toHaveProperty("payment-signature");
+  });
+
+  it("Solana credit summary tool without credentials", async () => {
+    const fake = new FakeTransport();
+    const client = await connect(createSolanaAgentKit({ transport: fake.transport }));
+    await expectListed(client, "solana_credits_summary");
+
+    const result = await client.callTool({ name: "solana_credits_summary", arguments: {} });
+
+    expect(result.isError).toBe(true);
+    expect(firstJson(result)).toMatchObject({
+      code: "invalid-input",
+      details: { field: "credentials" },
+    });
+    expect(fake.requests, "no HTTP request is sent").toHaveLength(0);
   });
 });

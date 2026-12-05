@@ -1,12 +1,13 @@
 // Local API stack for the SDK testnet/devnet e2e suites (design D15 of change `kit-api-sync` and D11 of change `kit-api-sync-0-27`).
 // The API repository (`API_ROOT`) is read only: this script runs `git archive` (and the
 // read-only `rev-parse`) on it and reads its four env files; it never edits, installs or starts
-// anything inside it. The export of the API's `origin/main` (`6e7b009f`, the released API 0.32.0, the version production
-// serves) lives in the SDK's gitignored `.e2e-api/6e7b009f/`, together with the generated test
+// anything inside it. The export of the API revision `d3f7b5fd` (the released API 0.35.0, the contract of the SDK's
+// OpenAPI snapshot) lives in the SDK's gitignored `.e2e-api/d3f7b5fd/`, together with the generated test
 // secrets. The revision moved from `8bbad8ca` (API 0.27.0) for the post-reset XRPL testnet pool
 // (`honeycluster-testnet` disabled; design OQ9 of change `kit-endpoint-audit`), then from
-// `2dedaba0` (API 0.28.0) on 2026-11-30 to match production (design D2 amendment of the same change). No env value, seed
-// or key is ever printed or written elsewhere.
+// `2dedaba0` (API 0.28.0) on 2026-11-30 to match production (design D2 amendment of the same change), then from
+// `6e7b009f` (API 0.32.0) on 2026-12-05 for the API 0.35 routes and the credit summary (design D13 of change
+// `kit-sync-035`). No env value, seed or key is ever printed or written elsewhere.
 // `start` passes `--test-scheduled` to every `wrangler dev`, since the local stack never fires cron
 // triggers by itself; `run` fires the billing Worker's ECB trigger once (the ledger values USD
 // amounts with the latest ECB rate) and then the gateway's two-minute health cron once (without it
@@ -21,7 +22,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { parseEnv } from "node:util";
 
-const REV = "6e7b009f";
+const REV = "d3f7b5fd";
 const PNPM_VERSION = "11.28.4";
 const GATEWAY_PORT = 8787;
 const GATEWAY = `http://localhost:${GATEWAY_PORT}`;

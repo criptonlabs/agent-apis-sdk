@@ -1,5 +1,6 @@
 import type { PaymentOption } from "@criptonlabs/agent-apis-core";
 import { describe, expect, it } from "vite-plus/test";
+import recorded from "../../../../core/tests/fixtures/challenge-slippage-three-facilitators.json" with { type: "json" };
 import { selectRlusdOption } from "../../../src/domain/rlusd-option.js";
 
 const RLUSD_HEX = "524C555344000000000000000000000000000000";
@@ -30,6 +31,12 @@ const solanaOption: PaymentOption = {
   extra: { feePayer: "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4" },
 };
 
+/** The `accepts` of the recorded `/v1/pro/xrpl/slippage` challenge, decoded from its `PAYMENT-REQUIRED`. */
+function recordedAccepts(): PaymentOption[] {
+  const header = recorded.headers["payment-required"];
+  return JSON.parse(Buffer.from(header, "base64").toString("utf8")).accepts;
+}
+
 describe("RLUSD option policy", () => {
   it("Only a Solana option offered", () => {
     expect(selectRlusdOption([solanaOption], "mainnet")).toBeNull();
@@ -59,5 +66,20 @@ describe("RLUSD option policy", () => {
   it("accepts the testnet issuer on xrpl:1 for a testnet payer", () => {
     const option = xrplOption("xrpl:1", TESTNET_ISSUER, "0.012");
     expect(selectRlusdOption([option], "testnet")).toBe(option);
+  });
+
+  it("RLUSD among the Solana facilitator entries", () => {
+    const accepts = recordedAccepts();
+    const rlusd = accepts.at(-1);
+    expect(accepts).toHaveLength(7);
+    expect(accepts.slice(0, 6).every((o) => o.network.startsWith("solana:"))).toBe(true);
+    expect(rlusd).toMatchObject({
+      network: "xrpl:0",
+      asset: RLUSD_HEX,
+      amount: "0.02904",
+      extra: { issuer: MAINNET_ISSUER },
+    });
+
+    expect(selectRlusdOption(accepts, "mainnet")).toBe(rlusd);
   });
 });

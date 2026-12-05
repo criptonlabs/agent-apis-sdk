@@ -57,7 +57,7 @@ The signed retry waits at least 30 seconds, because the API answers only after s
 
 The client does not buy or spend prepaid credits, but it reports the API's prepaid answers:
 
-- A route paid only with prepaid credits raises `CriptonPaymentError` with code `credits-required`, whatever the payment configuration; nothing is signed.
+- A route paid only with prepaid credits raises `CriptonPaymentError` with code `credits-required`, whatever the payment configuration; nothing is signed. A credit summary or token rotation refused for lack of usable credits raises the same code with the refusal in `details.reason`.
 - `CriptonPaymentError` and `CriptonProblemError` carry `prepaidOffer` (bundle version, top-up URL, bundles with id, amount, credited units and approximate calls) when the API offers credits, for example on an exhausted daily free quota (429 `rate-limited`), and `reason` with the problem's `error` member (for example `credits_insufficient`). Both appear in the error JSON `details`.
 
 ## Problem field errors

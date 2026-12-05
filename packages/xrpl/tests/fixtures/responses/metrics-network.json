@@ -1,0 +1,37 @@
+{
+  "window_range": {
+    "from_ledger": 108711600,
+    "to_ledger": 108712507,
+    "from_close_time": "2026-12-02T08:15:02.000Z",
+    "to_close_time": "2026-12-02T09:13:42.000Z",
+    "seconds": 3520
+  },
+  "burn": {
+    "total_coins_start_xrp": "99985529243.186609",
+    "total_coins_end_xrp": "99985529222.885539",
+    "burned_xrp": "20.30107",
+    "burned_xrp_per_hour": "20.762457954545454545",
+    "close_time_error_ratio": "0.002840909090909091"
+  },
+  "fee": {
+    "open_ledger_fee_drops": "10",
+    "current_ledger_size": 178,
+    "expected_ledger_size": 935,
+    "ledger_fill_ratio": "0.190374331550802139",
+    "queue_size": 0,
+    "escalated": false,
+    "open_ledger_fee_multiplier": "1",
+    "queue_fill_ratio": "0"
+  },
+  "fee_regime": null,
+  "baseline": null,
+  "reasons": ["warming_up"],
+  "meta": {
+    "ledger_index": 108712507,
+    "ledger_state": "validated",
+    "as_of": "2026-12-02T09:13:50.348Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

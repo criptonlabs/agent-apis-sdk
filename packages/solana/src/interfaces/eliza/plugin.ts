@@ -77,7 +77,7 @@ const SUBMIT_ACTION = {
   tool: "solana_submit_transfer",
   similes: [],
   description:
-    "Sign and send a SOL or SPL token transfer from the configured wallet within the send limits. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again.",
+    "Sign and send a SOL or SPL token transfer from the configured wallet within the send limits. Every outcome (confirmed, failed, expired, rejected, pending) is a result; pending: do not submit it again unless solana_transaction_expiry, asked with its signature, blockhash and lastValidBlockHeight, answers re_sign.",
 } as const;
 
 type ActionDef = { name: string; tool: string; similes: readonly string[]; description: string };

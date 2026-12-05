@@ -21,12 +21,15 @@ import { createXrplPayer } from "../../../src/infrastructure/x402/xrpl-payer.js"
 import { xrplCommands } from "../../../src/interfaces/cli/commands.js";
 import { main } from "../../../src/interfaces/cli/main.js";
 import { createFakeXrplClientFactory } from "../../support/fake-xrpl-client-factory.js";
+import creditSummary from "../../../../core/tests/fixtures/credit-summary.json" with { type: "json" };
 import accountSummary from "../../fixtures/responses/account-summary.json" with { type: "json" };
 import fee from "../../fixtures/responses/fee.json" with { type: "json" };
 import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import slippage from "../../fixtures/responses/slippage.json" with { type: "json" };
 import token from "../../fixtures/responses/token.json" with { type: "json" };
+import metricsAmmFlow from "../../fixtures/responses/metrics-amm-flow.json" with { type: "json" };
 import metricsArbitrage from "../../fixtures/responses/metrics-arbitrage.json" with { type: "json" };
+import metricsBookTrend from "../../fixtures/responses/metrics-book-trend.json" with { type: "json" };
 import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import {
   DESTINATION,
@@ -44,6 +47,7 @@ const VERIFY_DESTINATION = "rfaecmugiPaAkFpBT9Bmq8f3n42oXe6m1C";
 const OFFERS_ADDRESS = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
 const DOMAIN_ID = "DBABFD44A80DB623522628550B270FA5E2A845341E137530728E2E3699181A4E";
 const RLUSD = "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+const USDC = "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE";
 const READY = readiness({ verdict: "ready", reasons: [], warnings: [], checks_failed: [] });
 
 /** `xrplCommands` with the submit option task 4.2 adds (design D12), typed here for the RED file. */
@@ -126,6 +130,7 @@ function apiCredits(client: ApiClient): CreditsApi {
     lastKnownBalance: () => client.lastKnownBalance(),
     topupSpent: () => client.topupSpent(),
     hasToken: () => client.hasCreditToken(),
+    summary: () => client.creditSummary(),
   };
 }
 
@@ -503,6 +508,94 @@ describe("XRPL CLI commands map flags to requests", () => {
       details: { field: "limit" },
     });
     expect(r.urls()).toHaveLength(0);
+  });
+});
+
+describe("XRPL CLI commands of the API 0.35 routes", () => {
+  it("Book trend command with figures", async () => {
+    expectCommand("metrics-book-trend");
+    const r = run(
+      [
+        "metrics-book-trend",
+        "--base",
+        "XRP",
+        "--quote",
+        USDC,
+        "--window",
+        "30d",
+        "--figures",
+        "spread_bps,depth_bid_10",
+        "--json",
+      ],
+      {},
+      answer(metricsBookTrend),
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls()).toHaveLength(1);
+    const url = r.urls()[0];
+    expect(url?.pathname).toBe("/v1/xrpl/metrics/book-trend");
+    expect(Object.fromEntries(url?.searchParams ?? []), "the request carries the options").toEqual({
+      base: "XRP",
+      quote: USDC,
+      window: "30d",
+      figures: "spread_bps,depth_bid_10",
+    });
+    expect(JSON.parse(r.out.join("")), "the CLI prints the book trend JSON").toEqual(
+      metricsBookTrend,
+    );
+  });
+
+  it("AMM flow command", async () => {
+    expectCommand("metrics-amm-flow");
+    const draining = { ...metricsAmmFlow, drain: { ...metricsAmmFlow.drain, band: "draining" } };
+    const r = run(
+      ["metrics-amm-flow", "--a", "XRP", "--b", RLUSD, "--window", "7d", "--json"],
+      {},
+      answer(draining),
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls()).toHaveLength(1);
+    const url = r.urls()[0];
+    expect(url?.pathname).toBe("/v1/xrpl/metrics/amm-flow");
+    expect(
+      Object.fromEntries(url?.searchParams ?? []),
+      "the request carries a, b and window",
+    ).toEqual({ a: "XRP", b: RLUSD, window: "7d" });
+    expect(JSON.parse(r.out.join("")), "the CLI prints the AMM flow JSON").toEqual(draining);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({ drain: { band: "draining" } });
+  });
+
+  it("Network history command with an invalid window", async () => {
+    expectCommand("metrics-network-history");
+    const r = run(["metrics-network-history", "--window", "7d", "--json"]);
+    expect(await r.done).toBe(2);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "window" },
+    });
+    expect(r.urls(), "no HTTP request is sent").toHaveLength(0);
+  });
+
+  it("Credit summary command", async () => {
+    expectCommand("credits-summary");
+    const token = creditToken();
+    const env = { CRIPTON_TIER: "pro", CRIPTON_CREDITS_TOKEN: token };
+    const r = run(["credits-summary", "--json"], env, answer(creditSummary));
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls().map((url) => url.pathname)).toEqual(["/v1/pro/credits/summary"]);
+    expect(JSON.parse(r.out.join("")), "the CLI prints the summary JSON").toEqual(creditSummary);
+    expectTokenAbsent([r.out.join(""), r.err.join("")], token);
+  });
+
+  it("Credit summary command without a token", async () => {
+    expectCommand("credits-summary");
+    const r = run(["credits-summary", "--json"]);
+    expect(await r.done).toBe(2);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({
+      code: "invalid-input",
+      details: { field: "credentials" },
+    });
+    expect(r.urls(), "no HTTP request is sent").toHaveLength(0);
   });
 });
 

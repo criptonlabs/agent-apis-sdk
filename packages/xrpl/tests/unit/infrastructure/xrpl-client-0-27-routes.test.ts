@@ -1,4 +1,8 @@
-import { ApiClient, CriptonValidationError } from "@criptonlabs/agent-apis-core";
+import {
+  ApiClient,
+  CriptonResponseError,
+  CriptonValidationError,
+} from "@criptonlabs/agent-apis-core";
 import { describe, expect, it } from "vite-plus/test";
 import { createXrplDataClient } from "../../../src/infrastructure/http/xrpl-client.js";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
@@ -30,6 +34,31 @@ const OFFERS_ACCOUNT = "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6";
 const VERIFY_DESTINATION = "rfaecmugiPaAkFpBT9Bmq8f3n42oXe6m1C";
 const VERIFY_SOURCE = "rEPak6n2CEsQmowqsTMnkooskcLaGW9MzE";
 const BASE = "https://api.criptonlabs.com";
+// Baseline figures of API 0.35.0, built over the recorded 0.27 fixtures (design D10).
+const SPREAD_FIGURE = {
+  figure: "spread_bps",
+  points: 672,
+  gaps: 0,
+  median: "5.5",
+  mean: "5.61",
+  stddev: "0.8",
+  live: "6.61",
+  zscore: "1.25",
+  robust_zscore: "0.94",
+  truncated_points: null,
+};
+const DEPTH_FIGURE = {
+  figure: "depth_bid_100",
+  points: 650,
+  gaps: 22,
+  median: "59210.5",
+  mean: "58934.18",
+  stddev: "4210.77",
+  live: "59572.13",
+  zscore: "0.15",
+  robust_zscore: null,
+  truncated_points: 12,
+};
 
 // The operations of the API 0.27 routes are called through a loose view of the client, so that
 // this file compiles and fails on the assertion that an operation exists while it does not yet.
@@ -388,6 +417,82 @@ describe("XRPL data client, API 0.27 routes", () => {
     expect(result.data).toEqual(body);
     expect(result.data.status).toBe("unknown");
     expect(result.data.reasons).toEqual(["future_reason"]);
+  });
+
+  it("Baseline figure members passed through", async () => {
+    const body = {
+      ...pressureFixture,
+      baseline: { window: "7d", figures: [SPREAD_FIGURE, DEPTH_FIGURE] },
+    };
+    const { client } = setup(body);
+    expectOperation(client, "metricsPressure");
+    const result = await client.metricsPressure({ base: "XRP", quote: RLUSD });
+    expect(result.data).toEqual(body);
+    const [spread, depth] = result.data.baseline.figures;
+    expect(spread).toEqual(SPREAD_FIGURE);
+    expect(spread.zscore).toBe("1.25");
+    expect(spread.robust_zscore).toBe("0.94");
+    expect(spread.truncated_points).toBeNull();
+    expect(depth).toEqual(DEPTH_FIGURE);
+    expect(depth.robust_zscore).toBeNull();
+    expect(depth.truncated_points).toBe(12);
+  });
+
+  it("Former baseline figure rejected", async () => {
+    // The 0.27.0 shape: neither member. A figure with only one of the two is not the 0.35.0 shape
+    // either: both members are required.
+    const former = {
+      figure: "spread_bps",
+      points: 672,
+      gaps: 0,
+      median: "5.5",
+      mean: "5.61",
+      stddev: "0.8",
+      live: "6.61",
+      zscore: "1.25",
+    };
+    const figures = [
+      former,
+      { ...former, truncated_points: null },
+      { ...former, robust_zscore: "0.94" },
+    ];
+    for (const figure of figures) {
+      const { client } = setup({ ...pegFixture, baseline: { window: "7d", figures: [figure] } });
+      expectOperation(client, "metricsPeg");
+      const error = await client.metricsPeg({ asset: RLUSD }).catch((e: unknown) => e);
+      expect(error, `figure members ${Object.keys(figure).join(",")}`).toBeInstanceOf(
+        CriptonResponseError,
+      );
+      expect(error).toMatchObject({ code: "invalid-response" });
+    }
+  });
+
+  it("Peg time in band passed through", async () => {
+    const timeInBand = {
+      window: "7d",
+      points: 672,
+      gaps: 0,
+      on_peg_ratio: "0.982142857142857143",
+      drifting_ratio: "0.017857142857142857",
+      off_peg_ratio: "0",
+    };
+    const body = { ...pegFixture, time_in_band: timeInBand };
+    const { client } = setup(body);
+    expectOperation(client, "metricsPeg");
+    const result = await client.metricsPeg({ asset: RLUSD });
+    expect(result.data).toEqual(body);
+    expect(result.data.time_in_band).toEqual(timeInBand);
+  });
+
+  it("Peg without time in band", async () => {
+    const body = { ...pegFixture, baseline: null, reasons: ["not_tracked"] };
+    const { client } = setup(body);
+    expectOperation(client, "metricsPeg");
+    const result = await client.metricsPeg({ asset: RLUSD });
+    expect(result.data).toEqual(body);
+    expect(result.data).not.toHaveProperty("time_in_band");
+    expect(result.data.baseline).toBeNull();
+    expect(result.data.reasons).toEqual(["not_tracked"]);
   });
 
   it("MPT id on the stablecoin check rejected", async () => {

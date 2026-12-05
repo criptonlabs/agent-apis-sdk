@@ -258,6 +258,38 @@ export function solanaCommands(
       },
     },
     {
+      name: "transaction-expiry",
+      description:
+        "Whether a sent transaction landed, can still land or must be signed again: --signature --blockhash [--last-valid-block-height]",
+      options: { signature: str, blockhash: str, "last-valid-block-height": str },
+      async run(args, env) {
+        const query = withoutUndefined<Parameters<SolanaAgentKit["data"]["transactionExpiry"]>[0]>({
+          signature: required(args, "signature"),
+          blockhash: required(args, "blockhash"),
+          lastValidBlockHeight: optionNumber(args, "last-valid-block-height"),
+        });
+        return (await kitFactory(env).data.transactionExpiry(query)).data;
+      },
+    },
+    {
+      name: "metrics-fee-regime",
+      description: "Load, slot rate and fee regimes of Solana (no fee value; see fee-readiness)",
+      async run(_args, env) {
+        return (await kitFactory(env).data.metricsFeeRegime()).data;
+      },
+    },
+    {
+      name: "metrics-stablecoin-supply",
+      description: "Net mint or burn of a registry stablecoin over a window: --mint [--window]",
+      options: { mint: str, window: str },
+      async run(args, env) {
+        const query = withoutUndefined<
+          Parameters<SolanaAgentKit["data"]["metricsStablecoinSupply"]>[0]
+        >({ mint: required(args, "mint"), window: optionText(args, "window") });
+        return (await kitFactory(env).data.metricsStablecoinSupply(query)).data;
+      },
+    },
+    {
       name: "topup",
       description: "Buy a prepaid credit bundle: topup <bundle> --max <amount>",
       help: TOPUP_HELP,
@@ -305,6 +337,14 @@ export function solanaCommands(
           balance: credits.lastKnownBalance(),
           topupSpent: credits.topupSpent(),
         };
+      },
+    },
+    {
+      name: "credits-summary",
+      description:
+        "Credit summary with CRIPTON_CREDITS_TOKEN or a SIWX proof of the wallet: units left, lots and recent use (free; a small daily read quota per wallet; when spent, rate-limited until 00:00 UTC; never pays)",
+      async run(_args, env) {
+        return (await kitFactory(env).credits.summary()).data;
       },
     },
     ...submitCommand(kitFactory, options.submit === true),

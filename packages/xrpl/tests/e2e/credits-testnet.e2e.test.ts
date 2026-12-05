@@ -1,7 +1,20 @@
-import { CriptonPaymentError, cmp } from "@criptonlabs/agent-apis-core";
+import {
+  CriptonPaymentError,
+  CriptonProblemError,
+  cmp,
+  type CreditSummaryResponse,
+  type KitResponse,
+} from "@criptonlabs/agent-apis-core";
 import { describe, expect, it } from "vite-plus/test";
 import { createXrplAgentKit } from "../../src/index.js";
-import { decimalOf, guardedBaseUrl, payerSeed, rejectionOf } from "./e2e-env.js";
+import {
+  decimalOf,
+  guardedBaseUrl,
+  payerSeed,
+  recordingTransport,
+  rejectionOf,
+  type SentRequest,
+} from "./e2e-env.js";
 
 // API facts from the released revision `8bbad8ca` (API 0.27.0):
 // - Since the API change `per-call-tiers-and-catalog`, every `/v1/pro/*` route takes both per-call
@@ -12,9 +25,15 @@ import { decimalOf, guardedBaseUrl, payerSeed, rejectionOf } from "./e2e-env.js"
 //   `openspec/specs/prepaid-credits/spec.md` "Top-up bundles").
 // - A replayed `Idempotency-Key` is served without a new debit and answers the same balance
 //   (`openspec/specs/prepaid-credits/spec.md` "Debit idempotency", `docs/e2e-scenarios.md` F5).
+// - The credit summary (API 0.35.0, `prepaid-credits` "Credit summary") is read by an XRPL wallet
+//   with a live token only, 3 times per wallet per UTC day and once per 60 s; past either it answers
+//   429 `rate-limited`, accepted here as "quota spent today" (design D13 of `kit-sync-035`).
 // The bought token stays in this module's memory: it is never printed, written or put in a message.
 
 const STARTER_MAX = "1.00";
+
+// A 200 summary, or a 429 `rate-limited` as "quota spent today" (design D13 of `kit-sync-035`).
+const SUMMARY_OUTCOMES = ["summary", "rate-limited"];
 
 interface Bought {
   token: string;
@@ -29,6 +48,31 @@ const idempotencyKey = `e2e-fee-${globalThis.crypto.randomUUID()}`;
 function boughtCredits(): Bought {
   if (bought === undefined) throw new Error("the usd-starter top-up did not complete");
   return bought;
+}
+
+/** "summary" when a 200 summary parsed into its arrays, with no receipt. */
+function summaryOf({ data, receipt }: KitResponse<CreditSummaryResponse>): string {
+  const parsed =
+    Array.isArray(data.pockets) && Array.isArray(data.lots) && Array.isArray(data.usage);
+  return parsed && receipt === null ? "summary" : "unparsed summary";
+}
+
+/** "rate-limited" for a 429 `rate-limited` (quota spent today); any other refusal is rethrown. */
+function spentQuotaOf(error: unknown): string {
+  const limited =
+    error instanceof CriptonProblemError && error.code === "rate-limited" && error.status === 429;
+  if (!limited) throw error;
+  return "rate-limited";
+}
+
+/** The outcome of a summary read, logged by credential kind only, never the credential. */
+async function summaryOutcome(
+  credential: string,
+  read: Promise<KitResponse<CreditSummaryResponse>>,
+): Promise<string> {
+  const outcome = await read.then(summaryOf, spentQuotaOf);
+  console.info(`credit-summary ${credential} ${outcome}`);
+  return outcome;
 }
 
 describe("XRPL prepaid credits testnet end to end (opt-in)", () => {
@@ -84,5 +128,20 @@ describe("XRPL prepaid credits testnet end to end (opt-in)", () => {
     expect(response.replayed).toBe(true);
     const remaining = decimalOf(response.credits?.[denomination], "the balance of the replay");
     expect(cmp(remaining, before)).toBe(0);
+  }, 60_000);
+
+  it("Credit summary on testnet", async () => {
+    const { token } = boughtCredits();
+    const sent: SentRequest[] = [];
+    const kit = createXrplAgentKit({
+      baseUrl: guardedBaseUrl(),
+      tier: "pro",
+      credits: { token },
+      transport: recordingTransport(sent),
+    });
+
+    expect(SUMMARY_OUTCOMES).toContain(await summaryOutcome("token", kit.credits.summary()));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((request) => request.authorization && !request.siwx)).toBe(true);
   }, 60_000);
 });

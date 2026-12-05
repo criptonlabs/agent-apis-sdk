@@ -144,12 +144,18 @@ const FIXTURE_BY_PATH: Record<string, string> = {
   "/v1/xrpl/metrics/fx-basis": "metrics-fx-basis",
   "/v1/xrpl/metrics/arbitrage": "metrics-arbitrage",
   "/v1/xrpl/metrics/liquidity-stress": "metrics-liquidity-stress",
+  "/v1/xrpl/metrics/network": "metrics-network",
+  "/v1/xrpl/metrics/network-history": "metrics-network-history",
+  "/v1/xrpl/metrics/amm-flow": "metrics-amm-flow",
+  "/v1/xrpl/metrics/book-trend": "metrics-book-trend",
 };
 
 // Response fields that D3 of kit-api-sync makes forward-compatible code lists, by name, with the
 // enum fields of kit-api-sync-0-27 design D2 and kit-endpoint-audit design D11. An entry matches
 // the trailing segments of the field path, so a name that is also a strict enum elsewhere is
-// qualified by its parent (`baseline.window`: the health history `window` stays strict).
+// qualified by its parent (`baseline.window`: the health history `window` stays strict) or, where
+// the parent path is the same, by the route (`<route>#window`: the echoed windows of the network
+// history and book trend, kit-sync-035 design D2).
 const CODE_FIELDS = [
   "verdict",
   "reasons",
@@ -182,11 +188,21 @@ const CODE_FIELDS = [
   "valuation.flag",
   "registry_entry.peg",
   "baseline.window",
+  "time_in_band.window",
+  "fee_regime",
+  "figures",
+  "/v1/xrpl/metrics/network-history#window",
+  "/v1/xrpl/metrics/book-trend#window",
 ];
 
-function isCodeField(path: string[]): boolean {
+function isCodeField(route: string, path: string[]): boolean {
   const joined = path.join(".");
-  return CODE_FIELDS.some((entry) => joined === entry || joined.endsWith(`.${entry}`));
+  return CODE_FIELDS.some((entry) => {
+    const [qualifier, name] = entry.includes("#") ? entry.split("#") : [route, entry];
+    return (
+      qualifier === route && name !== undefined && (joined === name || joined.endsWith(`.${name}`))
+    );
+  });
 }
 
 interface CodeField {
@@ -194,16 +210,16 @@ interface CodeField {
   values: string[];
 }
 
-function codeFieldsOf(schema: Json, parents: string[] = []): CodeField[] {
+function codeFieldsOf(route: string, schema: Json, parents: string[] = []): CodeField[] {
   const found: CodeField[] = [];
   for (const [name, raw] of Object.entries<Json>(resolve(schema).properties ?? {})) {
     const prop = resolve(raw);
     const leaf = prop.type === "array" ? resolve(prop.items) : prop;
     const path = [...parents, name];
-    if (isCodeField(path) && Array.isArray(leaf.enum)) {
+    if (isCodeField(route, path) && Array.isArray(leaf.enum)) {
       found.push({ path, values: leaf.enum.filter((v: unknown) => typeof v === "string") });
     }
-    found.push(...codeFieldsOf(leaf, path));
+    found.push(...codeFieldsOf(route, leaf, path));
   }
   return found;
 }
@@ -237,21 +253,21 @@ function knownProblem(known: readonly string[] | undefined, field: CodeField): s
 const ROUTES = XRPL_ROUTE_PATHS;
 
 describe("OpenAPI snapshot contract", () => {
-  it("snapshot is API 0.27.0", () => {
-    expect(openapi.info.version).toBe("0.27.0");
+  it("snapshot is API 0.35.0", () => {
+    expect(openapi.info.version).toBe("0.35.0");
   });
 
   it("the route list is the snapshot's non-pro XRPL paths", () => {
     const published = Object.keys(openapi.paths)
       .filter((path) => path.startsWith("/v1/xrpl/"))
       .sort((a, b) => a.localeCompare(b));
-    expect(published).toHaveLength(27);
+    expect(published).toHaveLength(31);
     expect([...XRPL_ROUTE_PATHS].sort((a, b) => a.localeCompare(b))).toEqual(published);
   });
 
   it("every OpenAPI code value is in the kit's known list", () => {
     const fields = ROUTES.flatMap((route) =>
-      codeFieldsOf(snapshotSchema(route)).map((field) => ({ route, field })),
+      codeFieldsOf(route, snapshotSchema(route)).map((field) => ({ route, field })),
     );
     const known = fields.map(({ route, field }) => ({
       route,
@@ -342,7 +358,8 @@ const RLUSD_ISSUER = "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
 const RLUSD = `${RLUSD_CODE}.${RLUSD_ISSUER}`;
 const USDC = "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE";
 
-// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts).
+// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts) and of the API 0.35
+// routes (kit-sync-035 design D5).
 const NEW_OPERATIONS = [
   "addressKind",
   "stablecoin",
@@ -357,6 +374,10 @@ const NEW_OPERATIONS = [
   "metricsFxBasis",
   "metricsArbitrage",
   "metricsLiquidityStress",
+  "metricsNetwork",
+  "metricsNetworkHistory",
+  "metricsAmmFlow",
+  "metricsBookTrend",
 ] as const;
 
 // Loose until the kit defines the operations (kit-endpoint-audit task 2.2), so that this file
@@ -434,6 +455,15 @@ async function callNewOperations(c: ClientWithNewOperations): Promise<void> {
   await c.metricsFxBasis();
   await c.metricsArbitrage({ base: "XRP", quote: RLUSD, includeTriangles: true });
   await c.metricsLiquidityStress({ asset: RLUSD });
+  await c.metricsNetwork({ window: "1h" });
+  await c.metricsNetworkHistory({ window: "1y" });
+  await c.metricsAmmFlow({ a: "XRP", b: RLUSD, window: "24h" });
+  await c.metricsBookTrend({
+    base: "XRP",
+    quote: USDC,
+    window: "30d",
+    figures: ["depth_bid_10", "spread_bps"],
+  });
 }
 
 function queryOf(fake: FakeTransport, route: string): Record<string, string> {
@@ -462,6 +492,15 @@ function expectParametersTravel(fake: FakeTransport): void {
   expect(queryOf(fake, `account/${A}/offers`)).toMatchObject({ limit: "20", marker: "m" });
   expect(queryOf(fake, "metrics/peg").against).toBe(USDC);
   expect(queryOf(fake, "metrics/arbitrage").include_triangles).toBe("true");
+  expect(queryOf(fake, "metrics/network")).toEqual({ window: "1h" });
+  expect(queryOf(fake, "metrics/network-history")).toEqual({ window: "1y" });
+  expect(queryOf(fake, "metrics/amm-flow")).toEqual({ a: "XRP", b: RLUSD, window: "24h" });
+  expect(queryOf(fake, "metrics/book-trend")).toEqual({
+    base: "XRP",
+    quote: USDC,
+    window: "30d",
+    figures: "depth_bid_10,spread_bps",
+  });
 }
 
 function matchPath(pathname: string): string {

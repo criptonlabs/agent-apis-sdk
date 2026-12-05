@@ -130,6 +130,9 @@ const FIXTURES_BY_PATH: Record<string, string[]> = {
   "/v1/solana/account/{address}/fee-readiness": ["fee-readiness"],
   "/v1/solana/account/{address}/token-hygiene": ["token-hygiene"],
   "/v1/solana/x402/preflight": ["x402-preflight"],
+  "/v1/solana/transaction/expiry": ["transaction-expiry"],
+  "/v1/solana/metrics/fee-regime": ["metrics-fee-regime"],
+  "/v1/solana/metrics/stablecoin-supply": ["metrics-stablecoin-supply"],
 };
 
 function fixturesOf(path: string): string[] {
@@ -149,7 +152,9 @@ function byName(a: string, b: string): number {
 // Response fields that D3 of kit-api-sync makes forward-compatible code lists, by name, with the
 // enum fields of kit-api-sync-0-27 design D2 and kit-endpoint-audit design D11. An entry matches
 // the trailing segments of the field path, so a name that is also a strict enum elsewhere is
-// qualified by its parent.
+// qualified by its parent. The API 0.35 bands and the coverage figure are listed as well
+// (kit-sync-035 design D2); none of their names is a strict enum elsewhere, so no route qualifier
+// is needed.
 const CODE_FIELDS = [
   "verdict",
   "reasons",
@@ -174,6 +179,10 @@ const CODE_FIELDS = [
   "account_kind",
   "valuation.flag",
   "registry_entry.peg",
+  "load_regime",
+  "slot_rate_regime",
+  "fee_regime",
+  "coverage.figure",
 ];
 
 function isCodeField(path: string[]): boolean {
@@ -229,15 +238,15 @@ function knownProblem(known: readonly string[] | undefined, field: CodeField): s
 const ROUTES = SOLANA_ROUTE_PATHS;
 
 describe("OpenAPI snapshot contract", () => {
-  it("snapshot is API 0.27.0", () => {
-    expect(openapi.info.version).toBe("0.27.0");
+  it("snapshot is API 0.35.0", () => {
+    expect(openapi.info.version).toBe("0.35.0");
   });
 
   it("the route list is the snapshot's non-pro Solana paths", () => {
     const published = Object.keys(openapi.paths)
       .filter((path) => path.startsWith("/v1/solana/"))
       .sort(byName);
-    expect(published).toHaveLength(11);
+    expect(published).toHaveLength(14);
     expect([...SOLANA_ROUTE_PATHS].sort(byName)).toEqual(published);
   });
 
@@ -325,8 +334,10 @@ const SIGNATURE =
 const RECIPIENT = "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54";
 const REFERENCE = "A1TMhSGzQxMr1TboBKtgixKz1sS6REASMxPo1qsyTSJd";
 const PAYER = "6vk7icY2FzdMTzMGE4aNRSzovanAmS7xsv9uHwj4YuzY";
+const BLOCKHASH = "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV";
 
-// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts).
+// The operations of the API 0.27 routes (kit-endpoint-audit design Contracts) and of the API 0.35
+// routes (kit-sync-035 design D5).
 const NEW_OPERATIONS = [
   "addressKind",
   "stablecoin",
@@ -334,6 +345,9 @@ const NEW_OPERATIONS = [
   "feeReadiness",
   "tokenHygiene",
   "x402Preflight",
+  "transactionExpiry",
+  "metricsFeeRegime",
+  "metricsStablecoinSupply",
 ] as const;
 
 // Loose until the kit defines the operations (kit-endpoint-audit task 5.2), so that this file
@@ -365,6 +379,13 @@ async function callNewOperations(c: ClientWithNewOperations): Promise<void> {
   await c.feeReadiness(A, { transactionCount: 10, signatures: 2 });
   await c.tokenHygiene(A);
   await c.x402Preflight({ asset: M, amount: "1000000", payTo: B, payer: PAYER });
+  await c.transactionExpiry({
+    signature: SIGNATURE,
+    blockhash: BLOCKHASH,
+    lastValidBlockHeight: 444222848,
+  });
+  await c.metricsFeeRegime();
+  await c.metricsStablecoinSupply({ mint: M, window: "7d" });
 }
 
 function queryOf(fake: FakeTransport, route: string): Record<string, string> {
@@ -394,6 +415,13 @@ function expectParametersTravel(fake: FakeTransport): void {
     pay_to: B,
     payer: PAYER,
   });
+  expect(queryOf(fake, "transaction/expiry")).toEqual({
+    signature: SIGNATURE,
+    blockhash: BLOCKHASH,
+    last_valid_block_height: "444222848",
+  });
+  expect(queryOf(fake, "metrics/fee-regime")).toEqual({});
+  expect(queryOf(fake, "metrics/stablecoin-supply")).toEqual({ mint: M, window: "7d" });
 }
 
 function matchPath(pathname: string): SolanaRoutePath {

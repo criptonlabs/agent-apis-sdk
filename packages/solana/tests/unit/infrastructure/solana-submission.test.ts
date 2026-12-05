@@ -44,6 +44,12 @@ const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 const LAST_VALID_BLOCK_HEIGHT = 400_000_150;
 const LIFETIME = { blockhash: FAKE_BLOCKHASH, lastValidBlockHeight: LAST_VALID_BLOCK_HEIGHT };
 const SECOND_BLOCKHASH = getBase58Decoder().decode(new Uint8Array(32).fill(8));
+/** The blockhash of the API's transaction expiry example (OpenAPI 0.35.0), as the RPC's latest. */
+const EXAMPLE_BLOCKHASH = "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV";
+const EXAMPLE_LIFETIME = {
+  blockhash: EXAMPLE_BLOCKHASH,
+  lastValidBlockHeight: LAST_VALID_BLOCK_HEIGHT,
+};
 /** A finalized block height below the last valid block height: the transaction can still land. */
 const HEIGHT_WITHIN_WINDOW = 400_000_004;
 const FEE_LAMPORTS = 5000;
@@ -683,6 +689,53 @@ describe("submitTransfer: no verification after a Solana submission", () => {
     expect(
       paths.filter((p) => p.includes("/payment/verify") || p.includes("/x402/preflight")),
     ).toEqual([]);
+  });
+});
+
+describe("transfer-submission: a Solana outcome names its blockhash", () => {
+  it("Pending outcome carries its blockhash", async () => {
+    const { kit, fake, rpc, key } = await submitKit({
+      // The send is answered; every RPC call after it fails.
+      rpc: () => ({
+        latestBlockhashes: [EXAMPLE_LIFETIME],
+        send: { kind: "signature" },
+        statuses: ["drop"],
+        blockHeights: ["drop"],
+        transaction: "drop",
+      }),
+      send: { max: { SOL: "0.5" }, budget: { SOL: "2" } },
+    });
+
+    const outcome = await submission(kit, solIntent(key.address), { maxAmount: "0.5" });
+
+    expectOutcome(outcome, {
+      status: "pending",
+      blockhash: EXAMPLE_BLOCKHASH,
+      lastValidBlockHeight: 400_000_150,
+    });
+    expect(decodedSent(rpc).message.lifetimeToken, "signed with that blockhash").toBe(
+      EXAMPLE_BLOCKHASH,
+    );
+    const paths = apiPaths(fake);
+    const readinessAt = paths.findIndex((path) => path.endsWith("/transfer-readiness"));
+    expect(readinessAt, "the transfer readiness request was sent").toBeGreaterThanOrEqual(0);
+    expect(paths.slice(readinessAt + 1), "no API request after the readiness request").toEqual([]);
+  });
+
+  it("Confirmed outcome carries its blockhash", async () => {
+    const { kit, rpc, key } = await submitKit({
+      rpc: (source) =>
+        confirmedRpc(solTransaction(source, 10_000_000, 400_000_002), {
+          latestBlockhashes: [EXAMPLE_LIFETIME],
+        }),
+    });
+
+    const outcome = await submission(kit, solIntent(key.address), { maxAmount: "0.5" });
+
+    expectOutcome(outcome, { status: "confirmed", blockhash: EXAMPLE_BLOCKHASH });
+    expect(decodedSent(rpc).message.lifetimeToken, "signed with that blockhash").toBe(
+      EXAMPLE_BLOCKHASH,
+    );
   });
 });
 

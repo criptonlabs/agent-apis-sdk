@@ -26,6 +26,7 @@ const TOOLS = [
   "xrpl_prepare_payment",
   "xrpl_dex_quote",
   "xrpl_credits_status",
+  "xrpl_credits_summary",
 ];
 
 /** The tool that exists only with a wallet and both send limits. */
@@ -67,6 +68,22 @@ const ROUTE_TOOLS_027 = [
   "xrpl_metrics_fx_basis",
   "xrpl_metrics_arbitrage",
   "xrpl_metrics_liquidity_stress",
+];
+
+/** The 4 tools of the API 0.35 routes. */
+const ROUTE_TOOLS_035 = [
+  "xrpl_metrics_network",
+  "xrpl_metrics_network_history",
+  "xrpl_metrics_amm_flow",
+  "xrpl_metrics_book_trend",
+];
+
+/** What every guidance file states about the credit summary (design D8). */
+const SUMMARY_PHRASES = [
+  "xrpl_credits_summary",
+  "credits-summary",
+  "CRIPTON_CREDITS_TOKEN",
+  "rate-limited",
 ];
 
 const PRICE = /(?:\d+|\d+\.\d+)\s*(?:EURC|EUR|USDC|USD|RLUSD|€|\$)|(?:€|\$)\s*\d/;
@@ -113,6 +130,10 @@ const ASSET_INPUTS = [
   "xrpl_metrics_arbitrage.base",
   "xrpl_metrics_arbitrage.quote",
   "xrpl_metrics_liquidity_stress.asset",
+  "xrpl_metrics_amm_flow.a",
+  "xrpl_metrics_amm_flow.b",
+  "xrpl_metrics_book_trend.base",
+  "xrpl_metrics_book_trend.quote",
 ];
 
 const DEPTH_INPUTS = ["xrpl_orderbook.depth", "xrpl_slippage.depth", "xrpl_dex_quote.depth"];
@@ -164,8 +185,8 @@ describe("Guidance files", () => {
     const skill = read("SKILL.md");
     const rules = read(".cursorrules");
 
-    expect([...TOOLS, ...ROUTE_TOOLS_027]).toHaveLength(28);
-    for (const tool of [...TOOLS, ...ROUTE_TOOLS_027, SUBMIT_TOOL])
+    expect([...TOOLS, ...ROUTE_TOOLS_027, ...ROUTE_TOOLS_035]).toHaveLength(33);
+    for (const tool of [...TOOLS, ...ROUTE_TOOLS_027, ...ROUTE_TOOLS_035, SUBMIT_TOOL])
       expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 
     expect(skill).toMatch(/^---\r?\n[\s\S]*?\bname:\s*\S[\s\S]*?\r?\n---/);
@@ -338,6 +359,37 @@ describe("Guidance files", () => {
         "never on its own",
         "payer_readiness_unknown",
       ]) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
+    }
+  });
+
+  it("API 0.35 routes stated in every guidance file", () => {
+    const files = { "README.md": read("README.md"), "SKILL.md": read("SKILL.md") };
+    const texts = { ...files, ".cursorrules": read(".cursorrules") };
+
+    for (const [name, text] of Object.entries(files)) {
+      for (const tool of ROUTE_TOOLS_035) {
+        expect(text.includes(tool) ? tool : `${name} is missing ${tool}`).toBe(tool);
+      }
+      expect(text, `${name} contains "warming_up"`).toContain("warming_up");
+    }
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of ["xrpl_metrics_network", "xrpl_fee"]) {
+        expect(text, `${name} contains "${phrase}"`).toContain(phrase);
+      }
+    }
+  });
+
+  it("Credit summary stated in every guidance file", () => {
+    const texts = {
+      "README.md": read("README.md"),
+      "SKILL.md": read("SKILL.md"),
+      ".cursorrules": read(".cursorrules"),
+    };
+
+    for (const [name, text] of Object.entries(texts)) {
+      for (const phrase of SUMMARY_PHRASES) {
         expect(text, `${name} contains "${phrase}"`).toContain(phrase);
       }
     }

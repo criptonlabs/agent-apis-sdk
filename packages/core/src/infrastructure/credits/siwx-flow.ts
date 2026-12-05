@@ -59,7 +59,7 @@ interface KeptChallenge {
 }
 
 /** The 402's `sign-in-with-x` challenge for the signer's chain, read from `PAYMENT-REQUIRED`. */
-function challengeOf(response: Response, chainId: string): SiwxChallengeFields | undefined {
+export function challengeOf(response: Response, chainId: string): SiwxChallengeFields | undefined {
   const header = response.status === 402 ? response.headers.get("payment-required") : null;
   if (header === null) return undefined;
   try {
@@ -152,11 +152,12 @@ async function rotatedToken(response: Response): Promise<string> {
 }
 
 /**
- * A refused signed rotation, classified by its reason first: a `siwx_invalid` refusal is the API
- * problem as is, also with a prepaid offer (review S2); another 402 carrying the prepaid offer (a
- * wallet without credits) is `credits-required` with the offer; any other refusal is the problem.
+ * A refused credit request (a signed rotation or a credit summary), classified by its reason first:
+ * a `siwx_invalid` refusal is the API problem as is, also with a prepaid offer (review S2); another
+ * 402 carrying the prepaid offer (a wallet without credits) is `credits-required` with the offer;
+ * any other refusal is the problem.
  */
-async function rotationRefusal(response: Response): Promise<CriptonKitError> {
+export async function creditRefusal(response: Response): Promise<CriptonKitError> {
   const problem = await parseProblem(response);
   const { prepaidOffer, reason } = problem;
   if (reason === SIWX_INVALID) return problem;
@@ -179,6 +180,6 @@ export async function rotateCreditToken(port: RotationPort): Promise<RotationRes
   assertBound(challenge, port.baseUrl, port.url);
   const proof = await port.signer.proofHeader(challenge, port.url);
   const created = await port.send({ [SIWX_HEADER]: proof });
-  if (!created.ok) throw await rotationRefusal(created);
+  if (!created.ok) throw await creditRefusal(created);
   return withHiddenToken({}, await rotatedToken(created));
 }

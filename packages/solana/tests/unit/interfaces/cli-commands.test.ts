@@ -12,9 +12,12 @@ import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { solanaCommands } from "../../../src/interfaces/cli/commands.js";
 import { main } from "../../../src/interfaces/cli/main.js";
+import creditSummary from "../../../../core/tests/fixtures/credit-summary.json" with { type: "json" };
 import feeReadiness from "../../fixtures/responses/fee-readiness.json" with { type: "json" };
+import metricsStablecoinSupply from "../../fixtures/responses/metrics-stablecoin-supply.json" with { type: "json" };
 import paymentVerify from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import token from "../../fixtures/responses/token.json" with { type: "json" };
+import transactionExpiry from "../../fixtures/responses/transaction-expiry.json" with { type: "json" };
 import x402Preflight from "../../fixtures/responses/x402-preflight.json" with { type: "json" };
 import { eurOneCreated, eurOneDevnetChallenge } from "../../support/eur-one-topup.js";
 import { startFakeSolanaRpc } from "../../support/fake-solana-rpc.js";
@@ -318,6 +321,83 @@ describe("Solana CLI commands map flags to requests", () => {
     expect(await r.done).toBe(2);
     expect(r.json()).toMatchObject({ code: "invalid-input", details: { field: "asset" } });
     expect(r.urls()).toHaveLength(0);
+  });
+});
+
+const EXPIRY_BLOCKHASH = "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV";
+const EURC_MINT = "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr";
+
+describe("Solana CLI commands of the API 0.35 routes", () => {
+  it("Transaction expiry command", async () => {
+    expectCommand("transaction-expiry");
+    const r = run(
+      [
+        "transaction-expiry",
+        "--signature",
+        VERIFY_SIGNATURE,
+        "--blockhash",
+        EXPIRY_BLOCKHASH,
+        "--last-valid-block-height",
+        "444222848",
+        "--json",
+      ],
+      { responses: [answer(transactionExpiry)] },
+    );
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls()).toHaveLength(1);
+    const url = r.urls()[0];
+    expect(url?.pathname).toBe("/v1/solana/transaction/expiry");
+    expect(Object.fromEntries(url?.searchParams ?? []), "the request carries the options").toEqual({
+      signature: VERIFY_SIGNATURE,
+      blockhash: EXPIRY_BLOCKHASH,
+      last_valid_block_height: "444222848",
+    });
+    expect(r.json(), "the CLI prints the expiry JSON").toEqual(transactionExpiry);
+  });
+
+  it("Stablecoin supply command", async () => {
+    expectCommand("metrics-stablecoin-supply");
+    const r = run(["metrics-stablecoin-supply", "--mint", EURC_MINT, "--window", "30d", "--json"], {
+      responses: [answer(metricsStablecoinSupply)],
+    });
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls()).toHaveLength(1);
+    const url = r.urls()[0];
+    expect(url?.pathname).toBe("/v1/solana/metrics/stablecoin-supply");
+    expect(
+      Object.fromEntries(url?.searchParams ?? []),
+      "the request carries mint and window",
+    ).toEqual({ mint: EURC_MINT, window: "30d" });
+    expect(r.json(), "the CLI prints the supply JSON").toEqual(metricsStablecoinSupply);
+  });
+
+  it("Stablecoin supply command with SOL as the mint", async () => {
+    expectCommand("metrics-stablecoin-supply");
+    const r = run(["metrics-stablecoin-supply", "--mint", "SOL", "--json"]);
+    expect(await r.done).toBe(2);
+    expect(r.json()).toMatchObject({ code: "invalid-input", details: { field: "mint" } });
+    expect(r.urls(), "no HTTP request is sent").toHaveLength(0);
+  });
+
+  it("Solana credit summary command with a token", async () => {
+    expectCommand("credits-summary");
+    const creditsToken = creditToken();
+    const env = { CRIPTON_TIER: "pro", CRIPTON_CREDITS_TOKEN: creditsToken };
+    const r = run(["credits-summary", "--json"], { env, responses: [answer(creditSummary)] });
+    expect(await r.done, `exit code (stderr: ${r.err.join("")})`).toBe(0);
+    expect(r.urls().map((url) => url.pathname)).toEqual(["/v1/pro/credits/summary"]);
+    expect(r.json(), "the CLI prints the summary JSON").toEqual(creditSummary);
+    // A boolean, so a failure never prints the token.
+    const leaked = r.out.join("").includes(creditsToken) || r.err.join("").includes(creditsToken);
+    expect(leaked, "neither stdout nor stderr contains the token").toBe(false);
+  });
+
+  it("Solana credit summary command without credentials", async () => {
+    expectCommand("credits-summary");
+    const r = run(["credits-summary", "--json"]);
+    expect(await r.done).toBe(2);
+    expect(r.json()).toMatchObject({ code: "invalid-input", details: { field: "credentials" } });
+    expect(r.urls(), "no HTTP request is sent").toHaveLength(0);
   });
 });
 

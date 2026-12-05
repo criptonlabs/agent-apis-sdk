@@ -8,6 +8,9 @@ const PUBLIC_KEY_BYTES = 32;
 const SIGNATURE_BYTES = 64;
 export const U64_MAX = "18446744073709551615";
 const HISTORY_WINDOWS: readonly string[] = ["1h", "24h", "7d"];
+export const METRIC_WINDOWS = ["1h", "24h", "7d", "30d"] as const;
+const BLOCKHASH_BYTES = 32;
+const MAX_BLOCK_HEIGHT = 9007199254740991;
 
 function leadingOnes(value: string): number {
   let count = 0;
@@ -62,6 +65,14 @@ export function assertHistoryWindow(field: string, value: unknown): "1h" | "24h"
   return value as "1h" | "24h" | "7d";
 }
 
+export function assertMetricWindow(field: string, value: unknown): "1h" | "24h" | "7d" | "30d" {
+  const found = METRIC_WINDOWS.find((name) => name === value);
+  if (found === undefined) {
+    throw new CriptonValidationError(field, `${field} must be one of ${METRIC_WINDOWS.join(", ")}`);
+  }
+  return found;
+}
+
 /** A transaction signature: base58 that decodes to 64 bytes. */
 export function assertSignature(field: string, value: unknown): string {
   if (
@@ -70,6 +81,34 @@ export function assertSignature(field: string, value: unknown): string {
     decodedLength(value) !== SIGNATURE_BYTES
   ) {
     throw new CriptonValidationError(field, `${field} must be a Solana transaction signature`);
+  }
+  return value;
+}
+
+/** A blockhash: base58 that decodes to 32 bytes. */
+export function assertBlockhash(field: string, value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !BASE58_ADDRESS.test(value) ||
+    decodedLength(value) !== BLOCKHASH_BYTES
+  ) {
+    throw new CriptonValidationError(field, `${field} must be a Solana blockhash`);
+  }
+  return value;
+}
+
+/** A block height: an integer from 0 to the largest safe integer. */
+export function assertBlockHeight(field: string, value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_BLOCK_HEIGHT
+  ) {
+    throw new CriptonValidationError(
+      field,
+      `${field} must be an integer from 0 to ${MAX_BLOCK_HEIGHT}`,
+    );
   }
   return value;
 }

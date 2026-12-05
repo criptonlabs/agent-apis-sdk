@@ -1,6 +1,8 @@
 import type { CallOptions, KitResponse } from "@criptonlabs/agent-apis-core";
 import type {
   FeeReadinessResponse,
+  MetricsFeeRegimeResponse,
+  MetricsStablecoinSupplyResponse,
   SlotLatestResponse,
   SolanaAddressKindResponse,
   SolanaHealthHistoryResponse,
@@ -10,6 +12,7 @@ import type {
   SolanaTokenResponse,
   SolanaX402PreflightResponse,
   TokenHygieneResponse,
+  TransactionExpiryResponse,
   TransferReadinessResponse,
 } from "../domain/api-types.js";
 import type { PreparedInstruction, TransferPlan } from "../domain/prepared-transfer.js";
@@ -61,6 +64,15 @@ export interface SolanaDataPort {
     q: { asset: string; amount: string; payTo: string; payer: string }, // amount: base units, digits
     options?: CallOptions,
   ): Promise<KitResponse<SolanaX402PreflightResponse>>;
+  transactionExpiry(
+    q: { signature: string; blockhash: string; lastValidBlockHeight?: number },
+    options?: CallOptions,
+  ): Promise<KitResponse<TransactionExpiryResponse>>;
+  metricsFeeRegime(options?: CallOptions): Promise<KitResponse<MetricsFeeRegimeResponse>>;
+  metricsStablecoinSupply(
+    q: { mint: string; window?: "1h" | "24h" | "7d" | "30d" },
+    options?: CallOptions,
+  ): Promise<KitResponse<MetricsStablecoinSupplyResponse>>;
 }
 
 export type SolanaStatus =

@@ -1,5 +1,5 @@
 import type { PaymentOption } from "@criptonlabs/agent-apis-core";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   creditToken,
   decodePaymentRequired,
@@ -17,11 +17,12 @@ import { problem } from "../../../../core/tests/support/x402-fixtures.js";
 import { PAY_ASSET_MINTS, SOLANA_CAIP2, createSolanaAgentKit } from "../../../src/index.js";
 import solReadinessFixture from "../../fixtures/responses/transfer-readiness-sol.json" with { type: "json" };
 import { startFakeSolanaRpc, type FakeSolanaRpc } from "../../support/fake-solana-rpc.js";
+import { DESTINATION, stopSubmitKits, submitKit } from "../../support/interface-kit.js";
 import { throwawayAddress, throwawayKey } from "../../support/keys.js";
 
 const READINESS_PATH = "/v1/pro/solana/transfer-readiness";
 const SOLANA_SIGNATURE = "5".repeat(88);
-const VERIFY_OR_PREFLIGHT = /\/(payment\/verify|x402\/preflight)$/;
+const VERIFY_OR_PREFLIGHT = /\/(payment\/verify|x402\/preflight|transaction\/expiry)$/;
 
 function devnetOption(asset: "USDC" | "EURC", amount: string): PaymentOption {
   return {
@@ -74,6 +75,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await rpc.stop();
 });
+
+afterEach(stopSubmitKits);
 
 describe("Solana payment verification and preflight only on request", () => {
   it("Paid Solana call sends no verification", async () => {
@@ -138,6 +141,21 @@ describe("Solana payment verification and preflight only on request", () => {
     const result = await kit.credits.topup({ bundle: "eur-1", maxAmount: "1.21" });
 
     expect(result.token === token, "the bundle was bought").toBe(true);
+    expect(verifyOrPreflightRequests(fake)).toEqual([]);
+  });
+
+  it("Pending Solana submission sends no expiry check", async () => {
+    // SOL=0.5 per transfer and SOL=2 per process, readiness `ready`, an RPC that fails after the send.
+    const { kit, fake, rpc, address } = await submitKit({ outcome: "pending" });
+
+    const outcome = await kit.submitTransfer(
+      { source: address, destination: DESTINATION, mint: "SOL", amount: "0.01" },
+      { maxAmount: "0.5" },
+    );
+
+    expect(outcome.status, "the transfer was sent and its outcome is pending").toBe("pending");
+    expect(rpc.methods, "the transfer reached the RPC").toContain("sendTransaction");
+    expect(fake.requests.length, "the readiness request was sent").toBeGreaterThan(0);
     expect(verifyOrPreflightRequests(fake)).toEqual([]);
   });
 });

@@ -86,6 +86,28 @@ const API_027_ROUTES: RouteCase[] = [
   },
 ];
 
+// Design D10 and D13 of `kit-sync-035`: the inputs of the 4 routes of API 0.35, the ones of the
+// recorded fixtures (`tests/fixtures/PROVENANCE.md`), mainnet values the API reads while payments run
+// on testnet. The metrics answer `warming_up` on a fresh stack, so the cases assert parsing, receipts
+// and the `PAYMENT-SIGNATURE` size, never a value.
+const USDC_MAINNET = "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE";
+
+const API_035_ROUTES: RouteCase[] = [
+  { route: "metrics/network", call: (data) => data.metricsNetwork({ window: "1h" }) },
+  {
+    route: "metrics/network-history",
+    call: (data) => data.metricsNetworkHistory({ window: "30d" }),
+  },
+  {
+    route: "metrics/amm-flow",
+    call: (data) => data.metricsAmmFlow({ a: "XRP", b: RLUSD_MAINNET, window: "1h" }),
+  },
+  {
+    route: "metrics/book-trend",
+    call: (data) => data.metricsBookTrend({ base: "XRP", quote: USDC_MAINNET, window: "7d" }),
+  },
+];
+
 describe("XRPL x402 testnet end to end (opt-in)", () => {
   it("reads the free fee route without credentials or payment", async () => {
     const baseUrl = guardedBaseUrl();
@@ -193,46 +215,51 @@ describe("XRPL x402 testnet end to end (opt-in)", () => {
   }, 120_000);
 
   describe("API 0.27 routes on the free tier", () => {
-    it.each(API_027_ROUTES)(
-      "$route",
-      async ({ call }) => {
-        const kit = createXrplAgentKit({ baseUrl: guardedBaseUrl() });
-        const response = await call(kit.data);
-
-        expect(response.data.meta).toBeDefined();
-        expect(response.receipt).toBeNull();
-      },
-      60_000,
-    );
+    it.each(API_027_ROUTES)("$route", expectFreeAnswer, 60_000);
   });
 
   // One kit per route, with the budget of the paid cases above: the 13 calls run one after the other.
+  // Live ledger: autofill, signing and the API settlement, as the paid payment-readiness case.
   describe("API 0.27 routes paid per call", () => {
-    it.each(API_027_ROUTES)(
-      "$route",
-      async ({ route, call }) => {
-        const sent: SentRequest[] = [];
-        const kit = createXrplAgentKit({
-          baseUrl: guardedBaseUrl(),
-          tier: "pro",
-          wallet: { seed: payerSeed(), network: "testnet" },
-          payment: { maxPerCall: "0.05", sessionBudget: "0.2" },
-          transport: recordingTransport(sent),
-        });
-        const response = await call(kit.data);
+    it.each(API_027_ROUTES)("$route", expectPaidAnswer, 60_000);
+  });
 
-        expect(response.data.meta).toBeDefined();
-        expect(response.receipt).not.toBeNull();
-        expect(response.receipt?.network).toBe("xrpl:1");
-        const sizes = sent.flatMap((request) =>
-          request.paymentSignatureBytes === null ? [] : [request.paymentSignatureBytes],
-        );
-        expect(sizes.length).toBeGreaterThan(0);
-        for (const size of sizes) expect(size).toBeLessThanOrEqual(PAYMENT_SIGNATURE_LIMIT);
-        console.info(`payment-signature-bytes ${route} ${Math.max(...sizes)}`);
-        // Live ledger: autofill, signing and the API settlement, as the paid payment-readiness case.
-      },
-      60_000,
-    );
+  describe("API 0.35 routes on the free tier", () => {
+    it.each(API_035_ROUTES)("$route", expectFreeAnswer, 60_000);
+  });
+
+  // One kit per route, with the budget of the paid cases above: the 4 calls run one after the other.
+  describe("API 0.35 routes paid per call", () => {
+    it.each(API_035_ROUTES)("$route", expectPaidAnswer, 60_000);
   });
 });
+
+async function expectFreeAnswer({ call }: RouteCase): Promise<void> {
+  const kit = createXrplAgentKit({ baseUrl: guardedBaseUrl() });
+  const response = await call(kit.data);
+
+  expect(response.data.meta).toBeDefined();
+  expect(response.receipt).toBeNull();
+}
+
+async function expectPaidAnswer({ route, call }: RouteCase): Promise<void> {
+  const sent: SentRequest[] = [];
+  const kit = createXrplAgentKit({
+    baseUrl: guardedBaseUrl(),
+    tier: "pro",
+    wallet: { seed: payerSeed(), network: "testnet" },
+    payment: { maxPerCall: "0.05", sessionBudget: "0.2" },
+    transport: recordingTransport(sent),
+  });
+  const response = await call(kit.data);
+
+  expect(response.data.meta).toBeDefined();
+  expect(response.receipt).not.toBeNull();
+  expect(response.receipt?.network).toBe("xrpl:1");
+  const sizes = sent.flatMap((request) =>
+    request.paymentSignatureBytes === null ? [] : [request.paymentSignatureBytes],
+  );
+  expect(sizes.length).toBeGreaterThan(0);
+  for (const size of sizes) expect(size).toBeLessThanOrEqual(PAYMENT_SIGNATURE_LIMIT);
+  console.info(`payment-signature-bytes ${route} ${Math.max(...sizes)}`);
+}

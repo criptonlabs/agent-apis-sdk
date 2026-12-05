@@ -1,3 +1,4 @@
+import type { CreditSummaryResponse } from "../domain/credit-summary.js";
 import type { PaymentOption } from "../domain/payment-option.js";
 
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
@@ -140,6 +141,8 @@ export interface CreditsApi {
   lastKnownBalance(): CreditBalance | null;
   topupSpent(): string;
   hasToken(): boolean;
+  /** Reads the credit summary on an explicit call; `credits` and `receipt` are null, `replayed` false. */
+  summary(): Promise<KitResponse<CreditSummaryResponse>>;
 }
 
 export interface KitConfig {

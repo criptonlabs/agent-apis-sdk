@@ -242,6 +242,7 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
       lastKnownBalance: () => api.lastKnownBalance(),
       topupSpent: () => api.topupSpent(),
       hasToken: () => api.hasCreditToken(),
+      summary: () => api.creditSummary(),
       rotateToken: () => api.rotateToken(),
       siwxEnabled: () => api.siwxEnabled(),
       adoptToken: (token) => api.adoptToken(token),

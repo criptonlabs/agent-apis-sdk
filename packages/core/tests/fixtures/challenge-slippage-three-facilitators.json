@@ -1,0 +1,351 @@
+{
+  "status": 402,
+  "headers": {
+    "content-type": "application/problem+json",
+    "cache-control": "no-store",
+    "payment-required": "eyJ4NDAyVmVyc2lvbiI6MiwicmVzb3VyY2UiOnsidXJsIjoiaHR0cHM6Ly9hcGkuY3JpcHRvbmxhYnMuY29tL3YxL3Byby94cnBsL3NsaXBwYWdlIiwiZGVzY3JpcHRpb24iOiJTbGlwcGFnZSBhbmQgYXZlcmFnZSBwcmljZSBmb3IgYnV5aW5nIG9yIHNlbGxpbmcgYW4gYW1vdW50IG9mIGJhc2UgY3VycmVuY3kuIiwibWltZVR5cGUiOiJhcHBsaWNhdGlvbi9qc29uIiwic2VydmljZU5hbWUiOiJDcmlwdG9ubGFicyBBZ2VudCBBUElzIiwidGFncyI6WyJ4cnBsIiwic29sYW5hIiwicHJlLXBheW1lbnQtY2hlY2siLCJtYXJrZXQtbWV0cmljcyIsInBheW1lbnQtdmVyaWZpY2F0aW9uIl0sImljb25VcmwiOiJodHRwczovL2FwaS5jcmlwdG9ubGFicy5jb20vaWNvbi5wbmcifSwiYWNjZXB0cyI6W3sic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIiwiYXNzZXQiOiJFUGpGV2RkNUF1ZnFTU3FlTTJxTjF4enliYXBDOEc0d0VHR2tad3lURHQxdiIsImFtb3VudCI6IjI5MDQwIiwicGF5VG8iOiJHRUp5U1VpNkxqSHdRV0tEMkJEZzNUaUdLd2hLbUJVN0pKVGpaZmsxUkQ1NCIsIm1heFRpbWVvdXRTZWNvbmRzIjo2MCwiZXh0cmEiOnsiZmVlUGF5ZXIiOiJDak5GVGp2QmhiSkpkMkI1ZVBQTUhSTHgxRUxacGE4ZHdRZ0dMNzI3ZUt3dyJ9fSx7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6InNvbGFuYTo1ZXlrdDRVc0Z2OFA4TkpkVFJFcFkxdnpxS3FaS3ZkcCIsImFzc2V0IjoiRVBqRldkZDVBdWZxU1NxZU0ycU4xeHp5YmFwQzhHNHdFR0drWnd5VER0MXYiLCJhbW91bnQiOiIyOTA0MCIsInBheVRvIjoiR0VKeVNVaTZMakh3UVdLRDJCRGczVGlHS3doS21CVTdKSlRqWmZrMVJENTQiLCJtYXhUaW1lb3V0U2Vjb25kcyI6NjAsImV4dHJhIjp7ImZlZVBheWVyIjoiQkVOckxvVWJuZHhvTk1VUzVKWEFwR010TnlrTGpGWFhpeE10cER3RFI5U1AifX0seyJzY2hlbWUiOiJleGFjdCIsIm5ldHdvcmsiOiJzb2xhbmE6NWV5a3Q0VXNGdjhQOE5KZFRSRXBZMXZ6cUtxWkt2ZHAiLCJhc3NldCI6IkVQakZXZGQ1QXVmcVNTcWVNMnFOMXh6eWJhcEM4RzR3RUdHa1p3eVREdDF2IiwiYW1vdW50IjoiMjkwNDAiLCJwYXlUbyI6IkdFSnlTVWk2TGpId1FXS0QyQkRnM1RpR0t3aEttQlU3SkpUalpmazFSRDU0IiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJmZWVQYXllciI6Ikg5N2pNY3lOc291Q1NlN3NXb3lzRDVuTDFCY3ZwUDhESER6RU5IWlY4c3ZvIn19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIiwiYXNzZXQiOiJIendxYktadzhIeE1ONmJGMnlGWk5yaHQzYzJpWFh6cEtjRnU3dUJFREt0ciIsImFtb3VudCI6IjI0MjAwIiwicGF5VG8iOiJHRUp5U1VpNkxqSHdRV0tEMkJEZzNUaUdLd2hLbUJVN0pKVGpaZmsxUkQ1NCIsIm1heFRpbWVvdXRTZWNvbmRzIjo2MCwiZXh0cmEiOnsiZmVlUGF5ZXIiOiJDak5GVGp2QmhiSkpkMkI1ZVBQTUhSTHgxRUxacGE4ZHdRZ0dMNzI3ZUt3dyJ9fSx7InNjaGVtZSI6ImV4YWN0IiwibmV0d29yayI6InNvbGFuYTo1ZXlrdDRVc0Z2OFA4TkpkVFJFcFkxdnpxS3FaS3ZkcCIsImFzc2V0IjoiSHp3cWJLWnc4SHhNTjZiRjJ5RlpOcmh0M2MyaVhYenBLY0Z1N3VCRURLdHIiLCJhbW91bnQiOiIyNDIwMCIsInBheVRvIjoiR0VKeVNVaTZMakh3UVdLRDJCRGczVGlHS3doS21CVTdKSlRqWmZrMVJENTQiLCJtYXhUaW1lb3V0U2Vjb25kcyI6NjAsImV4dHJhIjp7ImZlZVBheWVyIjoiQkVOckxvVWJuZHhvTk1VUzVKWEFwR010TnlrTGpGWFhpeE10cER3RFI5U1AifX0seyJzY2hlbWUiOiJleGFjdCIsIm5ldHdvcmsiOiJzb2xhbmE6NWV5a3Q0VXNGdjhQOE5KZFRSRXBZMXZ6cUtxWkt2ZHAiLCJhc3NldCI6Ikh6d3FiS1p3OEh4TU42YkYyeUZaTnJodDNjMmlYWHpwS2NGdTd1QkVES3RyIiwiYW1vdW50IjoiMjQyMDAiLCJwYXlUbyI6IkdFSnlTVWk2TGpId1FXS0QyQkRnM1RpR0t3aEttQlU3SkpUalpmazFSRDU0IiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJmZWVQYXllciI6Ikg5N2pNY3lOc291Q1NlN3NXb3lzRDVuTDFCY3ZwUDhESER6RU5IWlY4c3ZvIn19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoieHJwbDowIiwiYXNzZXQiOiI1MjRDNTU1MzQ0MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwiYW1vdW50IjoiMC4wMjkwNCIsInBheVRvIjoicmFUYmRWV0UzVkhaRm9kODQ4WTVEV2g5ZkpoM0xIcTZiIiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJpc3N1ZXIiOiJyTXhDS2JFRHdxcjc2UXVoZVNVTWRFR2Y0Qjl4SjhtNURlIiwiYXJlRmVlc1Nwb25zb3JlZCI6ZmFsc2UsInNvdXJjZVRhZyI6NTg5NDAyOTg1LCJpbnZvaWNlSWQiOiJ4NDAyOi92MS9wcm8veHJwbC9zbGlwcGFnZSJ9fV0sImV4dGVuc2lvbnMiOnsiYmF6YWFyIjp7ImluZm8iOnsiaW5wdXQiOnsidHlwZSI6Imh0dHAiLCJtZXRob2QiOiJHRVQiLCJxdWVyeVBhcmFtcyI6eyJiYXNlIjoiWFJQIiwicXVvdGUiOiJVU0QucnZZQWZXajVnaDY3b1Y2ZlczMlp6UDNBdzRFdWJzNTlCIiwiYW1vdW50IjoiMTAwMCJ9fSwib3V0cHV0Ijp7InR5cGUiOiJqc29uIiwiZXhhbXBsZSI6eyJiYXNlIjoiWFJQIiwicXVvdGUiOiJVU0QucnZZQWZXajVnaDY3b1Y2ZlczMlp6UDNBdzRFdWJzNTlCIn19fSwic2NoZW1hIjp7InR5cGUiOiJvYmplY3QiLCJwcm9wZXJ0aWVzIjp7ImlucHV0Ijp7InR5cGUiOiJvYmplY3QiLCJwcm9wZXJ0aWVzIjp7InR5cGUiOnsiY29uc3QiOiJodHRwIn0sIm1ldGhvZCI6eyJlbnVtIjpbIkdFVCJdfSwicXVlcnlQYXJhbXMiOnsidHlwZSI6Im9iamVjdCIsInByb3BlcnRpZXMiOnsiYmFzZSI6eyJ0eXBlIjoic3RyaW5nIn0sInF1b3RlIjp7InR5cGUiOiJzdHJpbmcifSwiYW1vdW50Ijp7InR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbImJhc2UiLCJxdW90ZSIsImFtb3VudCJdfX0sInJlcXVpcmVkIjpbInR5cGUiLCJtZXRob2QiXX0sIm91dHB1dCI6eyJ0eXBlIjoib2JqZWN0IiwicHJvcGVydGllcyI6eyJ0eXBlIjp7InR5cGUiOiJzdHJpbmcifSwiZXhhbXBsZSI6eyJ0eXBlIjoib2JqZWN0IiwicHJvcGVydGllcyI6eyJiYXNlIjp7InR5cGUiOiJzdHJpbmcifSwicXVvdGUiOnsidHlwZSI6InN0cmluZyJ9fX19LCJyZXF1aXJlZCI6WyJ0eXBlIl19fSwicmVxdWlyZWQiOlsiaW5wdXQiXX19LCJjb20uY3JpcHRvbmxhYnMvcHJlcGFpZC1jcmVkaXRzIjp7ImluZm8iOnsiYnVuZGxlX3ZlcnNpb24iOiIyMDI2LTEwLTI2IiwidG9wdXBfdXJsIjoiaHR0cHM6Ly9hcGkuY3JpcHRvbmxhYnMuY29tL3YxL3Byby9jcmVkaXRzL3tpZH0iLCJhc3NldHMiOnsiRVVSIjpbeyJhc3NldCI6IkVVUkMiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIn1dLCJVU0QiOlt7ImFzc2V0IjoiVVNEQyIsIm5ldHdvcmsiOiJzb2xhbmE6NWV5a3Q0VXNGdjhQOE5KZFRSRXBZMXZ6cUtxWkt2ZHAifSx7ImFzc2V0IjoiUkxVU0QiLCJuZXR3b3JrIjoieHJwbDowIn1dfSwiYnVuZGxlcyI6W3siaWQiOiJldXItMSIsImFtb3VudCI6IjEuMjEiLCJjcmVkaXRlZF91bml0cyI6IjEiLCJhcHByb3hfY2FsbHMiOjUwfSx7ImlkIjoiZXVyLTIiLCJhbW91bnQiOiIyLjQyIiwiY3JlZGl0ZWRfdW5pdHMiOiIyLjIiLCJhcHByb3hfY2FsbHMiOjExMH0seyJpZCI6ImV1ci0xMCIsImFtb3VudCI6IjEyLjEwIiwiY3JlZGl0ZWRfdW5pdHMiOiIxMS41IiwiYXBwcm94X2NhbGxzIjo1NzV9LHsiaWQiOiJldXItNTAiLCJhbW91bnQiOiI2MC41MCIsImNyZWRpdGVkX3VuaXRzIjoiNjAiLCJhcHByb3hfY2FsbHMiOjMwMDB9LHsiaWQiOiJ1c2Qtc3RhcnRlciIsImFtb3VudCI6IjEuMDAiLCJjcmVkaXRlZF91bml0cyI6IjAuODIiLCJhcHByb3hfY2FsbHMiOjM0fSx7ImlkIjoidXNkLTEiLCJhbW91bnQiOiIxLjIxIiwiY3JlZGl0ZWRfdW5pdHMiOiIxIiwiYXBwcm94X2NhbGxzIjo0MX0seyJpZCI6InVzZC0yIiwiYW1vdW50IjoiMi40MiIsImNyZWRpdGVkX3VuaXRzIjoiMi4yIiwiYXBwcm94X2NhbGxzIjo5MX0seyJpZCI6InVzZC0xMCIsImFtb3VudCI6IjEyLjEwIiwiY3JlZGl0ZWRfdW5pdHMiOiIxMS41IiwiYXBwcm94X2NhbGxzIjo0Nzl9LHsiaWQiOiJ1c2QtNTAiLCJhbW91bnQiOiI2MC41MCIsImNyZWRpdGVkX3VuaXRzIjoiNjAiLCJhcHByb3hfY2FsbHMiOjI1MDB9XSwiY2xpZW50X3NldHVwIjp7Imd1aWRlIjoiaHR0cHM6Ly9hcGkuY3JpcHRvbmxhYnMuY29tL2RvY3MvZ3VpZGVzL3BheW1lbnRzLm1kI2NsaWVudC1zZXR1cCJ9fSwic2NoZW1hIjp7InR5cGUiOiJvYmplY3QifX0sInNpZ24taW4td2l0aC14Ijp7ImluZm8iOnsiZG9tYWluIjoiYXBpLmNyaXB0b25sYWJzLmNvbSIsInVyaSI6Imh0dHBzOi8vYXBpLmNyaXB0b25sYWJzLmNvbS92MS9wcm8veHJwbC9zbGlwcGFnZSIsInZlcnNpb24iOiIxIiwibm9uY2UiOiI2YjBmZTE2MjExMDczMmMzOTk2OGQ3MGI0ODc1ZjE0MyIsImlzc3VlZEF0IjoiMjAyNi0xMi0wMlQwOToxNDoxMFoiLCJleHBpcmF0aW9uVGltZSI6IjIwMjYtMTItMDJUMDk6MTk6MTBaIn0sInN1cHBvcnRlZENoYWlucyI6W3siY2hhaW5JZCI6InNvbGFuYTo1ZXlrdDRVc0Z2OFA4TkpkVFJFcFkxdnpxS3FaS3ZkcCIsInR5cGUiOiJlZDI1NTE5Iiwic2lnbmF0dXJlU2NoZW1lIjoic2l3cyJ9XSwic2NoZW1hIjp7IiRzY2hlbWEiOiJodHRwczovL2pzb24tc2NoZW1hLm9yZy9kcmFmdC8yMDIwLTEyL3NjaGVtYSIsInR5cGUiOiJvYmplY3QiLCJwcm9wZXJ0aWVzIjp7ImRvbWFpbiI6eyJ0eXBlIjoic3RyaW5nIn0sImFkZHJlc3MiOnsidHlwZSI6InN0cmluZyJ9LCJzdGF0ZW1lbnQiOnsidHlwZSI6InN0cmluZyJ9LCJ1cmkiOnsidHlwZSI6InN0cmluZyIsImZvcm1hdCI6InVyaSJ9LCJ2ZXJzaW9uIjp7InR5cGUiOiJzdHJpbmcifSwiY2hhaW5JZCI6eyJ0eXBlIjoic3RyaW5nIn0sInR5cGUiOnsidHlwZSI6InN0cmluZyJ9LCJub25jZSI6eyJ0eXBlIjoic3RyaW5nIn0sImlzc3VlZEF0Ijp7InR5cGUiOiJzdHJpbmciLCJmb3JtYXQiOiJkYXRlLXRpbWUifSwiZXhwaXJhdGlvblRpbWUiOnsidHlwZSI6InN0cmluZyIsImZvcm1hdCI6ImRhdGUtdGltZSJ9LCJub3RCZWZvcmUiOnsidHlwZSI6InN0cmluZyIsImZvcm1hdCI6ImRhdGUtdGltZSJ9LCJyZXF1ZXN0SWQiOnsidHlwZSI6InN0cmluZyJ9LCJyZXNvdXJjZXMiOnsidHlwZSI6ImFycmF5IiwiaXRlbXMiOnsidHlwZSI6InN0cmluZyIsImZvcm1hdCI6InVyaSJ9fSwic2lnbmF0dXJlIjp7InR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbImRvbWFpbiIsImFkZHJlc3MiLCJ1cmkiLCJ2ZXJzaW9uIiwiY2hhaW5JZCIsInR5cGUiLCJub25jZSIsImlzc3VlZEF0Iiwic2lnbmF0dXJlIl19fX19"
+  },
+  "body": {
+    "x402Version": 2,
+    "resource": {
+      "url": "https://api.criptonlabs.com/v1/pro/xrpl/slippage",
+      "description": "Slippage and average price for buying or selling an amount of base currency.",
+      "mimeType": "application/json",
+      "serviceName": "Criptonlabs Agent APIs",
+      "tags": ["xrpl", "solana", "pre-payment-check", "market-metrics", "payment-verification"],
+      "iconUrl": "https://api.criptonlabs.com/icon.png"
+    },
+    "accepts": [
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "29040",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "29040",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "BENrLoUbndxoNMUS5JXApGMtNykLjFXXixMtpDwDR9SP"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "29040",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "H97jMcyNsouCSe7sWoysD5nL1BcvpP8DHDzENHZV8svo"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+        "amount": "24200",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+        "amount": "24200",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "BENrLoUbndxoNMUS5JXApGMtNykLjFXXixMtpDwDR9SP"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr",
+        "amount": "24200",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "H97jMcyNsouCSe7sWoysD5nL1BcvpP8DHDzENHZV8svo"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "xrpl:0",
+        "asset": "524C555344000000000000000000000000000000",
+        "amount": "0.02904",
+        "payTo": "raTbdVWE3VHZFod848Y5DWh9fJh3LHq6b",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "issuer": "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "areFeesSponsored": false,
+          "sourceTag": 589402985,
+          "invoiceId": "x402:/v1/pro/xrpl/slippage"
+        }
+      }
+    ],
+    "extensions": {
+      "bazaar": {
+        "info": {
+          "input": {
+            "type": "http",
+            "method": "GET",
+            "queryParams": {
+              "base": "XRP",
+              "quote": "USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
+              "amount": "1000"
+            }
+          },
+          "output": {
+            "type": "json",
+            "example": {
+              "base": "XRP",
+              "quote": "USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B"
+            }
+          }
+        },
+        "schema": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "http"
+                },
+                "method": {
+                  "enum": ["GET"]
+                },
+                "queryParams": {
+                  "type": "object",
+                  "properties": {
+                    "base": {
+                      "type": "string"
+                    },
+                    "quote": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["base", "quote", "amount"]
+                }
+              },
+              "required": ["type", "method"]
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "example": {
+                  "type": "object",
+                  "properties": {
+                    "base": {
+                      "type": "string"
+                    },
+                    "quote": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "required": ["type"]
+            }
+          },
+          "required": ["input"]
+        }
+      },
+      "com.criptonlabs/prepaid-credits": {
+        "info": {
+          "bundle_version": "2026-10-26",
+          "topup_url": "https://api.criptonlabs.com/v1/pro/credits/{id}",
+          "assets": {
+            "EUR": [
+              {
+                "asset": "EURC",
+                "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+              }
+            ],
+            "USD": [
+              {
+                "asset": "USDC",
+                "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+              },
+              {
+                "asset": "RLUSD",
+                "network": "xrpl:0"
+              }
+            ]
+          },
+          "bundles": [
+            {
+              "id": "eur-1",
+              "amount": "1.21",
+              "credited_units": "1",
+              "approx_calls": 50
+            },
+            {
+              "id": "eur-2",
+              "amount": "2.42",
+              "credited_units": "2.2",
+              "approx_calls": 110
+            },
+            {
+              "id": "eur-10",
+              "amount": "12.10",
+              "credited_units": "11.5",
+              "approx_calls": 575
+            },
+            {
+              "id": "eur-50",
+              "amount": "60.50",
+              "credited_units": "60",
+              "approx_calls": 3000
+            },
+            {
+              "id": "usd-starter",
+              "amount": "1.00",
+              "credited_units": "0.82",
+              "approx_calls": 34
+            },
+            {
+              "id": "usd-1",
+              "amount": "1.21",
+              "credited_units": "1",
+              "approx_calls": 41
+            },
+            {
+              "id": "usd-2",
+              "amount": "2.42",
+              "credited_units": "2.2",
+              "approx_calls": 91
+            },
+            {
+              "id": "usd-10",
+              "amount": "12.10",
+              "credited_units": "11.5",
+              "approx_calls": 479
+            },
+            {
+              "id": "usd-50",
+              "amount": "60.50",
+              "credited_units": "60",
+              "approx_calls": 2500
+            }
+          ],
+          "client_setup": {
+            "guide": "https://api.criptonlabs.com/docs/guides/payments.md#client-setup"
+          }
+        },
+        "schema": {
+          "type": "object"
+        }
+      },
+      "sign-in-with-x": {
+        "info": {
+          "domain": "api.criptonlabs.com",
+          "uri": "https://api.criptonlabs.com/v1/pro/xrpl/slippage",
+          "version": "1",
+          "nonce": "6b0fe162110732c39968d70b4875f143",
+          "issuedAt": "2026-12-02T09:14:10Z",
+          "expirationTime": "2026-12-02T09:19:10Z"
+        },
+        "supportedChains": [
+          {
+            "chainId": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+            "type": "ed25519",
+            "signatureScheme": "siws"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "domain": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            },
+            "statement": {
+              "type": "string"
+            },
+            "uri": {
+              "type": "string",
+              "format": "uri"
+            },
+            "version": {
+              "type": "string"
+            },
+            "chainId": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "nonce": {
+              "type": "string"
+            },
+            "issuedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "expirationTime": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "notBefore": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "requestId": {
+              "type": "string"
+            },
+            "resources": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "signature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "domain",
+            "address",
+            "uri",
+            "version",
+            "chainId",
+            "type",
+            "nonce",
+            "issuedAt",
+            "signature"
+          ]
+        }
+      }
+    },
+    "type": "https://api.criptonlabs.com/errors/payment-required.md",
+    "title": "Payment Required",
+    "status": 402,
+    "detail": "A valid payment is required. Sign one of the accepted payment options and retry.",
+    "instance": "/v1/pro/xrpl/slippage"
+  }
+}
