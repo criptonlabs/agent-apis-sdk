@@ -388,6 +388,7 @@ API text in tool errors (`title`, `detail`, `code`, `instance`, `eventId`, payme
 ## Security notes
 
 - Provide the seed and the credit token only through the environment; never in code, prompts, logs or command-line arguments.
+- The model behind your agent never receives the seed or the credit token: no tool takes a secret as input or returns one, and errors do not echo them. What you type into a prompt and every tool result do reach your LLM provider: never paste a secret into a prompt, and use a local model when that data must stay on your machine. What the model can make the kit spend is capped in code: per-call payments by `CRIPTON_MAX_PER_CALL` and `CRIPTON_SESSION_BUDGET`, and submissions, listed only when send limits are set, by those limits.
 - `xrpl_prepare_payment` output is unsigned; review it before any signing happens elsewhere.
 - Use a dedicated, low-balance payer wallet and set a small `CRIPTON_MAX_PER_CALL`.
 - With an external signer the vendor holds the key: keep its credentials in the environment or a secret store, never in code or files. The kit checks every signature before sending; it promises nothing on the vendor's behalf.

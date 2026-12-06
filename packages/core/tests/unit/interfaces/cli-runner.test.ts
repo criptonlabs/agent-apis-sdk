@@ -369,7 +369,7 @@ describe("CLI runner", () => {
     const eventId = `${"a".repeat(60)}\n${"b".repeat(439)}`;
     const first = await runAmbiguousTopup({ event_id: eventId });
     expect(first.code).toBe(4);
-    expect(first.printed.eventId).toBe(`${eventId.slice(0, 128).replace("\n", " ")}[truncated]`);
+    expect(first.printed.eventId).toBe(`${eventId.slice(0, 128).replaceAll("\n", " ")}[truncated]`);
     expect(first.printed.untrustedApiText).toBe(true);
     expect(occurrences(first.stdout, first.token), "stdout holds the provisional token once").toBe(
       1,

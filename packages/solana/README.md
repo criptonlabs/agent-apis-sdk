@@ -392,6 +392,7 @@ API text in tool errors (`title`, `detail`, `code`, `instance`, `eventId`, payme
 ## Security notes
 
 - Provide the secret key and the credit token only through the environment; never in code, prompts, logs, files or command-line arguments.
+- The model behind your agent never receives the secret key or the credit token: no tool takes a secret as input or returns one (`solana_credits_topup` never returns the bought token), and errors do not echo them. What you type into a prompt and every tool result do reach your LLM provider: never paste a secret into a prompt, and use a local model when that data must stay on your machine. What the model can make the kit spend is capped in code: per-call payments by `CRIPTON_MAX_PER_CALL` and `CRIPTON_SESSION_BUDGET`, top-ups by `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET`, and submissions, listed only when send limits are set, by those limits.
 - `solana_prepare_transfer` output is unsigned; review it before any signing happens elsewhere.
 - Use a dedicated, low-balance payer wallet and set a small `CRIPTON_MAX_PER_CALL`.
 - Use your own `CRIPTON_SOLANA_RPC_URL` in production; the public RPC of each network is rate-limited.

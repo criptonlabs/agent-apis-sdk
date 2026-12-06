@@ -276,7 +276,7 @@ describe("tool error JSON: remaining API text is bounded", () => {
     bounded?.forEach((entry, i) => {
       const source = options[i];
       expect(keptPart(entry.payTo)).toBe(source?.payTo.slice(0, 64));
-      expect(keptPart(entry.network)).toBe(source?.network.slice(0, 64).replace("\n", " "));
+      expect(keptPart(entry.network)).toBe(source?.network.slice(0, 64).replaceAll("\n", " "));
       expect(keptPart(entry.asset)).toBe(source?.asset.slice(0, 64));
       expect(keptPart(entry.amount)).toBe(source?.amount.slice(0, 64));
     });

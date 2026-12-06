@@ -381,7 +381,7 @@ function answer(state: RpcState, request: RpcRequest): Step<Answer> {
   const params = request.params ?? [];
   state.record.methods.push(request.method);
   state.record.requests.push({ method: request.method, params });
-  const handler = handlers[request.method];
+  const handler = Object.hasOwn(handlers, request.method) ? handlers[request.method] : undefined;
   return handler ? handler(state, params) : notSupported(request.method);
 }
 
