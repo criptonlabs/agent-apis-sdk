@@ -1,0 +1,39 @@
+{
+  "address": "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6",
+  "limit": 20,
+  "offers": [
+    {
+      "seq": 92994650,
+      "sells": {
+        "asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+        "value": "9.385938",
+        "currency_ascii": "USDC"
+      },
+      "buys": {
+        "asset": "XRP",
+        "value": "10"
+      },
+      "price": "1.065423615625843682",
+      "funded_ratio": "1",
+      "expires_at": null,
+      "expired": false,
+      "passive": true,
+      "sell": false,
+      "hybrid": false
+    }
+  ],
+  "totals": {
+    "offer_count": 1,
+    "unfunded": 0
+  },
+  "marker": "eyJ2IjoxLCJlIjoib2ZmZXJzIiwiYSI6InJHQXMzbnBZeTFWd0xQRTkya3ZLdkEyUVlMUjZGU0E5bjYiLCJtIjoiMTVGMTVGOTUyQkE4MDEwODYwMjg4MDBENThEREQ0NkRGNzY2RkFEMUUyREM2MDNDMkQyQzY5MzBDNTYyNjRFQyw3MCJ9",
+  "checks_failed": [],
+  "meta": {
+    "ledger_index": 108586499,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:49.340Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

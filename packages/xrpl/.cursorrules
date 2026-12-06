@@ -1,0 +1,50 @@
+# Rules for coding agents using @criptonlabs/agent-apis-xrpl
+
+Applies when writing XRP Ledger payment or DEX code.
+
+- Query the kit (or the API) before building or submitting a transaction: `xrpl_payment_readiness`, `xrpl_paths`, `xrpl_fee`, `xrpl_dex_quote`.
+- Use `xrpl_prepare_payment` to get an unsigned `Payment`; preparation never signs or submits it. Only `xrpl_submit_payment` signs and submits, and only when a wallet and both send limits are configured.
+- Check readiness first and surface its reasons; do not submit when the verdict is not ready.
+- Read `meta.stale` on every response and treat stale data as possibly out of date.
+- Amounts are decimal strings; never use floats. Assets are written `"XRP"` or `"CODE.issuer"`: `CODE` is a case-sensitive 3-character code (`usd` and `USD` are different tokens) or a 40-hex code, and `issuer` is a classic XRPL address, for example `USD.rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B`. A longer code such as RLUSD is written in its 40-hex form: `524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De`.
+- `depth` is an integer from 1 to 9007199254740991; the API serves it in buckets of 10, 50 or 100 levels per side, reported as `depth_effective`. `xrpl_slippage` takes `side` (`buy`, the API default, or `sell`); `xrpl_orderbook` and `xrpl_slippage` take `domain` (a 64-hex PermissionedDomain id); `xrpl_payment_readiness` takes `credentials` (1 to 8 distinct 64-hex credential entry ids); the `asset` of `xrpl_payment_readiness` and `xrpl_payment_verify` (only those inputs) also accepts a 48-hex MPT issuance id such as `0000012FFD9EE5DA93AC614B4DB94D7E0FCE415CA51BED47`, with `amount` in whole base units.
+- The `xrpl_x402_preflight` `asset` is `XRP`, a case-sensitive 3-character code or a 40-hex code, with the issuer in `issuer`; its `amount` is in drops for XRP and in token units for an issued asset.
+- The kit calls `xrpl_payment_verify` and `xrpl_x402_preflight` only when asked and never on its own: do not wire them into a payment or top-up path. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
+- Verdicts, scores, bands and codes are the API's, passed through unchanged; a verdict such as `block` or `underpaid` is a result, never an error.
+- Slippage `partial` is true when `filled` is above 0 and below `amount`; a partial fill reports `avg_price`, `slippage_pct` and `avg_price_after_fees` of the filled part.
+- Free routes live under `/v1/xrpl/*`; paid routes under `/v1/pro/xrpl/*`. Credit purchases use `/v1/pro/credits/*`; the price index is `GET /v1/pro/requirements`.
+- Payment is opt-in: `CRIPTON_TIER=pro`, `CRIPTON_XRPL_PAYER_SEED` and a mandatory `CRIPTON_MAX_PER_CALL`; `CRIPTON_SESSION_BUDGET` is optional.
+- Paid calls from one XRPL wallet are paid one at a time in a process: each payment waits for the previous paid retry to answer. A payment that waits more than 20 seconds fails with `payment-busy`, with nothing signed or charged. Payments are not serialized across processes: two processes sharing one wallet can still sign two payments with the same sequence, and one of them is refused and never charged.
+- Never hardcode prices or amounts to pay; read them from the API (`GET /v1/pro/requirements`, `kit.prices()`, `kit.priceOf(resource)`).
+- Prepaid credits: `CRIPTON_CREDITS_TOKEN` (a `clc_...` token, needs `CRIPTON_TIER=pro`) is sent as `Authorization: Bearer` on paid-tier calls. `xrpl_credits_status` reports whether a token is configured and the last known balance, never the token.
+- `xrpl_credits_summary` (CLI `credits-summary`) reads the credit summary (units left per denomination, lots with their expiry, the last 14 days of use) for free, and only with the credit token: on XRPL a `clc_` token in `CRIPTON_CREDITS_TOKEN`. It has a small daily read quota per wallet; once spent, it answers `rate-limited` until 00:00 UTC. It never pays and never returns the token; do not poll it.
+- `xrpl_metrics_network` gives no fee to set on a transaction; use `xrpl_fee` for that. Metric baselines answer `warming_up` at first; bands, regimes and reasons are results, never errors.
+- Never hardcode, log or commit a seed, private key or credit token; read it from the environment only.
+- Handle errors by their `{ code, message }` shape.
+
+## Purchase limits
+
+- A top-up needs its own maximum: `maxAmount` in `kit.credits.topup({ bundle, maxAmount })`, `--max` in `agent-apis-xrpl topup <bundle> --max <amount>`.
+- `maxPerCall` and `sessionBudget` never apply to purchases; they limit per-call payments only.
+- `credits.topupBudget`, set in code, caps the total of the process's purchases.
+- `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` are Solana settings (the per-purchase maximum of `solana_credits_topup` and the cap on a process's Solana top-ups); the XRPL kit ignores them (the core still checks that they are set together or not at all). The XRPL purchase limits are `--max` in the CLI, and `maxAmount` with `credits.topupBudget` in code.
+- A credit token is shown once: store it in `CRIPTON_CREDITS_TOKEN` right away. An XRPL wallet cannot recover a lost credit token (no token rotation on XRPL).
+- No tool buys credits in the XRPL kit; top-ups happen only through the programmatic `kit.credits.topup` and the CLI `topup` command.
+
+## Submitting payments
+
+- `xrpl_submit_payment` signs and sends a payment from the configured wallet only: its `source` must be the address of `CRIPTON_XRPL_PAYER_SEED`. It takes the inputs of `xrpl_prepare_payment`, checks readiness again, builds the transaction itself, signs it once, submits it and waits for the node.
+- It exists only with a wallet and both `CRIPTON_XRPL_SEND_MAX` and `CRIPTON_XRPL_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount`, the asset written `XRP` or `CODE.issuer` (a case-sensitive 3-character code or a 40-hex code; an MPT issuance id is refused), for example `CRIPTON_XRPL_SEND_MAX=XRP=25,524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De=10`. They are the operator's caps, not prices.
+- `CRIPTON_XRPL_SEND_MAX` is the most one payment may deliver in each asset (for a cross-currency payment the source asset's entry also bounds `SendMax`); `CRIPTON_XRPL_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees never count).
+- An asset that `CRIPTON_XRPL_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with `status`, `hash` and `lastLedgerSequence`:
+  - `confirmed`: validated with `tesSUCCESS`; `delivered` is what the destination received.
+  - `failed`: validated with another result (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: not found with the node's full history searched past `lastLedgerSequence`; it can no longer enter a ledger.
+  - `rejected`: refused on submission with a `tem` code; it never enters a ledger.
+  - `pending`: the outcome is not known yet. `pending`: do not submit it again; check the hash after `lastLedgerSequence`, or call verify on request.
+- The kit never verifies on its own; call `xrpl_payment_verify` only when the user asks.
+
+## Disclaimer
+
+- Provided as is, without warranty, at the user's own risk; not financial, investment, legal or tax advice. Verdicts, scores and quotes are the API's estimates and may be wrong or stale. The authors are not liable for any loss of funds. Full text: the package README Disclaimer and https://api.criptonlabs.com/terms.

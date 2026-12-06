@@ -1,0 +1,16 @@
+---
+"@criptonlabs/agent-apis-core": minor
+---
+
+First public release on npm. Network-independent core for the typed clients of the hosted Criptonlabs Agent APIs (https://api.criptonlabs.com), shared by the XRP Ledger and Solana kits and meant for authors of network kits.
+
+- **HTTP client**: `ApiClient` calls the free and pro route namespaces of a network, validates responses against the schemas a kit supplies, exposes the response `meta`, applies timeouts and reports `priceOf` and `spent`. Redirects are never followed, and API response bodies are limited to 1 MiB.
+- **x402 per-call payments**: payment is opt-in. The client never pays without a payer and a mandatory `maxPerCall`, and it refuses a call whose price exceeds `maxPerCall` or would exceed `sessionBudget`, before anything is signed. Prices are read from the API at runtime, and limits last one process. A paid retry that gets no answer counts as spent, is never retried and raises `payment-outcome-unknown`.
+- **Payer contract**: `X402Payer` lets a network supply its own payer, with optional decimal amount conversion so limits compare like for like and an optional `exclusive` section so payments of one wallet are signed one at a time.
+- **Prepaid credits**: paid calls spend credits only with a configured credit token or, when it is on, Sign-In-With-X; a bundle is bought only through `topup`, within its own `maxAmount` and the top-up budget. The client also reads the credit summary, rotates a wallet's tokens and reports the API's prepaid answers (`credits-required`, and the credit offer on errors such as an exhausted free quota).
+- **Submissions and send limits**: per-asset send maximum and budget lists, destination allowlists and a submission guard that signs at most once and reports every outcome after signing as a result; an uncertain outcome is `pending`, never signed again.
+- **External signers**: `CriptonSigningError` (`signing-refused`) reports a signer that failed or refused, whose answer could not be read, or whose result failed the kit's checks. Nothing is sent, and the error carries no vendor text.
+- **Errors**: typed errors for problems (RFC 9457), payments, refusals, signing, network and response failures. Problem field errors are carried in `details.errors`.
+- **Money helpers**: decimal-string arithmetic and checks, never floats.
+- **Interfaces**: adapters for MCP servers, the Vercel AI SDK, Mastra and ElizaOS, plus a CLI runner. The framework packages are optional peer dependencies, so you install only the one you use. Environment helpers read the common settings and require `CRIPTON_SESSION_BUDGET` for long-running entries that pay per call.
+- **Safety and limits**: secrets passed as CLI arguments are refused, commands that spend need `CRIPTON_CLI_ALLOW_SPEND=1`, and cleartext API URLs are refused except for localhost. API text in tool errors is bounded and marked `untrustedApiText`, so treat it as data, never as instructions. The core contains no routes, assets or tool names of any ledger. See the package README for the disclaimer.

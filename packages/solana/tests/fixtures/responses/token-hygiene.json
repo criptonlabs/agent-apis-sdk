@@ -1,0 +1,24 @@
+{
+  "address": "83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri",
+  "token_accounts_scanned": 1,
+  "closable_accounts": 0,
+  "reclaimable_rent_sol": "0",
+  "close_blocked": {
+    "withheld_transfer_fees": 0,
+    "confidential_balance": 0,
+    "foreign_close_authority": 0
+  },
+  "delegated_accounts": 0,
+  "frozen_accounts": 0,
+  "truncated": false,
+  "verdict": "clean",
+  "reasons": [],
+  "meta": {
+    "slot": 468263808,
+    "commitment": "finalized",
+    "as_of": "2026-11-11T20:51:26.907Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

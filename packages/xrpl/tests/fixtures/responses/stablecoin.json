@@ -1,0 +1,36 @@
+{
+  "asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+  "asset_currency_ascii": "RLUSD",
+  "canonical": true,
+  "registry_entry": {
+    "symbol": "RLUSD",
+    "peg": "USD",
+    "issuer_name": "Ripple",
+    "source_url": "https://docs.ripple.com/products/stablecoin/overview/token-addresses"
+  },
+  "posture": {
+    "global_freeze": false,
+    "allow_clawback": true,
+    "require_auth": false,
+    "no_freeze": false,
+    "transfer_fee_pct": "0"
+  },
+  "issuer_key_control": {
+    "disable_master": true,
+    "regular_key": null,
+    "signer_list_set": true
+  },
+  "posture_matches_registry": true,
+  "posture_differences": [],
+  "snapshot_date": "2026-11-11",
+  "impersonation_risk": false,
+  "canonical_issuer": null,
+  "meta": {
+    "ledger_index": 108586498,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:46.054Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

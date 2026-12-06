@@ -1,0 +1,83 @@
+{
+  "base": "XRP",
+  "quote": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+  "quote_currency_ascii": "RLUSD",
+  "amm_spot_price": "0.939668385297103174",
+  "trading_fee_pct": "0.315",
+  "amm_to_clob": {
+    "status": "no_opportunity",
+    "best_bid": "0.940693150098845825",
+    "gap_bps": "-20.63",
+    "executable_base": "0",
+    "net_quote_profit": "0"
+  },
+  "clob_to_amm": {
+    "status": "no_opportunity",
+    "best_ask": "0.941224888205097692",
+    "gap_bps": "-47.98",
+    "executable_base": "0",
+    "net_quote_profit": "0"
+  },
+  "triangles": [
+    {
+      "path": ["XRP", "RLUSD", "USDC", "XRP"],
+      "legs": [
+        {
+          "input_asset": "XRP",
+          "output_asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "output_asset_currency_ascii": "RLUSD",
+          "price_after_fees": "0.940693150098845825"
+        },
+        {
+          "input_asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "input_asset_currency_ascii": "RLUSD",
+          "output_asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+          "output_asset_currency_ascii": "USDC",
+          "price_after_fees": "0.999861102295256386"
+        },
+        {
+          "input_asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+          "input_asset_currency_ascii": "USDC",
+          "output_asset": "XRP",
+          "price_after_fees": "1.061796559779146316"
+        }
+      ],
+      "gap_bps": "-13.14",
+      "top_size_xrp": "3.099271"
+    },
+    {
+      "path": ["XRP", "USDC", "RLUSD", "XRP"],
+      "legs": [
+        {
+          "input_asset": "XRP",
+          "output_asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+          "output_asset_currency_ascii": "USDC",
+          "price_after_fees": "0.940500001244163707"
+        },
+        {
+          "input_asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+          "input_asset_currency_ascii": "USDC",
+          "output_asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "output_asset_currency_ascii": "RLUSD",
+          "price_after_fees": "0.999986341187565491"
+        },
+        {
+          "input_asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "input_asset_currency_ascii": "RLUSD",
+          "output_asset": "XRP",
+          "price_after_fees": "1.062445343861428909"
+        }
+      ],
+      "gap_bps": "-7.84",
+      "top_size_xrp": "1.412844388943136429"
+    }
+  ],
+  "meta": {
+    "ledger_index": 108586499,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:49.093Z",
+    "age_seconds": 3,
+    "cache": "miss",
+    "stale": false
+  }
+}

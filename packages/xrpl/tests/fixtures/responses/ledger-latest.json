@@ -1,0 +1,14 @@
+{
+  "ledger_index": 108537764,
+  "close_time": "2026-11-24T09:49:40.000Z",
+  "ledger_hash": "E854E1DEF9052C328A7EF427F9C4B8377CB00FE6AD13A69F8EB98752E4F27F69",
+  "close_age_seconds": 5,
+  "meta": {
+    "ledger_index": 108537764,
+    "ledger_state": "validated",
+    "as_of": "2026-11-24T09:49:45.264Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

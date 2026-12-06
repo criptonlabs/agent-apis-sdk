@@ -1,0 +1,73 @@
+{
+  "status": 402,
+  "headers": {
+    "content-type": "application/problem+json",
+    "cache-control": "no-store",
+    "payment-required": "eyJ4NDAyVmVyc2lvbiI6MiwicmVzb3VyY2UiOnsidXJsIjoiaHR0cHM6Ly9hcGkuY3JpcHRvbmxhYnMuY29tL3YxL3Byby9jcmVkaXRzL3VzZC1zdGFydGVyIiwic2VydmljZU5hbWUiOiJDcmlwdG9ubGFicyBBZ2VudCBBUElzIiwidGFncyI6WyJ4cnBsIiwic29sYW5hIiwicHJlLXBheW1lbnQtY2hlY2siLCJtYXJrZXQtbWV0cmljcyIsInBheW1lbnQtdmVyaWZpY2F0aW9uIl0sImljb25VcmwiOiJodHRwczovL2FwaS5jcmlwdG9ubGFicy5jb20vaWNvbi5wbmcifSwiYWNjZXB0cyI6W3sic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIiwiYXNzZXQiOiJFUGpGV2RkNUF1ZnFTU3FlTTJxTjF4enliYXBDOEc0d0VHR2tad3lURHQxdiIsImFtb3VudCI6IjEwMDAwMDAiLCJwYXlUbyI6IkdFSnlTVWk2TGpId1FXS0QyQkRnM1RpR0t3aEttQlU3SkpUalpmazFSRDU0IiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJmZWVQYXllciI6IkNqTkZUanZCaGJKSmQyQjVlUFBNSFJMeDFFTFpwYThkd1FnR0w3MjdlS3d3In19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIiwiYXNzZXQiOiJFUGpGV2RkNUF1ZnFTU3FlTTJxTjF4enliYXBDOEc0d0VHR2tad3lURHQxdiIsImFtb3VudCI6IjEwMDAwMDAiLCJwYXlUbyI6IkdFSnlTVWk2TGpId1FXS0QyQkRnM1RpR0t3aEttQlU3SkpUalpmazFSRDU0IiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJmZWVQYXllciI6IkRlWHRlclIya1FtOEF2UkhuTlBhdFdrRTQ2VGZBY01lQkRqYjZGeVNvQWI4In19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoic29sYW5hOjVleWt0NFVzRnY4UDhOSmRUUkVwWTF2enFLcVpLdmRwIiwiYXNzZXQiOiJFUGpGV2RkNUF1ZnFTU3FlTTJxTjF4enliYXBDOEc0d0VHR2tad3lURHQxdiIsImFtb3VudCI6IjEwMDAwMDAiLCJwYXlUbyI6IkdFSnlTVWk2TGpId1FXS0QyQkRnM1RpR0t3aEttQlU3SkpUalpmazFSRDU0IiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJmZWVQYXllciI6Ikg5N2pNY3lOc291Q1NlN3NXb3lzRDVuTDFCY3ZwUDhESER6RU5IWlY4c3ZvIn19LHsic2NoZW1lIjoiZXhhY3QiLCJuZXR3b3JrIjoieHJwbDowIiwiYXNzZXQiOiI1MjRDNTU1MzQ0MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwiYW1vdW50IjoiMSIsInBheVRvIjoicmFUYmRWV0UzVkhaRm9kODQ4WTVEV2g5ZkpoM0xIcTZiIiwibWF4VGltZW91dFNlY29uZHMiOjYwLCJleHRyYSI6eyJpc3N1ZXIiOiJyTXhDS2JFRHdxcjc2UXVoZVNVTWRFR2Y0Qjl4SjhtNURlIiwiYXJlRmVlc1Nwb25zb3JlZCI6ZmFsc2UsInNvdXJjZVRhZyI6NTg5NDAyOTg1LCJpbnZvaWNlSWQiOiJ4NDAyOi92MS9wcm8vY3JlZGl0cy91c2Qtc3RhcnRlciJ9fV19"
+  },
+  "body": {
+    "x402Version": 2,
+    "resource": {
+      "url": "https://api.criptonlabs.com/v1/pro/credits/usd-starter",
+      "serviceName": "Criptonlabs Agent APIs",
+      "tags": ["xrpl", "solana", "pre-payment-check", "market-metrics", "payment-verification"],
+      "iconUrl": "https://api.criptonlabs.com/icon.png"
+    },
+    "accepts": [
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "1000000",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "1000000",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "DeXterR2kQm8AvRHnNPatWkE46TfAcMeBDjb6FySoAb8"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "amount": "1000000",
+        "payTo": "GEJySUi6LjHwQWKD2BDg3TiGKwhKmBU7JJTjZfk1RD54",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "H97jMcyNsouCSe7sWoysD5nL1BcvpP8DHDzENHZV8svo"
+        }
+      },
+      {
+        "scheme": "exact",
+        "network": "xrpl:0",
+        "asset": "524C555344000000000000000000000000000000",
+        "amount": "1",
+        "payTo": "raTbdVWE3VHZFod848Y5DWh9fJh3LHq6b",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "issuer": "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+          "areFeesSponsored": false,
+          "sourceTag": 589402985,
+          "invoiceId": "x402:/v1/pro/credits/usd-starter"
+        }
+      }
+    ],
+    "type": "https://api.criptonlabs.com/errors/payment-settlement-failed.md",
+    "title": "Payment Required",
+    "status": 402,
+    "detail": "The settlement of this payment is not confirmed. The pending_token becomes valid only if the payment is later reconciled.",
+    "instance": "/v1/pro/credits/usd-starter",
+    "pending_token": "<credit-token>",
+    "event_id": "493e122a5dd2acd64a521a74b88de44a65eac503bc507fdcc8e9d2a5a47fd96c"
+  }
+}

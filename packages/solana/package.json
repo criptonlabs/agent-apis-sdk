@@ -1,0 +1,119 @@
+{
+  "name": "@criptonlabs/agent-apis-solana",
+  "version": "0.4.0",
+  "description": "Solana client of the Criptonlabs Agent APIs for AI agents: typed data routes, transfer preparation, opt-in USDC or EURC x402 pay-per-call, and tools for MCP, AI SDK, Mastra and ElizaOS.",
+  "keywords": [
+    "ai-agents",
+    "ai-sdk",
+    "criptonlabs",
+    "elizaos",
+    "eurc",
+    "mastra",
+    "mcp",
+    "model-context-protocol",
+    "solana",
+    "spl-token",
+    "usdc",
+    "x402"
+  ],
+  "homepage": "https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/solana#readme",
+  "bugs": {
+    "url": "https://github.com/criptonlabs/agent-apis-sdk/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Criptonlabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/criptonlabs/agent-apis-sdk.git",
+    "directory": "packages/solana"
+  },
+  "bin": {
+    "agent-apis-solana": "bin/agent-apis-solana.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "SKILL.md",
+    ".cursorrules",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk.d.ts",
+      "default": "./dist/ai-sdk.js"
+    },
+    "./mastra": {
+      "types": "./dist/mastra.d.ts",
+      "default": "./dist/mastra.js"
+    },
+    "./eliza": {
+      "types": "./dist/eliza.d.ts",
+      "default": "./dist/eliza.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run --coverage",
+    "build": "vp pack",
+    "test:e2e": "CRIPTON_E2E=1 vp test run --dir tests/e2e"
+  },
+  "dependencies": {
+    "@criptonlabs/agent-apis-core": "workspace:^",
+    "@solana-program/system": "~0.16.0",
+    "@solana-program/token": "~0.18.0",
+    "@solana/kit": "8.6.0",
+    "@x402/core": "~2.32.0",
+    "@x402/svm": "~2.32.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@elizaos/core": "^2.0.5",
+    "@mastra/core": "^1.87.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@solana/keychain-privy": "^2.0.0",
+    "@x402/extensions": "~2.32.0",
+    "ai": "^7.1.0"
+  },
+  "peerDependencies": {
+    "@elizaos/core": "^1.7.2 || ^2.0.5",
+    "@mastra/core": "^1.86.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@x402/extensions": "~2.32.0",
+    "ai": "^7.0.185"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
+    "@elizaos/core": {
+      "optional": true
+    },
+    "@x402/extensions": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

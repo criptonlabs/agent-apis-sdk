@@ -1,0 +1,52 @@
+{
+  "legs": [
+    {
+      "usd_asset": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+      "usd_asset_currency_ascii": "RLUSD",
+      "implied_usd_per_eur": "0.847265136074741712",
+      "routes": [
+        {
+          "route": "via_xrp",
+          "observed_price": "0.847265136074741712",
+          "deviation_bps": "-2280.04"
+        }
+      ],
+      "basis_bps": "-2280.04"
+    },
+    {
+      "usd_asset": "5553444300000000000000000000000000000000.rGm7WCVp9gb4jZHWTEtGUr4dd74z2XuWhE",
+      "usd_asset_currency_ascii": "USDC",
+      "implied_usd_per_eur": "0.930329157293534209",
+      "routes": [
+        {
+          "route": "amm_direct",
+          "observed_price": "1.01322121359359261",
+          "deviation_bps": "-767.92"
+        },
+        {
+          "route": "via_xrp",
+          "observed_price": "0.847437100993475808",
+          "deviation_bps": "-2278.48"
+        }
+      ],
+      "basis_bps": "-1523.2"
+    }
+  ],
+  "usd_leg_spread_bps": "-756.85",
+  "reference_rate": {
+    "rate_date": "2026-11-26",
+    "usd_per_eur": "1.0975",
+    "age_days": 0,
+    "data_source": "Source: ECB statistics"
+  },
+  "warnings": [],
+  "reasons": [],
+  "meta": {
+    "ledger_index": 108586499,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:51.827Z",
+    "age_seconds": 3,
+    "cache": "miss",
+    "stale": false
+  }
+}

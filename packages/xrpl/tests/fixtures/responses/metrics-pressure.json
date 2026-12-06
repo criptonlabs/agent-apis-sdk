@@ -1,0 +1,41 @@
+{
+  "base": "XRP",
+  "quote": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+  "quote_currency_ascii": "RLUSD",
+  "best_bid": "0.940693150098845825",
+  "best_ask": "0.941224888205097692",
+  "mid": "0.940959019151971759",
+  "spread_bps": "5.65",
+  "bands": [
+    {
+      "half_width_bps": "10",
+      "bid_depth": "3114.651465",
+      "ask_depth": "567.231737",
+      "imbalance_ratio": "0.691879559518955105"
+    },
+    {
+      "half_width_bps": "50",
+      "bid_depth": "56155.127827",
+      "ask_depth": "62620.043182",
+      "imbalance_ratio": "-0.054429855163164794"
+    },
+    {
+      "half_width_bps": "100",
+      "bid_depth": "59572.129339",
+      "ask_depth": "91563.602455",
+      "imbalance_ratio": "-0.211673789753470084"
+    }
+  ],
+  "score": 47,
+  "band": "balanced",
+  "baseline": null,
+  "reasons": ["not_tracked"],
+  "meta": {
+    "ledger_index": 108586499,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:49.093Z",
+    "age_seconds": 1,
+    "cache": "miss",
+    "stale": false
+  }
+}

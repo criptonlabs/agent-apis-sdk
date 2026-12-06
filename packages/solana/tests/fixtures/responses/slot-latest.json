@@ -1,0 +1,12 @@
+{
+  "slot": 473300315,
+  "block_time": "2026-11-24T09:50:17.000Z",
+  "meta": {
+    "slot": 473300315,
+    "commitment": "finalized",
+    "as_of": "2026-11-24T09:50:17.557Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "name": "@criptonlabs/agent-apis-xrpl",
+  "version": "0.4.0",
+  "description": "XRP Ledger client of the Criptonlabs Agent APIs for AI agents: typed data routes, payment preparation, DEX quotes, opt-in RLUSD x402 pay-per-call, and tools for MCP, AI SDK, Mastra and ElizaOS.",
+  "keywords": [
+    "ai-agents",
+    "ai-sdk",
+    "criptonlabs",
+    "elizaos",
+    "mastra",
+    "mcp",
+    "model-context-protocol",
+    "rlusd",
+    "x402",
+    "xrp-ledger",
+    "xrpl"
+  ],
+  "homepage": "https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/xrpl#readme",
+  "bugs": {
+    "url": "https://github.com/criptonlabs/agent-apis-sdk/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Criptonlabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/criptonlabs/agent-apis-sdk.git",
+    "directory": "packages/xrpl"
+  },
+  "bin": {
+    "agent-apis-xrpl": "bin/agent-apis-xrpl.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "SKILL.md",
+    ".cursorrules",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk.d.ts",
+      "default": "./dist/ai-sdk.js"
+    },
+    "./mastra": {
+      "types": "./dist/mastra.d.ts",
+      "default": "./dist/mastra.js"
+    },
+    "./eliza": {
+      "types": "./dist/eliza.d.ts",
+      "default": "./dist/eliza.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run --coverage",
+    "build": "vp pack",
+    "test:e2e": "CRIPTON_E2E=1 vp test run --dir tests/e2e"
+  },
+  "dependencies": {
+    "@criptonlabs/agent-apis-core": "workspace:^",
+    "@x402/core": "~2.32.0",
+    "@x402/xrpl": "~2.32.0",
+    "xrpl": "^4.7.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@elizaos/core": "^2.0.5",
+    "@mastra/core": "^1.87.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@privy-io/node": "^0.42.0",
+    "ai": "^7.1.0"
+  },
+  "peerDependencies": {
+    "@elizaos/core": "^1.7.2 || ^2.0.5",
+    "@mastra/core": "^1.86.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ai": "^7.0.185"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
+    "@elizaos/core": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

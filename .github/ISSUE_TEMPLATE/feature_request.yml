@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest something the SDK should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste seeds, private keys, `clc_` credit tokens or `.env` contents.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or use case, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea (optional)
+      description: How you would like it to work, or what you tried instead.
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package (optional)
+      options:
+        - "@criptonlabs/agent-apis-xrpl"
+        - "@criptonlabs/agent-apis-solana"
+        - "@criptonlabs/agent-apis-core"
+        - Not sure

@@ -1,0 +1,49 @@
+# Rules for coding agents using @criptonlabs/agent-apis-solana
+
+Applies when writing Solana SOL or SPL token transfer code.
+
+- Query the kit (or the API) before building or sending a transfer: `solana_transfer_readiness`, `solana_token`, `solana_network_health`.
+- Use `solana_prepare_transfer` to get an unsigned transfer description; preparation never signs or sends it. The wallet sets the recent blockhash (`recentBlockhash` is `null`), signs and sends. Of the tools, only `solana_credits_topup` (credit purchases) and `solana_submit_transfer` (transfers) sign, and only when configured.
+- Check readiness first: its `verdict` is `ready`, `not_ready` or `unknown`; surface its `reasons`, `warnings` and `checks_failed`. Send only when the verdict is `ready`: `solana_prepare_transfer` refuses `not_ready` with `transfer-not-ready` and `unknown` with `transfer-readiness-unknown`.
+- Base-unit amounts carry the `_atomic` names (`amount_atomic`, `transfer_fee_atomic`, `net_amount_atomic`). `solana_token` gives `supply` in display units and `supply_atomic` in base units, and the API's risk verdict of `safe`, `warn` or `danger` (a heuristic, not a guarantee).
+- The `solana_x402_preflight` `asset` is the mint of the requirement (`SOL` is not a mint) and its `amount` is in the mint's base units (digits only).
+- The kit calls `solana_payment_verify` and `solana_x402_preflight` only when asked and never on its own: do not wire them into a payment or top-up path. A preflight `warn` carrying `payer_readiness_unknown` is not a cleared payment.
+- Verdicts, reasons and codes are the API's, passed through unchanged. A verdict of `solana_payment_verify`, `solana_fee_readiness`, `solana_token_hygiene` or `solana_x402_preflight` is a result, never an error.
+- Read `meta.stale` on every response and treat stale data as possibly out of date.
+- Amounts are decimal strings in the asset's units; never use floats. SOL amounts have at most 9 decimals. Addresses and mints are base58 decoding to 32 bytes; `mint` is a mint address or `"SOL"`.
+- Free routes live under `/v1/solana/*`; paid routes under `/v1/pro/solana/*` (per-call x402 in USDC or EURC, or prepaid credits; production has no credits-only route). Credit purchases, token rotation and the free credit summary use `/v1/pro/credits/*`; the price index is `GET /v1/pro/requirements`.
+- Payment is opt-in: `CRIPTON_TIER=pro`, `CRIPTON_SOLANA_PAYER_KEY` and a mandatory `CRIPTON_MAX_PER_CALL`; `CRIPTON_SESSION_BUDGET`, `CRIPTON_SOLANA_PAY_ASSET`, `CRIPTON_SOLANA_NETWORK` and `CRIPTON_SOLANA_RPC_URL` are optional.
+- Never hardcode prices or amounts to pay; read them from the API (`GET /v1/pro/requirements`, `kit.prices()`, `kit.priceOf(resource)`).
+- Prepaid credits: `CRIPTON_CREDITS_TOKEN` (a `clc_...` token, needs `CRIPTON_TIER=pro`) is sent as `Authorization: Bearer` on paid-tier calls. `CRIPTON_SOLANA_SIWX=on` (needs `CRIPTON_SOLANA_PAYER_KEY`) spends the wallet's credits with a Sign-In-With-X (SIWX) signature when no token is configured. `solana_credits_status` reports whether a token is configured, whether SIWX is on and the last known balance, never the token.
+- `solana_credits_summary` (CLI `credits-summary`) reads the credit summary (units left per denomination, lots with their expiry, the last 14 days of use) for free, with the credit token (`CRIPTON_CREDITS_TOKEN`) or, without one, a SIWX proof of the wallet (`CRIPTON_SOLANA_PAYER_KEY`). It has a small daily read quota per wallet; once spent, it answers `rate-limited` until 00:00 UTC. It never pays and never returns the token; do not poll it.
+- `solana_metrics_fee_regime` gives no fee value to set on a transaction; whether a wallet can pay its fees is `solana_fee_readiness`. Metric baselines answer `warming_up` at first; verdicts, regimes and reasons are results, never errors.
+- Never hardcode, log or commit a secret key or credit token; read it from the environment only.
+- Handle errors by their `{ code, message }` shape.
+
+## Purchase limits
+
+- A top-up needs its own maximum: `maxAmount` in `kit.credits.topup({ bundle, maxAmount })`, `--max` in `agent-apis-solana topup <bundle> --max <amount>`.
+- `maxPerCall` and `sessionBudget` never apply to purchases; they limit per-call payments only.
+- `credits.topupBudget` (`CRIPTON_TOPUP_BUDGET`) caps the total of the process's purchases.
+- A credit token is shown once: store it in `CRIPTON_CREDITS_TOKEN` right away. A Solana wallet recovers its credits with `rotate-token` (`kit.credits.rotateToken()`), which revokes the wallet's earlier tokens.
+- `solana_credits_topup` exists only with tier `pro` (`CRIPTON_TIER=pro`), `CRIPTON_SOLANA_PAYER_KEY`, `CRIPTON_TOPUP_MAX` (per-purchase maximum) and `CRIPTON_TOPUP_BUDGET` (per-process budget); it keeps the bought token in process memory and never shows it to the model. With a credit token already configured, it keeps using that token and does not keep the bought one.
+- A `solana_credits_topup` error `payment-settlement-failed` with `details.eventId` means the API could not confirm the purchase: it may still settle and its amount already counts toward the top-up budget, so do not buy it again. Once the API reconciles the payment, the credits belong to the wallet and `agent-apis-solana rotate-token` gives it a token for them.
+- Its result reports `tokenKept`: true when the bought token became the process's token. When `tokenKept` is false (a token was already configured, or the bought token could not be kept), the purchase still happened: `rotate-token` gives the wallet a token for its credits and revokes the wallet's earlier tokens.
+
+## Submitting transfers
+
+- `solana_submit_transfer` signs and sends a transfer from the configured wallet only: its `source` must be the address of `CRIPTON_SOLANA_PAYER_KEY`. It takes the inputs of `solana_prepare_transfer`, checks readiness again, builds the transfer itself, signs it once, sends it and waits for the outcome.
+- It exists only with a wallet and both `CRIPTON_SOLANA_SEND_MAX` and `CRIPTON_SOLANA_SEND_BUDGET` (set together or not at all). Each is a comma list of `ASSET=amount` in the asset's units, the asset written `SOL` or as a base58 mint address, for example `CRIPTON_SOLANA_SEND_MAX=SOL=0.5,EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v=10`. They are the operator's caps, not prices.
+- `CRIPTON_SOLANA_SEND_MAX` is the most one transfer may send in each asset; `CRIPTON_SOLANA_SEND_BUDGET` caps what the process sends in each asset (`confirmed` and `pending` count, fees and rent never count). Once spent, a transfer is refused before the readiness request.
+- An asset that `CRIPTON_SOLANA_SEND_MAX` does not list is never sent: the call fails with `payment-over-cap` (`details.reason` `asset_not_listed`) before any request or signature.
+- Every outcome is a result, never an error, with `status`, `signature`, `blockhash` (the recent blockhash it was signed with) and `lastValidBlockHeight`:
+  - `confirmed`: finalized without an error; `delivered` is what the destination received.
+  - `failed`: finalized with an error (`code`); nothing was delivered, but the network fee was paid.
+  - `expired`: the blockhash expired unseen past `lastValidBlockHeight`; it can no longer land.
+  - `rejected`: refused by the preflight simulation (`code`); the RPC did not forward it.
+  - `pending`: the outcome is not known yet; do not submit it again unless `solana_transaction_expiry`, asked with its `signature`, `blockhash` and `lastValidBlockHeight`, answers `re_sign` (it never landed and can no longer land); `wait` means it can still land. Or call verify on request.
+- The kit never verifies or checks expiry on its own: `solana_payment_verify` and `solana_transaction_expiry` run only when called; call `solana_payment_verify` only when the user asks.
+
+## Disclaimer
+
+- Provided as is, without warranty, at the user's own risk; not financial, investment, legal or tax advice. Verdicts, scores and quotes are the API's estimates and may be wrong or stale. The authors are not liable for any loss of funds. Full text: the package README Disclaimer and https://api.criptonlabs.com/terms.

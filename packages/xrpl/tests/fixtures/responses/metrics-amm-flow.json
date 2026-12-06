@@ -1,0 +1,75 @@
+{
+  "asset_a": "XRP",
+  "asset_b": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+  "asset_b_currency_ascii": "RLUSD",
+  "window_range": {
+    "from_ledger": 108266600,
+    "to_ledger": 108267510,
+    "from_close_time": "2026-11-11T19:21:32.000Z",
+    "to_close_time": "2026-11-11T20:22:51.000Z",
+    "seconds": 3679
+  },
+  "now_ledger": 108267510,
+  "reserves": {
+    "a": {
+      "start": "2008694.457538",
+      "now": "2008813.180267",
+      "change": "118.722729",
+      "per_lp_token_change_pct": "0.005910442404740594"
+    },
+    "b": {
+      "start": "2127715.674585221",
+      "now": "2127602.29115091",
+      "change": "-113.383434311",
+      "per_lp_token_change_pct": "-0.005328880905720783"
+    }
+  },
+  "lp_supply": {
+    "currency": "03B245BE580EC4F4386A751C084489EC4B514A2F",
+    "currency_ascii": null,
+    "start": "1746725107.669615",
+    "now": "1746725107.669615",
+    "change": "0",
+    "change_pct": "0"
+  },
+  "flows": {
+    "a": {
+      "liquidity": "0",
+      "trades": "118.722729"
+    },
+    "b": {
+      "liquidity": "0",
+      "trades": "-113.383434311"
+    }
+  },
+  "trading_fee_pct": "0.308",
+  "start_trading_fee_pct": "0.308",
+  "drain": {
+    "lp_supply_change_1h_pct": "0",
+    "band": "normal",
+    "window_range": {
+      "from_ledger": 108266600,
+      "to_ledger": 108267510,
+      "from_close_time": "2026-11-11T19:21:32.000Z",
+      "to_close_time": "2026-11-11T20:22:51.000Z",
+      "seconds": 3679
+    }
+  },
+  "baseline": null,
+  "yield": {
+    "lp_token_growth_pct": "0.000290622846983335",
+    "lp_token_growth_annualized_pct": null,
+    "impermanent_loss_pct": "-0.000000157902067422",
+    "lp_vs_hold_pct": "0.000290464944457013",
+    "close_time_error_ratio": null
+  },
+  "reasons": ["annualization_window_too_short", "warming_up"],
+  "meta": {
+    "ledger_index": 108267510,
+    "ledger_state": "validated",
+    "as_of": "2026-11-11T20:22:56.994Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

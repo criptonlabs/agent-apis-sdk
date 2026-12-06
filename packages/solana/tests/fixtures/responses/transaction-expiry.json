@@ -1,0 +1,15 @@
+{
+  "signature": "B7yABUkY4RudiDfoax94mfqVv2YuNJ4AVsg7LjdFT9Qm8bScsw3PoB2LxpuUqzCkiniKQJ9AKXfSfWaw1kWYFaF",
+  "blockhash": "8BLYkYHZUjAgxoFbvV8QVSR6uFbgfhvLBSAHb9GJu8kV",
+  "last_valid_block_height": null,
+  "blockhash_valid": false,
+  "verdict": "landed",
+  "meta": {
+    "slot": 476514146,
+    "commitment": "finalized",
+    "as_of": "2026-12-02T09:14:01.839Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

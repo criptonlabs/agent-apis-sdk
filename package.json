@@ -1,0 +1,28 @@
+{
+  "name": "agent-apis-sdk",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "vp run -r typecheck",
+    "lint": "vp check",
+    "test": "vp run -r test",
+    "build": "vp run -r build",
+    "test:exports": "node --test tests/exports/consumer.test.mjs",
+    "version-packages": "changeset version && vp check --fix",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint-plugin-security": "^4.2.1",
+    "typescript": "^7.0.2",
+    "vite-plus": "1.9.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@11.28.4"
+}

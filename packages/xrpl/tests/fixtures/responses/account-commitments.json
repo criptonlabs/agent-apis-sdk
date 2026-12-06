@@ -1,0 +1,68 @@
+{
+  "address": "rGAs3npYy1VwLPE92kvKvA2QYLR6FSA9n6",
+  "escrows": {
+    "out": {
+      "count": 0,
+      "asset_totals": [],
+      "next_release_at": null,
+      "finishable_now": 0,
+      "cancelable_now": 0
+    },
+    "in": {
+      "count": 0,
+      "asset_totals": [],
+      "next_release_at": null,
+      "finishable_now": 0,
+      "cancelable_now": 0
+    }
+  },
+  "payment_channels": {
+    "out": {
+      "count": 0,
+      "remaining_xrp": "0",
+      "closing_within_24h": 0
+    },
+    "in": {
+      "count": 0,
+      "remaining_xrp": "0",
+      "closing_within_24h": 0
+    }
+  },
+  "checks": {
+    "out": {
+      "count": 0,
+      "asset_totals": [],
+      "expiring_within_24h": 0,
+      "expired_count": 0
+    },
+    "in": {
+      "count": 0,
+      "asset_totals": [],
+      "expiring_within_24h": 0,
+      "expired_count": 0
+    }
+  },
+  "deposit_preauths": {
+    "by_account": 0,
+    "by_credentials": 0
+  },
+  "tickets": 0,
+  "owner_reserve_xrp": "10",
+  "deletion_blockers": {
+    "total": 32,
+    "by_type": {
+      "state": 32
+    },
+    "lower_bound": false
+  },
+  "truncated": false,
+  "checks_failed": [],
+  "meta": {
+    "ledger_index": 108586498,
+    "ledger_state": "validated",
+    "as_of": "2026-11-26T15:28:47.836Z",
+    "age_seconds": 1,
+    "cache": "miss",
+    "stale": false
+  }
+}

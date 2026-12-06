@@ -1,0 +1,135 @@
+{
+  "name": "@criptonlabs/agent-apis-core",
+  "version": "0.4.0",
+  "description": "Network-independent core of the Criptonlabs Agent APIs SDK: HTTP client, RFC 9457 problem errors, x402 payment flow and spend limits, and the MCP, AI SDK, Mastra, ElizaOS and CLI adapters shared by the network kits.",
+  "keywords": [
+    "ai-agents",
+    "ai-sdk",
+    "criptonlabs",
+    "elizaos",
+    "mastra",
+    "mcp",
+    "model-context-protocol",
+    "x402"
+  ],
+  "homepage": "https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/criptonlabs/agent-apis-sdk/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Criptonlabs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/criptonlabs/agent-apis-sdk.git",
+    "directory": "packages/core"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "@criptonlabs/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mcp": {
+      "@criptonlabs/source": "./src/mcp.ts",
+      "types": "./dist/mcp.d.ts",
+      "default": "./dist/mcp.js"
+    },
+    "./ai-sdk": {
+      "@criptonlabs/source": "./src/ai-sdk.ts",
+      "types": "./dist/ai-sdk.d.ts",
+      "default": "./dist/ai-sdk.js"
+    },
+    "./mastra": {
+      "@criptonlabs/source": "./src/mastra.ts",
+      "types": "./dist/mastra.d.ts",
+      "default": "./dist/mastra.js"
+    },
+    "./eliza": {
+      "@criptonlabs/source": "./src/eliza.ts",
+      "types": "./dist/eliza.d.ts",
+      "default": "./dist/eliza.js"
+    },
+    "./cli": {
+      "@criptonlabs/source": "./src/cli.ts",
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./mcp": {
+        "types": "./dist/mcp.d.ts",
+        "default": "./dist/mcp.js"
+      },
+      "./ai-sdk": {
+        "types": "./dist/ai-sdk.d.ts",
+        "default": "./dist/ai-sdk.js"
+      },
+      "./mastra": {
+        "types": "./dist/mastra.d.ts",
+        "default": "./dist/mastra.js"
+      },
+      "./eliza": {
+        "types": "./dist/eliza.d.ts",
+        "default": "./dist/eliza.js"
+      },
+      "./cli": {
+        "types": "./dist/cli.d.ts",
+        "default": "./dist/cli.js"
+      }
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run --coverage",
+    "build": "vp pack"
+  },
+  "dependencies": {
+    "@x402/core": "~2.32.0",
+    "big.js": "^7.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@elizaos/core": "^2.0.5",
+    "@mastra/core": "^1.87.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@types/big.js": "^7.0.0",
+    "ai": "^7.1.0"
+  },
+  "peerDependencies": {
+    "@elizaos/core": "^1.7.2 || ^2.0.5",
+    "@mastra/core": "^1.86.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ai": "^7.0.185"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "@mastra/core": {
+      "optional": true
+    },
+    "@elizaos/core": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

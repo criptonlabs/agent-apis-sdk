@@ -1,0 +1,250 @@
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader } from "@x402/core/http";
+import type { KitResponse, PaymentReceipt, X402Payer } from "../../application/ports.js";
+import {
+  CriptonPaymentError,
+  type CriptonProblemError,
+  CriptonResponseError,
+  type PrepaidSignals,
+} from "../../domain/errors.js";
+import { isDecimal } from "../../domain/money.js";
+import type { PaymentOption, PaymentOptionSummary } from "../../domain/payment-option.js";
+import { parseProblem, readJson, signalsOf } from "../http/problem.js";
+import { readPrepaidOffer } from "./prepaid-offer.js";
+
+export interface PaidRetry {
+  (extraHeaders: Record<string, string>): Promise<Response>;
+}
+
+/**
+ * The limits a payment is reserved against before signing: the session's `SpendLedger` for data
+ * calls, one purchase's view of the `TopupLedger` for top-ups.
+ */
+export interface PaymentLedger {
+  reserve(amount: string): string;
+  commit(reservation: string): void;
+  release(reservation: string): void;
+}
+
+/** Whether the answer to a signed request proves the payment did not settle. */
+export type RefusalCheck = (paid: Response) => Promise<boolean>;
+
+/**
+ * Who signs, which limits apply and which answers release a signed amount; one signing path for
+ * data calls and top-ups. Without `isRefusal`, the per-call rule applies.
+ */
+export interface PaymentContext {
+  payer: X402Payer | undefined;
+  ledger: PaymentLedger | undefined;
+  isRefusal?: RefusalCheck;
+}
+
+/**
+ * The definitive refusals of a signed payment, by problem code and status: the
+ * payment did not settle, so its amount is released. Any other answer, or none, counts it.
+ */
+const DEFINITIVE_REFUSALS: ReadonlyMap<string, number> = new Map([
+  ["payment-already-used", 402],
+  ["payment-required", 402],
+  ["payer-blocked", 403],
+  ["payer-limit-reached", 429],
+]);
+
+type PaymentRequired = ReturnType<typeof decodePaymentRequiredHeader>;
+
+interface Chosen {
+  option: PaymentOption;
+  /** Decimal amount in asset units: the payer's conversion, or the offered amount as is. */
+  amount: string;
+  payer: X402Payer;
+  ledger: PaymentLedger;
+  signals: PrepaidSignals;
+}
+
+function summaries(accepts: readonly PaymentOption[]): PaymentOptionSummary[] {
+  return accepts.map(({ network, asset, amount, payTo }) => ({ network, asset, amount, payTo }));
+}
+
+function decodeRequired(header: string): PaymentRequired {
+  try {
+    return decodePaymentRequiredHeader(header);
+  } catch {
+    throw new CriptonResponseError("Invalid PAYMENT-REQUIRED header");
+  }
+}
+
+/** The option's amount in decimal asset units; without a payer conversion the offer already is decimal. */
+function decimalAmountOf(payer: X402Payer, option: PaymentOption): string {
+  return payer.decimalAmount?.(option) ?? option.amount;
+}
+
+/** A problem whose code and status both match a definitive refusal. */
+export function isRefusalProblem(problem: CriptonProblemError): boolean {
+  return DEFINITIVE_REFUSALS.get(problem.code) === problem.status;
+}
+
+/** An answer that proves the signed payment did not settle; a 2xx never does. */
+export async function isDefinitiveRefusal(paid: Response): Promise<boolean> {
+  if (paid.ok) return false;
+  return isRefusalProblem(await parseProblem(paid.clone()));
+}
+
+/**
+ * The policy's pick among the entries whose amount is a positive decimal, with its decimal amount.
+ * The errors still list every offered entry; nothing is reserved or signed.
+ */
+function pickOption(
+  payer: X402Payer,
+  accepts: readonly PaymentOption[],
+  signals: PrepaidSignals,
+): { option: PaymentOption; amount: string } {
+  const option = payer.selectOption(accepts.filter((entry) => isDecimal(entry.amount)));
+  const amount = option === null ? undefined : decimalAmountOf(payer, option);
+  if (option === null || !isDecimal(amount)) {
+    throw new CriptonPaymentError("no-supported-payment-option", summaries(accepts), signals);
+  }
+  return { option, amount };
+}
+
+/**
+ * The challenge's prepaid offer and the problem's `error` member as `reason`: a credit refusal
+ * reaches every payment error raised for this challenge.
+ */
+async function challengeSignals(
+  response: Response,
+  required: PaymentRequired,
+): Promise<PrepaidSignals> {
+  const prepaidOffer = readPrepaidOffer(required.extensions);
+  const { reason } = signalsOf(await readJson(response));
+  return {
+    ...(prepaidOffer !== undefined ? { prepaidOffer } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  };
+}
+
+/** Picks the option to pay, or raises the payment error that explains why nothing is paid. */
+async function chooseOption(
+  response: Response,
+  required: PaymentRequired,
+  { payer, ledger }: PaymentContext,
+): Promise<Chosen> {
+  const accepts = required.accepts as unknown as PaymentOption[];
+  const signals = await challengeSignals(response, required);
+  // A credits-only route offers no per-call option, only prepaid credits (API prepaid-credits D0b).
+  if (accepts.length === 0 && signals.prepaidOffer !== undefined) {
+    throw new CriptonPaymentError("credits-required", [], signals);
+  }
+  // Paying needs both the wallet (payer) and limits (ledger): per-call opt-in or the top-up's own.
+  if (payer === undefined || ledger === undefined) {
+    throw new CriptonPaymentError("payment-disabled", summaries(accepts), signals);
+  }
+  return { ...pickOption(payer, accepts, signals), payer, ledger, signals };
+}
+
+/** Reserves the amount; a limit refusal also carries the challenge's `reason`, nothing else changes. */
+function reserve(chosen: Chosen): string {
+  try {
+    return chosen.ledger.reserve(chosen.amount);
+  } catch (error) {
+    const { reason } = chosen.signals;
+    if (reason === undefined || !(error instanceof CriptonPaymentError)) throw error;
+    throw new CriptonPaymentError(error.code, error.options, { reason });
+  }
+}
+
+/** Sends the signed retry; without an answer the payment may have settled, so it counts as spent. */
+async function sendSigned(
+  retry: PaidRetry,
+  headers: Record<string, string>,
+  chosen: Chosen,
+  reservation: string,
+): Promise<Response> {
+  try {
+    return await retry(headers);
+  } catch {
+    // Never retried: a second request would sign a second payment.
+    chosen.ledger.commit(reservation);
+    throw new CriptonPaymentError(
+      "payment-outcome-unknown",
+      summaries([chosen.option]),
+      chosen.signals,
+    );
+  }
+}
+
+/**
+ * Signs and sends the paid retry inside the payer's exclusive section when it has one, directly
+ * otherwise; the section ends when the paid retry returns or throws, or when signing throws.
+ */
+function signAndSend(
+  required: PaymentRequired,
+  chosen: Chosen,
+  retry: PaidRetry,
+  reservation: string,
+): Promise<Response> {
+  const task = async (): Promise<Response> => {
+    const headers = await chosen.payer.createPaymentHeaders(required, chosen.option);
+    return sendSigned(retry, headers, chosen, reservation);
+  };
+  return chosen.payer.exclusive ? chosen.payer.exclusive(task) : task();
+}
+
+/** The receipt of a successful settlement; asset comes from the paid option, amount is the decimal paid. */
+function readReceipt(paid: Response, chosen: Chosen): PaymentReceipt | null {
+  const settleHeader = paid.headers.get("payment-response");
+  if (settleHeader === null) return null;
+  try {
+    const settle = decodePaymentResponseHeader(settleHeader);
+    if (!settle.success) return null;
+    return {
+      transaction: settle.transaction,
+      network: settle.network,
+      asset: chosen.option.asset,
+      amount: chosen.amount,
+      ...(settle.payer !== undefined ? { payer: settle.payer } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signs and sends the paid retry; a throw before an answer (signing, the exclusive section, or no
+ * answer, which `sendSigned` already counted) releases what is still reserved.
+ */
+async function paidAnswer(
+  required: PaymentRequired,
+  chosen: Chosen,
+  retry: PaidRetry,
+  reservation: string,
+): Promise<Response> {
+  try {
+    return await signAndSend(required, chosen, retry, reservation);
+  } catch (error) {
+    chosen.ledger.release(reservation);
+    throw error;
+  }
+}
+
+/**
+ * Runs the x402 v2 flow after a 402: one paid retry. Once it answers, the amount
+ * counts unless the answer is a definitive refusal, before the body is read or parsed.
+ */
+export async function handlePaymentRequired<T>(
+  response: Response,
+  context: PaymentContext,
+  retry: PaidRetry,
+  parse: (response: Response) => Promise<T>,
+): Promise<KitResponse<T>> {
+  const header = response.headers.get("payment-required");
+  if (header === null) throw await parseProblem(response);
+  const required = decodeRequired(header);
+  const chosen = await chooseOption(response, required, context);
+  const reservation = reserve(chosen);
+  const paid = await paidAnswer(required, chosen, retry, reservation);
+  const refused = await (context.isRefusal ?? isDefinitiveRefusal)(paid);
+  if (refused) chosen.ledger.release(reservation);
+  else chosen.ledger.commit(reservation);
+  if (!paid.ok) throw await parseProblem(paid);
+  const receipt = readReceipt(paid, chosen);
+  return { data: await parse(paid), receipt, credits: null, replayed: false };
+}

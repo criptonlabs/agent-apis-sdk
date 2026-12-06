@@ -1,0 +1,247 @@
+import type { Transport } from "@criptonlabs/agent-apis-core";
+import type { XrplClientFactory } from "@x402/xrpl";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { Wallet } from "xrpl";
+import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
+import { challenge, paid, xrplOption } from "../../../../core/tests/support/x402-fixtures.js";
+import type { XrplAgentKit, XrplKitConfig } from "../../../src/index.js";
+import { main } from "../../../src/interfaces/cli/main.js";
+import { createFakeXrplClientFactory } from "../../support/fake-xrpl-client-factory.js";
+import feeFixture from "../../fixtures/responses/fee.json" with { type: "json" };
+
+/**
+ * Why the two module mocks (the CLI tests run the kit's `main`):
+ * `main` builds its kits with `createXrplAgentKit` over the global `fetch` and a real XRPL client,
+ * and its `mcp` command opens a stdio MCP server. The first mock only adds the fake API transport
+ * and the fake node's `clientFactory` to whatever configuration `main` passes (payment kept or
+ * dropped exactly as `main` decides) and records each kit; the second resolves the core's
+ * `startMcpServer` without taking over the test process's stdio.
+ */
+const harness = vi.hoisted(() => ({
+  transport: undefined as Transport | undefined,
+  clientFactory: undefined as XrplClientFactory | undefined,
+  kits: [] as XrplAgentKit[],
+}));
+
+vi.mock("../../../src/index.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../src/index.js")>();
+  const withFakes = (config: XrplKitConfig): XrplKitConfig => {
+    const wallet =
+      config.wallet === undefined
+        ? {}
+        : { wallet: { ...config.wallet, clientFactory: harness.clientFactory } };
+    const transport = harness.transport === undefined ? {} : { transport: harness.transport };
+    return { ...config, ...transport, ...wallet } as XrplKitConfig;
+  };
+  return {
+    ...original,
+    createXrplAgentKit: (config: XrplKitConfig = {}) => {
+      const kit = original.createXrplAgentKit(withFakes(config));
+      harness.kits.push(kit);
+      return kit;
+    },
+  };
+});
+
+vi.mock("@criptonlabs/agent-apis-core/mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@criptonlabs/agent-apis-core/mcp")>()),
+  startMcpServer: async () => {},
+}));
+
+/** A per-call route answering 402 with a mainnet RLUSD option, then 200 with a receipt. */
+function paidRoute(): {
+  fake: FakeTransport;
+  node: ReturnType<typeof createFakeXrplClientFactory>;
+} {
+  const fake = new FakeTransport()
+    .respond(challenge(xrplOption("0.012")))
+    .respond({ ...paid(), body: feeFixture });
+  const node = createFakeXrplClientFactory();
+  harness.transport = fake.transport;
+  harness.clientFactory = node.factory;
+  return { fake, node };
+}
+
+/** Tier `pro`, the payer seed and `CRIPTON_MAX_PER_CALL=0.05`. */
+function payingEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return {
+    CRIPTON_TIER: "pro",
+    CRIPTON_XRPL_PAYER_SEED: Wallet.generate().seed as string,
+    CRIPTON_MAX_PER_CALL: "0.05",
+    ...extra,
+  };
+}
+
+function capture() {
+  const out: string[] = [];
+  const err: string[] = [];
+  return {
+    out,
+    err,
+    io: { stdout: (t: string) => out.push(t), stderr: (t: string) => err.push(t) },
+  };
+}
+
+function signedRequests(fake: FakeTransport): number {
+  return fake.requests.filter((request) => "payment-signature" in request.headers).length;
+}
+
+/** Yields until `ready` holds, at most `turns` macrotask turns. */
+async function until(ready: () => boolean, turns = 50): Promise<void> {
+  for (let turn = 0; turn < turns && !ready(); turn += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+afterEach(() => {
+  harness.transport = undefined;
+  harness.clientFactory = undefined;
+  harness.kits.length = 0;
+});
+
+describe("agent-interfaces: one-shot CLI commands pay per call only with the opt-in", () => {
+  it("Data command without the spend opt-in does not pay", async () => {
+    const { fake, node } = paidRoute();
+    const { io, out } = capture();
+
+    const code = await main(["fee", "--json"], payingEnv(), io);
+
+    expect(code, "exit code").toBe(3);
+    expect(JSON.parse(out.join("") || "{}")).toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(node.autofills, "nothing is signed").toEqual([]);
+  });
+
+  it("Data command with the spend opt-in pays", async () => {
+    const { fake } = paidRoute();
+    const { io, out, err } = capture();
+
+    const code = await main(["fee", "--json"], payingEnv({ CRIPTON_CLI_ALLOW_SPEND: "1" }), io);
+
+    expect(code, `exit code (stderr: ${err.join("")})`).toBe(0);
+    expect(JSON.parse(out.join(""))).toHaveProperty("fee");
+    expect(fake.requests, "exactly two requests").toHaveLength(2);
+    expect(fake.requests[1]?.headers, "the second carries the payment").toHaveProperty(
+      "payment-signature",
+    );
+    expect(signedRequests(fake)).toBe(1);
+  });
+
+  it("MCP command keeps per-call payment", async () => {
+    const { fake } = paidRoute();
+    const { io } = capture();
+
+    // The `mcp` command never returns (the server owns the process); its kit is recorded instead.
+    void main(["mcp"], payingEnv({ CRIPTON_SESSION_BUDGET: "0.5" }), io);
+    await until(() => harness.kits.length > 0);
+    const kit = harness.kits.at(-1);
+    expect(kit, "the mcp command built its kit").toBeDefined();
+
+    const result = await (kit as XrplAgentKit).data.fee().then(
+      (value) => value,
+      (e: unknown) => e,
+    );
+
+    expect(result, "the paid call's result").not.toBeInstanceOf(Error);
+    expect(fake.requests, "the 402 and the paid retry").toHaveLength(2);
+    expect(signedRequests(fake), "one signed retry").toBe(1);
+  });
+});
+
+describe("agent-interfaces: spending command help names the opt-in", () => {
+  it("Spending command help names the opt-in", async () => {
+    const env = { CRIPTON_XRPL_SEND_MAX: "XRP=25", CRIPTON_XRPL_SEND_BUDGET: "XRP=100" };
+
+    for (const command of ["submit-payment", "topup"]) {
+      const { io, out } = capture();
+      const code = await main([command, "--help"], env, io);
+      const help = out.join("");
+
+      expect(code, `${command} --help exit code`).toBe(0);
+      expect(help, `${command} help`).toContain("CRIPTON_CLI_ALLOW_SPEND");
+      expect(help, `${command} help`).toContain("per process");
+    }
+  });
+});
+
+/** A fake API that answers every request 404 and records it; the fake node records every signing. */
+function recordingApi(): {
+  fake: FakeTransport;
+  node: ReturnType<typeof createFakeXrplClientFactory>;
+} {
+  const fake = new FakeTransport().respondWith(() => ({ status: 404, body: {} }));
+  const node = createFakeXrplClientFactory();
+  harness.transport = fake.transport;
+  harness.clientFactory = node.factory;
+  return { fake, node };
+}
+
+/** `main`'s result, or `STILL_RUNNING` when it has not returned after `turns` macrotask turns. */
+const STILL_RUNNING = "the command was still running";
+async function settledWithin(running: Promise<number>, turns = 50): Promise<number | string> {
+  let done: number | string = STILL_RUNNING;
+  void running.then((code) => {
+    done = code;
+  });
+  await until(() => done !== STILL_RUNNING, turns);
+  return done;
+}
+
+describe("agent-interfaces: CLI commands that spend need the operator's opt-in", () => {
+  it("Spending command without the spend opt-in", async () => {
+    const seed = Wallet.generate().seed as string;
+    const address = Wallet.fromSeed(seed).classicAddress;
+    const env = {
+      CRIPTON_XRPL_PAYER_SEED: seed,
+      CRIPTON_XRPL_SEND_MAX: "XRP=25",
+      CRIPTON_XRPL_SEND_BUDGET: "XRP=100",
+    };
+    const runs = [
+      ["topup", "usd-starter", "--max", "1.00", "--json"],
+      [
+        "submit-payment",
+        "--from",
+        address,
+        "--to",
+        "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B",
+        "--asset",
+        "XRP",
+        "--amount",
+        "10",
+        "--json",
+      ],
+    ];
+
+    for (const argv of runs) {
+      const { fake, node } = recordingApi();
+      const { io, out } = capture();
+
+      const code = await main(argv, env, io);
+
+      expect(JSON.parse(out.join("") || "{}"), `${argv[0]} output`).toMatchObject({
+        code: "invalid-input",
+        details: { field: "CRIPTON_CLI_ALLOW_SPEND" },
+      });
+      expect(code, `${argv[0]} exit code`).toBe(2);
+      expect(fake.requests, `${argv[0]} sends no request`).toHaveLength(0);
+      expect(node.log, `${argv[0]} reaches no node`).toEqual([]);
+    }
+  });
+});
+
+describe("agent-interfaces: long-running entries from the environment need a session budget", () => {
+  it("MCP command without a session budget", async () => {
+    const { fake } = recordingApi();
+    const { io, out, err } = capture();
+    const env = payingEnv({ CRIPTON_CLI_ALLOW_SPEND: "1" });
+
+    const code = await settledWithin(main(["mcp", "--json"], env, io));
+
+    expect(code, "exit code (a refusal returns; a started server never does)").toBe(2);
+    expect(JSON.parse(out.join("") || "{}"), `output (stderr: ${err.join("")})`).toMatchObject({
+      code: "invalid-input",
+      details: { field: "CRIPTON_SESSION_BUDGET" },
+    });
+    expect(fake.requests, "no request is sent").toHaveLength(0);
+  });
+});

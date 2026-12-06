@@ -1,0 +1,98 @@
+{
+  "window": "1h",
+  "bucket_seconds": 300,
+  "buckets": [
+    {
+      "start": "2026-11-24T08:50:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 14
+    },
+    {
+      "start": "2026-11-24T08:55:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 21
+    },
+    {
+      "start": "2026-11-24T09:00:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 23
+    },
+    {
+      "start": "2026-11-24T09:05:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 7
+    },
+    {
+      "start": "2026-11-24T09:10:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 32
+    },
+    {
+      "start": "2026-11-24T09:15:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 7
+    },
+    {
+      "start": "2026-11-24T09:20:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 28
+    },
+    {
+      "start": "2026-11-24T09:25:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 41
+    },
+    {
+      "start": "2026-11-24T09:30:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 9
+    },
+    {
+      "start": "2026-11-24T09:35:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 29
+    },
+    {
+      "start": "2026-11-24T09:40:00.000Z",
+      "samples": 3,
+      "up": 3,
+      "uptime_pct": "100",
+      "avg_latency_ms": 19
+    },
+    {
+      "start": "2026-11-24T09:45:00.000Z",
+      "samples": 2,
+      "up": 2,
+      "uptime_pct": "100",
+      "avg_latency_ms": 34
+    }
+  ],
+  "meta": {
+    "slot": 473299756,
+    "commitment": "finalized",
+    "as_of": "2026-11-24T09:50:16.127Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

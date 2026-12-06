@@ -1,0 +1,25 @@
+{
+  "window": "30d",
+  "day_columns": [
+    "date",
+    "burned_xrp",
+    "points",
+    "escalated_slot_ratio",
+    "escalation_points",
+    "reasons"
+  ],
+  "days": [
+    ["2026-11-08", "1346.183265", 96, "0.010416666666666667", 96, []],
+    ["2026-11-09", "1303.54156", 96, "0.041666666666666667", 96, []],
+    ["2026-11-10", "1314.941673", 96, "0.020833333333333333", 96, []]
+  ],
+  "reasons": [],
+  "meta": {
+    "ledger_index": 108267510,
+    "ledger_state": "validated",
+    "as_of": "2026-11-11T20:22:56.994Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}

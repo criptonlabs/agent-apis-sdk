@@ -1,0 +1,55 @@
+{
+  "pockets": [
+    {
+      "denomination": "EUR",
+      "remaining": "0",
+      "oldest_lot_expires_at": null
+    },
+    {
+      "denomination": "USD",
+      "remaining": "0.985",
+      "oldest_lot_expires_at": "2027-11-26T09:41:07.000Z"
+    }
+  ],
+  "lots": [
+    {
+      "denomination": "USD",
+      "credited": "1",
+      "remaining": "0.985",
+      "lot_state": "active",
+      "expires_at": "2027-11-26T09:41:07.000Z",
+      "settlement_ref": "9C41E7A05B3D28F61E0A7C95D4B82F3E6A10C7D95B2E48F3A61D07C9E5B24F83"
+    }
+  ],
+  "usage": [
+    {
+      "day": "2026-11-27",
+      "resource": "/v1/pro/xrpl/fee",
+      "denomination": "USD",
+      "units": "0.0018",
+      "calls": 3
+    },
+    {
+      "day": "2026-11-27",
+      "resource": "/v1/pro/xrpl/orderbook",
+      "denomination": "USD",
+      "units": "0.006",
+      "calls": 2
+    },
+    {
+      "day": "2026-11-26",
+      "resource": "/v1/pro/xrpl/fee",
+      "denomination": "USD",
+      "units": "0.0072",
+      "calls": 12
+    }
+  ],
+  "usage_truncated": false,
+  "usage_complete_from": "2026-11-14T00:00:00.000Z",
+  "meta": {
+    "as_of": "2026-11-27T15:20:11.482Z",
+    "age_seconds": 0,
+    "cache": "miss",
+    "stale": false
+  }
+}
