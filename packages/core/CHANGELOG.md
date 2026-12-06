@@ -1,5 +1,11 @@
 # @criptonlabs/agent-apis-core
 
+## 0.5.1
+
+### Patch Changes
+
+- The README's configuration table lists every variable `readCommonEnv` reads: `CRIPTON_CREDITS_TOKEN`, `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` were missing.
+
 ## 0.5.0
 
 ### Minor Changes
