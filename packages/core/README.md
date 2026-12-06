@@ -44,6 +44,9 @@ Read by `readCommonEnv`:
 | `CRIPTON_TIER`           | `free`                        | `free` or `pro`.                                                                                                                     |
 | `CRIPTON_MAX_PER_CALL`   | unset                         | Per-call spend cap, decimal string. Mandatory to pay.                                                                                |
 | `CRIPTON_SESSION_BUDGET` | unset                         | Total spend cap for the session, decimal string. Required for long-running entries built from the environment with per-call payment. |
+| `CRIPTON_CREDITS_TOKEN`  | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`; an invalid value fails without echoing it.                                       |
+| `CRIPTON_TOPUP_MAX`      | unset                         | Per-purchase cap for credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_BUDGET`.                                       |
+| `CRIPTON_TOPUP_BUDGET`   | unset                         | Cap on a process's credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_MAX`.                                            |
 
 Network-specific variables (payer seed and so on) are defined by each kit.
 
