@@ -13,6 +13,7 @@ env:
 
 jobs:
   verify:
+    if: "${{ !((github.event_name == 'pull_request' && github.head_ref == 'changeset-release/main' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'chore: version packages') && github.event.head_commit.author.email == '41898282+github-actions[bot]@users.noreply.github.com')) }}"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +81,7 @@ jobs:
 
   release:
     needs: verify
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: ${{ !cancelled() && (needs.verify.result == 'success' || needs.verify.result == 'skipped') && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -118,7 +119,7 @@ jobs:
 
   npm-stage:
     needs: release
-    if: vars.NPM_STAGE_PUBLISH == 'on' && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch')
+    if: ${{ !cancelled() && needs.release.result == 'success' && vars.NPM_STAGE_PUBLISH == 'on' && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

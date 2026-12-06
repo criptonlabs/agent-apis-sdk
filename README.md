@@ -230,7 +230,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and rules.
 
 - Versions are independent per package, managed with changesets. Nobody edits versions by hand.
 - On pushes to `main`, CI opens or updates a "chore: version packages" pull request that bumps versions and writes each package's `CHANGELOG.md`.
-- Merging that PR makes CI create one git tag per package (`<package name>@<version>`) and one GitHub Release per tag.
+- Merging that PR makes CI create one git tag per package (`<package name>@<version>`) and one GitHub Release per tag. CI skips `verify` on that PR and on its merge, since `main` was already verified.
 - After the tags, CI stages the new versions on npm (staged publishing with provenance). A maintainer approves them with 2FA before they go live; no CI token can publish directly.
 
 ```mermaid
@@ -239,7 +239,7 @@ flowchart LR
   main --> verify["CI: verify"]
   verify --> release{"CI: release"}
   release -->|changesets pending| vpr["PR: chore: version packages<br/>versions + CHANGELOG.md"]
-  vpr -->|merge| main
+  vpr -->|"merge (verify skipped)"| release
   release -->|no changesets| tags["Tag per package<br/>+ GitHub Release"]
   tags --> stage["CI: stage on npm"] -->|maintainer 2FA| live["Live on npm"]
 ```
