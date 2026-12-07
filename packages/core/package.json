@@ -1,6 +1,6 @@
 {
   "name": "@criptonlabs/agent-apis-core",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Network-independent core of the Criptonlabs Agent APIs SDK: HTTP client, RFC 9457 problem errors, x402 payment flow and spend limits, and the MCP, AI SDK, Mastra, ElizaOS and CLI adapters shared by the network kits.",
   "keywords": [
     "ai-agents",
