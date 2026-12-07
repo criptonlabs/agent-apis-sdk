@@ -24,6 +24,8 @@ export type { RouteCall } from "./infrastructure/http/api-client.js";
 export { codeList } from "./infrastructure/http/code-list.js";
 export type { PriceLookupResult } from "./infrastructure/x402/price-lookup.js";
 export type {
+  ApiCall,
+  ApiCallCost,
   CallOptions,
   Clock,
   CreditBalance,

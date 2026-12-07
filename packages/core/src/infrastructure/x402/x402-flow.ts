@@ -28,6 +28,22 @@ export interface PaymentLedger {
 /** Whether the answer to a signed request proves the payment did not settle. */
 export type RefusalCheck = (paid: Response) => Promise<boolean>;
 
+/** Follows what one signed payment costs; it must not throw. */
+export interface PaymentTracker {
+  /** The signed request is about to be sent. */
+  sent(): void;
+  /** Its answer is a definitive refusal. */
+  refused(): void;
+  /** Its answer is a 2xx; the receipt read from it, before its body: null without a settlement. */
+  paid(receipt: PaymentReceipt | null): void;
+}
+
+const NO_TRACKER: PaymentTracker = {
+  sent: () => undefined,
+  refused: () => undefined,
+  paid: () => undefined,
+};
+
 /**
  * Who signs, which limits apply and which answers release a signed amount; one signing path for
  * data calls and top-ups. Without `isRefusal`, the per-call rule applies.
@@ -36,6 +52,8 @@ export interface PaymentContext {
   payer: X402Payer | undefined;
   ledger: PaymentLedger | undefined;
   isRefusal?: RefusalCheck;
+  /** Absent: a tracker that does nothing. */
+  tracker?: PaymentTracker;
 }
 
 /**
@@ -58,6 +76,7 @@ interface Chosen {
   payer: X402Payer;
   ledger: PaymentLedger;
   signals: PrepaidSignals;
+  tracker: PaymentTracker;
 }
 
 function summaries(accepts: readonly PaymentOption[]): PaymentOptionSummary[] {
@@ -125,7 +144,7 @@ async function challengeSignals(
 async function chooseOption(
   response: Response,
   required: PaymentRequired,
-  { payer, ledger }: PaymentContext,
+  { payer, ledger, tracker = NO_TRACKER }: PaymentContext,
 ): Promise<Chosen> {
   const accepts = required.accepts as unknown as PaymentOption[];
   const signals = await challengeSignals(response, required);
@@ -137,7 +156,7 @@ async function chooseOption(
   if (payer === undefined || ledger === undefined) {
     throw new CriptonPaymentError("payment-disabled", summaries(accepts), signals);
   }
-  return { ...pickOption(payer, accepts, signals), payer, ledger, signals };
+  return { ...pickOption(payer, accepts, signals), payer, ledger, signals, tracker };
 }
 
 /** Reserves the amount; a limit refusal also carries the challenge's `reason`, nothing else changes. */
@@ -158,6 +177,7 @@ async function sendSigned(
   chosen: Chosen,
   reservation: string,
 ): Promise<Response> {
+  chosen.tracker.sent();
   try {
     return await retry(headers);
   } catch {
@@ -242,9 +262,12 @@ export async function handlePaymentRequired<T>(
   const reservation = reserve(chosen);
   const paid = await paidAnswer(required, chosen, retry, reservation);
   const refused = await (context.isRefusal ?? isDefinitiveRefusal)(paid);
-  if (refused) chosen.ledger.release(reservation);
-  else chosen.ledger.commit(reservation);
+  if (refused) {
+    chosen.ledger.release(reservation);
+    chosen.tracker.refused();
+  } else chosen.ledger.commit(reservation);
   if (!paid.ok) throw await parseProblem(paid);
   const receipt = readReceipt(paid, chosen);
+  chosen.tracker.paid(receipt);
   return { data: await parse(paid), receipt, credits: null, replayed: false };
 }

@@ -20,7 +20,7 @@ Published on npm (0.x: interfaces may still change between minor versions). Kit 
 
 | Area               | Exports                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HTTP client        | `ApiClient` (free and pro route namespaces, response validation, `meta`, timeouts, `priceOf`, `spent`); types `RouteCall`, `KitConfig`, `KitResponse`, `Transport`                                                                                                                                                                                                                                                  |
+| HTTP client        | `ApiClient` (free and pro route namespaces, response validation, `meta`, timeouts, `priceOf`, `spent`); types `RouteCall`, `KitConfig` (with `onApiCall`), `KitResponse`, `ApiCall`, `ApiCallCost`, `Transport`                                                                                                                                                                                                     |
 | Network descriptor | `NetworkDescriptor` (`network`, `productToken`, `routeTimeoutsMs?`); each kit supplies its own                                                                                                                                                                                                                                                                                                                      |
 | x402 payer         | `X402Payer` contract (`selectOption`, `createPaymentHeaders`, optional `decimalAmount(option)`: the option's amount in decimal asset units; absent means the offered amount already is decimal; optional `exclusive(task)`: runs signing and the paid retry one payment at a time, absent means payments may overlap), `PaymentConfig` (`payer`, `maxPerCall`, `sessionBudget?`), `PaymentReceipt`, `PaymentOption` |
 | Errors             | `CriptonKitError` and `CriptonValidationError`, `CriptonProblemError`, `CriptonPaymentError`, `CriptonRefusalError`, `CriptonSigningError` (`signing-refused`), `CriptonNetworkError`, `CriptonResponseError`, `MissingPeerDependencyError`; `KitErrorJson`, `PrepaidSignals`, `ProblemFieldError`, `PrepaidOffer`, `PrepaidBundle`                                                                                 |
@@ -53,6 +53,21 @@ Network-specific variables (payer seed and so on) are defined by each kit.
 ## Transport
 
 Redirects are never followed: a 3xx answers `CriptonProblemError` with code `unexpected-status`. API response bodies are limited to 1 MiB: a larger data body answers `invalid-response`, a larger problem body `unexpected-status`. A custom `Transport` should not follow redirects either.
+
+`KitConfig.onApiCall` reports every data request when it ends, before the caller gets the data or the error: one `ApiCall` with `path` (the URL path, without origin or query), `ok` (whether the caller gets data) and `cost`. A payment challenge and the request that answers it are one call. Price lookups, top-ups, token rotation and credit summaries are not reported. It is not awaited and its failures (a throw or a rejected promise) are ignored; it receives a copy, so changing it changes nothing.
+
+`cost` is one of four kinds:
+
+- `none`: nothing was charged: nothing that can cost was sent, or the API refused it.
+- `payment`: a signed payment settled; `receipt` is its receipt, whatever happened to the data.
+- `credits`: the request used prepaid credits; `remaining` is the balance left per denomination, not what the call cost. Compare two balances to get the cost.
+- `unknown`: something that can cost was sent and its outcome is not certain (no answer, a server error, a missing or malformed receipt or balance). `unknown` does not mean free.
+
+```ts
+const client = new ApiClient(descriptor, {
+  onApiCall: ({ path, ok, cost }) => console.log(path, ok, cost.kind),
+});
+```
 
 ## Spend limits
 

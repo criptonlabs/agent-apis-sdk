@@ -205,7 +205,7 @@ Each entry accepts a kit or a config (the environment when omitted).
 
 | Framework          | Import                                | Function                                                  |
 | ------------------ | ------------------------------------- | --------------------------------------------------------- |
-| Vercel AI SDK      | `@criptonlabs/agent-apis-xrpl/ai-sdk` | `createCriptonXrplTools(kitOrConfig?)`                    |
+| Vercel AI SDK      | `@criptonlabs/agent-apis-xrpl/ai-sdk` | `createCriptonXrplTools(kitOrConfig?, { onApiCall }?)`    |
 | Mastra             | `@criptonlabs/agent-apis-xrpl/mastra` | `createMastraXrplTools(kitOrConfig?)` (async)             |
 | ElizaOS            | `@criptonlabs/agent-apis-xrpl/eliza`  | `criptonXrplPlugin`, `createCriptonXrplPlugin`            |
 | MCP (programmatic) | `@criptonlabs/agent-apis-xrpl/mcp`    | `createXrplMcpServer(kit)`, `startXrplMcpServer(config?)` |
@@ -214,6 +214,14 @@ Each entry accepts a kit or a config (the environment when omitted).
 import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
 
 const tools = createCriptonXrplTools(); // pass to generateText({ tools, ... })
+```
+
+The second argument of the AI SDK entry is `{ onApiCall }`: it is called once per data request of the tools, when the request ends, and receives `path`, `ok` and `cost` (see the core README, "Transport"). It is used by the kit the entry builds from the environment or from a configuration; a ready kit, or a configuration that has its own `onApiCall`, is refused with `CriptonValidationError` (field `onApiCall`) and nothing is sent.
+
+```ts
+const tools = createCriptonXrplTools(undefined, {
+  onApiCall: ({ path, cost }) => console.log(path, cost.kind),
+});
 ```
 
 The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`), plus `SUBMIT_XRPL_PAYMENT` when the kit has a wallet and both send limits (the default `criptonXrplPlugin` reads them from the environment when it loads). The plugin works with `@elizaos/core` 1.7.2+ and 2.0.5+. ElizaOS 2 itself requires Node.js >= 24; the kit requires Node.js >= 22.18.

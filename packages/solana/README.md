@@ -216,7 +216,7 @@ Each entry accepts a kit or a config (the environment when omitted).
 
 | Framework          | Import                                  | Function                                                                  |
 | ------------------ | --------------------------------------- | ------------------------------------------------------------------------- |
-| Vercel AI SDK      | `@criptonlabs/agent-apis-solana/ai-sdk` | `createCriptonSolanaTools(kitOrConfig?)`                                  |
+| Vercel AI SDK      | `@criptonlabs/agent-apis-solana/ai-sdk` | `createCriptonSolanaTools(kitOrConfig?, { onApiCall }?)`                  |
 | Mastra             | `@criptonlabs/agent-apis-solana/mastra` | `createMastraSolanaTools(kitOrConfig?)` (async)                           |
 | ElizaOS            | `@criptonlabs/agent-apis-solana/eliza`  | `criptonSolanaPlugin`, `createCriptonSolanaPlugin`                        |
 | MCP (programmatic) | `@criptonlabs/agent-apis-solana/mcp`    | `createSolanaMcpServer(kit, { topup? })`, `startSolanaMcpServer(config?)` |
@@ -225,6 +225,14 @@ Each entry accepts a kit or a config (the environment when omitted).
 import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk";
 
 const tools = createCriptonSolanaTools(); // pass to generateText({ tools, ... })
+```
+
+The second argument of the AI SDK entry is `{ onApiCall }`: it is called once per data request of the tools, when the request ends, and receives `path`, `ok` and `cost` (see the core README, "Transport"). It is used by the kit the entry builds from the environment or from a configuration; a ready kit, or a configuration that has its own `onApiCall`, is refused with `CriptonValidationError` (field `onApiCall`) and nothing is sent.
+
+```ts
+const tools = createCriptonSolanaTools(undefined, {
+  onApiCall: ({ path, cost }) => console.log(path, cost.kind),
+});
 ```
 
 The AI SDK and Mastra maps expose the 17 tools, plus `solana_submit_transfer` when the kit has a wallet and both send limits; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.

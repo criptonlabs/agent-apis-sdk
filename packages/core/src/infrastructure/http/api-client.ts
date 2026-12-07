@@ -31,6 +31,7 @@ import { buyBundle, validTopup } from "../credits/topup.js";
 import { toPriceIndex } from "../x402/price-index.js";
 import { toPriceLookup, type PriceLookupResult } from "../x402/price-lookup.js";
 import { handlePaymentRequired, type PaymentContext } from "../x402/x402-flow.js";
+import { CallCost, notify } from "./api-call.js";
 import { readBodyText } from "./body.js";
 import { parseProblem } from "./problem.js";
 import { defaultTransport } from "./transport.js";
@@ -184,6 +185,24 @@ export class ApiClient {
   async request<T>(call: RouteCall<T>): Promise<KitResponse<T>> {
     const idempotency = idempotencyHeaders(call.idempotencyKey);
     const url = this.routeUrl(call.route, call.query);
+    const cost = new CallCost();
+    let ok = false;
+    try {
+      const response = await this.exchange(call, url, idempotency, cost);
+      ok = true;
+      return response;
+    } finally {
+      notify(this.config.onApiCall, url, ok, cost.value);
+    }
+  }
+
+  /** The data request itself; `cost` follows what each of its sends costs. */
+  private async exchange<T>(
+    call: RouteCall<T>,
+    url: string,
+    idempotency: Record<string, string>,
+    cost: CallCost,
+  ): Promise<KitResponse<T>> {
     const timeoutMs = this.timeoutFor(call);
     const send = (extra: Record<string, string>): Promise<Response> =>
       this.send(url, timeoutMs, extra);
@@ -197,12 +216,13 @@ export class ApiClient {
       return parsed.data;
     };
     try {
-      const response = await this.withCredentials(url, idempotency, send);
+      const response = await this.withCredentials(url, idempotency, cost.tracking(send));
       if (response.ok) return await this.answered(response, parse);
       // A credit refusal carries the route's challenge: it is handled as a request without
       // credentials, and the paid retry never resends them.
       if (response.status === 402) {
-        return await handlePaymentRequired(response, this.perCallPayment(), paidSend, parse);
+        const payment = { ...this.perCallPayment(), tracker: cost };
+        return await handlePaymentRequired(response, payment, paidSend, parse);
       }
       throw await parseProblem(response);
     } catch (error) {

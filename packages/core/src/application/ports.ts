@@ -69,6 +69,24 @@ export interface KitResponse<T> {
   replayed: boolean;
 }
 
+/** What one data request cost. */
+export type ApiCallCost =
+  | { readonly kind: "none" }
+  | { readonly kind: "payment"; readonly receipt: Readonly<PaymentReceipt> }
+  /** Prepaid credits: the balance left per denomination, not the amount of this call. */
+  | { readonly kind: "credits"; readonly remaining: CreditBalance }
+  /** Something that can cost was sent, and its outcome is not certain. */
+  | { readonly kind: "unknown" };
+
+/** One data request, reported when it ends. */
+export interface ApiCall {
+  /** The URL's path, without origin or query. */
+  readonly path: string;
+  /** Whether the caller gets data. */
+  readonly ok: boolean;
+  readonly cost: ApiCallCost;
+}
+
 export interface NetworkDescriptor {
   network: string;
   productToken: string;
@@ -154,4 +172,6 @@ export interface KitConfig {
   wallet?: X402Payer;
   payment?: PaymentConfig;
   credits?: CreditsConfig;
+  /** Called once per data request, when it ends; not awaited, and its failures are ignored. */
+  onApiCall?: (call: ApiCall) => void;
 }
