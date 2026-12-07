@@ -674,4 +674,21 @@ describe("agent-interfaces: long-running entries from the environment need a ses
 
     await expect(startXrplMcpServer(), "building the server's kit").resolves.toBeUndefined();
   });
+
+  it("Free tier from the environment still needs a session budget", async () => {
+    stubEnvironment(true);
+    vi.stubEnv("CRIPTON_TIER", undefined);
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("no network in tests"));
+
+    const started = startXrplMcpServer();
+
+    await expect(started, "starting the server").rejects.toBeInstanceOf(CriptonValidationError);
+    await expect(started).rejects.toMatchObject({
+      code: "invalid-input",
+      field: "CRIPTON_SESSION_BUDGET",
+    });
+    expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
 });

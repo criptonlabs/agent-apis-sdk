@@ -30,7 +30,7 @@ import { rotateCreditToken, SiwxSpending, type SiwxSend } from "../credits/siwx-
 import { buyBundle, validTopup } from "../credits/topup.js";
 import { toPriceIndex } from "../x402/price-index.js";
 import { toPriceLookup, type PriceLookupResult } from "../x402/price-lookup.js";
-import { handlePaymentRequired } from "../x402/x402-flow.js";
+import { handlePaymentRequired, type PaymentContext } from "../x402/x402-flow.js";
 import { readBodyText } from "./body.js";
 import { parseProblem } from "./problem.js";
 import { defaultTransport } from "./transport.js";
@@ -202,12 +202,7 @@ export class ApiClient {
       // A credit refusal carries the route's challenge: it is handled as a request without
       // credentials, and the paid retry never resends them.
       if (response.status === 402) {
-        return await handlePaymentRequired(
-          response,
-          { payer: this.config.wallet, ledger: this.ledger },
-          paidSend,
-          parse,
-        );
+        return await handlePaymentRequired(response, this.perCallPayment(), paidSend, parse);
       }
       throw await parseProblem(response);
     } catch (error) {
@@ -332,6 +327,12 @@ export class ApiClient {
   /** The amount signed for top-ups in this process, reported apart from `spent()`. */
   topupSpent(): string {
     return this.#topups.spent;
+  }
+
+  /** Who pays a data request's 402: nobody unless the tier is pro. Top-ups do not use it. */
+  private perCallPayment(): PaymentContext {
+    if (this.config.tier !== "pro") return { payer: undefined, ledger: undefined };
+    return { payer: this.config.wallet, ledger: this.ledger };
   }
 
   /** The JSON body of `GET /v1/pro/requirements<query>`, sent without credentials. */

@@ -430,4 +430,28 @@ describe("x402 flow: offered amounts are checked before the policy", () => {
     expect(error).toMatchObject({ code: "no-supported-payment-option" });
     expect(payer.signed).toHaveLength(0);
   });
+
+  it.each([
+    ["not set", undefined],
+    ["free", "free"],
+  ] as const)("Free tier never pays a data request (tier %s)", async (_label, tier) => {
+    const fake = new FakeTransport().respond(challenge(xrplOption("0.012"))).respond(paid());
+    const payer = new FakePayer();
+    const client = new ApiClient(descriptor, {
+      ...(tier === undefined ? {} : { tier }),
+      transport: fake.transport,
+      wallet: payer,
+      payment: { maxPerCall: "0.05", sessionBudget: "0.5" },
+    });
+    const error = await call(client).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CriptonPaymentError);
+    expect(error).toMatchObject({ code: "payment-disabled" });
+    expect((error as CriptonPaymentError).options).toEqual([
+      { network: "xrpl:0", asset: RLUSD_HEX, amount: "0.012", payTo: PAY_TO },
+    ]);
+    expect(payer.signed).toHaveLength(0);
+    expect(fake.requests).toHaveLength(1);
+    expect(new URL(fake.requests[0]?.url ?? "http://none/").pathname).toBe("/v1/xrpl/fee");
+    expect(client.spent()).toBe("0");
+  });
 });

@@ -75,7 +75,7 @@ export interface NetworkDescriptor {
   routeTimeoutsMs?: Record<string, number>;
 }
 
-/** Per-call payment opt-in; the payer is `KitConfig.wallet`. */
+/** Per-call payment opt-in, used only with tier `pro`; the payer is `KitConfig.wallet`. */
 export interface PaymentConfig {
   maxPerCall: string;
   sessionBudget?: string;

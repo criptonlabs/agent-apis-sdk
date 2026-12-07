@@ -128,7 +128,7 @@ console.log(slot.data.slot, slot.data.meta);
 
 - The free tier (`/v1/xrpl/*`, `/v1/solana/*`) needs no configuration or payment.
 - The paid tier (`/v1/pro/xrpl/*`, `/v1/pro/solana/*`) is charged with x402 only when you opt in: RLUSD on the XRP Ledger, or USDC / EURC on Solana. Production sells no route only for prepaid credits: when the kit cannot pay (no payer or no `maxPerCall`), a paid answer raises `payment-disabled` with the API's credit offer; a route sold only for credits raises `credits-required` unless the kit holds credits (see [Prepaid credits](#prepaid-credits)).
-- Per-call opt-in requires `CRIPTON_TIER=pro`, the kit's payer key (`CRIPTON_XRPL_PAYER_SEED` or `CRIPTON_SOLANA_PAYER_KEY`) and `CRIPTON_MAX_PER_CALL`. `maxPerCall` is mandatory: without it the client never pays per call.
+- Per-call opt-in requires `CRIPTON_TIER=pro`, the kit's payer key (`CRIPTON_XRPL_PAYER_SEED` or `CRIPTON_SOLANA_PAYER_KEY`) and `CRIPTON_MAX_PER_CALL`. `maxPerCall` is mandatory: without it, or on the free tier, the client never pays per call.
 - `CRIPTON_SESSION_BUDGET` caps the total spent in a process; it is optional for one-shot use and required for long-running entries built from the environment with per-call payment (MCP server, ElizaOS plugins, AI SDK and Mastra tool sets).
 - CLI commands that spend (`topup`, the submit commands) run only with `CRIPTON_CLI_ALLOW_SPEND=1`; one-shot data commands pay per call only with it.
 - Instead of a seed or key, a wallet can be an external signer (see [External signers](packages/xrpl/README.md#external-signers-policy-controlled-wallets) on XRPL and [on Solana](packages/solana/README.md#external-signers-policy-controlled-wallets)); the limits above apply before any signer is reached.

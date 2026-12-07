@@ -42,7 +42,7 @@ Read by `readCommonEnv`:
 | ------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `CRIPTON_API_URL`        | `https://api.criptonlabs.com` | API base URL; `https:` (`http:` only for `localhost`, `127.0.0.1` and `[::1]`).                                                      |
 | `CRIPTON_TIER`           | `free`                        | `free` or `pro`.                                                                                                                     |
-| `CRIPTON_MAX_PER_CALL`   | unset                         | Per-call spend cap, decimal string. Mandatory to pay.                                                                                |
+| `CRIPTON_MAX_PER_CALL`   | unset                         | Per-call spend cap, decimal string. Mandatory to pay, with tier `pro`.                                                               |
 | `CRIPTON_SESSION_BUDGET` | unset                         | Total spend cap for the session, decimal string. Required for long-running entries built from the environment with per-call payment. |
 | `CRIPTON_CREDITS_TOKEN`  | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`; an invalid value fails without echoing it.                                       |
 | `CRIPTON_TOPUP_MAX`      | unset                         | Per-purchase cap for credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_BUDGET`.                                       |
@@ -56,7 +56,7 @@ Redirects are never followed: a 3xx answers `CriptonProblemError` with code `une
 
 ## Spend limits
 
-Payment is opt-in. Without a payer and `maxPerCall` the client never pays. It refuses a call whose price exceeds `maxPerCall` or would exceed `sessionBudget`. The price compared is the amount the API offers, which is the gross price (VAT included when the API quotes it). Prices are read from the API at runtime and are never stored in the package. `maxPerCall` and `sessionBudget` must be valid decimal strings, checked when the client is created. An offered payment entry whose amount is not a positive decimal is skipped before the policy (another valid entry may still be chosen) and is never signed.
+Payment is opt-in. Without tier `pro`, a payer and `maxPerCall` the client never pays a data request: on the free tier a 402 raises `payment-disabled` and nothing is signed. Top-ups have their own maximum and work on any tier. It refuses a call whose price exceeds `maxPerCall` or would exceed `sessionBudget`. The price compared is the amount the API offers, which is the gross price (VAT included when the API quotes it). Prices are read from the API at runtime and are never stored in the package. `maxPerCall` and `sessionBudget` must be valid decimal strings, checked when the client is created. An offered payment entry whose amount is not a positive decimal is skipped before the policy (another valid entry may still be chosen) and is never signed.
 
 The signed retry waits at least 30 seconds, because the API answers only after settlement. If it fails without an answer (timeout or network error), the payment may have settled: the amount counts as spent, the call is never retried, and the client raises `CriptonPaymentError` with code `payment-outcome-unknown`.
 

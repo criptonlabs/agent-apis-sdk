@@ -443,4 +443,24 @@ describe("top-up", () => {
     const { result } = await boughtUsdStarter(token);
     expect(inspect(result).includes(token), "inspected result contains the token").toBe(false);
   });
+
+  it("Free-tier client still tops up", async () => {
+    const token = creditToken();
+    const fake = scripted(
+      challenge(xrplOption("0.012")),
+      usdStarterChallenge(),
+      usdStarterCreated(token),
+    );
+    const wallet = rlusdWallet();
+    const kit = client(fake, { wallet, payment: { maxPerCall: "0.05" } });
+    const refused = await outcome(() => kit.request({ route: "fee", schema: feeSchema }));
+    expect(refused).toBeInstanceOf(CriptonPaymentError);
+    expect((refused as CriptonPaymentError).code).toBe("payment-disabled");
+    expect(wallet.signed).toHaveLength(0);
+    const result = await kit.topup({ bundle: "usd-starter", maxAmount: "1.00" });
+    expect(result.token === token, "result.token holds the bought token").toBe(true);
+    expectDecimal(kit.topupSpent(), "1.00");
+    expect(wallet.signed).toHaveLength(1);
+    expectDecimal(kit.spent(), "0");
+  });
 });

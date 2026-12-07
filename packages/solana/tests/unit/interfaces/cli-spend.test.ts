@@ -94,6 +94,12 @@ function payingEnv(rpc: FakeSolanaRpc, extra: NodeJS.ProcessEnv = {}): NodeJS.Pr
   };
 }
 
+/** The paying environment without `CRIPTON_TIER`, which means the free tier. */
+function freeTierEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const { CRIPTON_TIER: _tier, ...rest } = env;
+  return rest;
+}
+
 function capture() {
   const out: string[] = [];
   const err: string[] = [];
@@ -171,6 +177,44 @@ describe("agent-interfaces: one-shot CLI commands pay per call only with the opt
     expect(result, "the paid call's result").not.toBeInstanceOf(Error);
     expect(fake.requests, "the 402 and the paid retry").toHaveLength(2);
     expect(signedRequests(fake), "one signed retry").toBe(1);
+  });
+
+  it("Free tier from the environment does not pay", async () => {
+    const { fake, rpc } = await paidRoute();
+    const { io } = capture();
+
+    // The `mcp` command never returns (the server owns the process); its kit is recorded instead.
+    void main(["mcp"], freeTierEnv(payingEnv(rpc, { CRIPTON_SESSION_BUDGET: "0.5" })), io);
+    await until(() => harness.kits.length > 0);
+    const kit = harness.kits.at(-1);
+    expect(kit, "the mcp command built its kit").toBeDefined();
+
+    const result = await (kit as SolanaAgentKit).data.latestSlot().then(
+      (value) => value,
+      (e: unknown) => e,
+    );
+
+    expect(result, "the refused call").toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(rpc.methods, "nothing is signed").toEqual([]);
+  });
+
+  it("Free-tier command with the spend opt-in does not pay", async () => {
+    const { fake, rpc } = await paidRoute();
+    const { io, out } = capture();
+
+    const code = await main(
+      ["slot", "--json"],
+      freeTierEnv(payingEnv(rpc, { CRIPTON_CLI_ALLOW_SPEND: "1" })),
+      io,
+    );
+
+    expect(code, "exit code").toBe(3);
+    expect(JSON.parse(out.join("") || "{}")).toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(rpc.methods, "nothing is signed").toEqual([]);
   });
 });
 
