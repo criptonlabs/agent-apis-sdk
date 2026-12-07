@@ -1,5 +1,11 @@
 # @criptonlabs/agent-apis-core
 
+## 0.5.2
+
+### Patch Changes
+
+- The free tier never pays a data request. With a payer and `maxPerCall` configured but tier `free` (the default), a 402 on a free route was paid within the limits; it now raises `payment-disabled` and nothing is signed. Per-call payment needs tier `pro`, as documented. Top-ups are unchanged.
+
 ## 0.5.1
 
 ### Patch Changes
