@@ -67,6 +67,7 @@ Versions are independent per package. Do not edit versions by hand.
 On pushes to `main`, after the `verify` job passes (it is skipped on the merge of the version PR, see below), the CI `release` job opens or updates a pull request titled "chore: version packages". That PR bumps versions, writes each package's `CHANGELOG.md` and removes the consumed changesets. Merging it makes the next `release` run create one git tag per package (`<package name>@<version>`) and one GitHub Release per tag. After tagging, the `npm-stage` job stages the new versions on npm through trusted publishing (OIDC, no token) when the repository variable `NPM_STAGE_PUBLISH` is `on`. Nothing goes live until a maintainer approves the staged versions with 2FA; a GitHub Release alone does not mean the version is on npm. If staging fails after tagging, a maintainer re-runs the workflow by hand on `main`.
 
 The version PR is opened with the workflow token, so its CI run waits until a maintainer approves it. CI skips the `verify` job on the version PR and on the push of its squash merge to `main`: that PR only holds what changesets generated from a `main` that `verify` already checked. A pull request from a fork is never treated as the version PR. Only maintainers merge the version PR. Merge the version PR only when the `ci` run of the current `main` head is complete and green, and its `release` job is the one that last updated the version PR.
+After a kit minor release, review the starters' Dependabot pull requests.
 
 ## Commit style
 
