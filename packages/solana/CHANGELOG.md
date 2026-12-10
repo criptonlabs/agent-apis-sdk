@@ -1,5 +1,13 @@
 # @criptonlabs/agent-apis-solana
 
+## 0.6.1
+
+### Patch Changes
+
+- New `xrpl_health_history` tool returns the XRP Ledger network health history over a window of 1h, 24h or 7d. New `createSharedSessionBudget` lets several clients, for example an XRPL kit and a Solana kit, spend from one joint session budget counted in nominal asset units, and `createCriptonXrplTools` and `createCriptonSolanaTools` accept it as `{ sessionBudget }` in their second argument. Both kits re-export `createSharedSessionBudget` and the type `SharedSessionBudget`.
+- Updated dependencies
+  - @criptonlabs/agent-apis-core@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
