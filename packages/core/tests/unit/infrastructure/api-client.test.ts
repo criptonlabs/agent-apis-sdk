@@ -153,7 +153,7 @@ describe("api client: spend limits checked when the client is created", () => {
           tier: "pro",
           transport: new FakeTransport().transport,
           wallet: new FakePayer(),
-          payment: { maxPerCall: "0.05", sessionBudget: "-5" },
+          payment: { maxPerCall: "0.07", sessionBudget: "-5" },
         }),
     );
     expect(error).toBeInstanceOf(CriptonValidationError);

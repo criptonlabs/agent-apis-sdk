@@ -7,6 +7,7 @@ import {
   CriptonResponseError,
 } from "../../../src/domain/errors.js";
 import { ApiClient } from "../../../src/infrastructure/http/api-client.js";
+import { createSharedSessionBudget, type SharedSessionBudget } from "../../../src/index.js";
 import type { PaymentOption } from "../../../src/domain/payment-option.js";
 import { FakePayer } from "../../support/fake-payer.js";
 import { FakeTransport, type ScriptedResponse } from "../../support/fake-transport.js";
@@ -453,5 +454,76 @@ describe("x402 flow: offered amounts are checked before the policy", () => {
     expect(fake.requests).toHaveLength(1);
     expect(new URL(fake.requests[0]?.url ?? "http://none/").pathname).toBe("/v1/xrpl/fee");
     expect(client.spent()).toBe("0");
+  });
+});
+
+/** A client of its own transport and payer whose session budget is `budget`. */
+function sharedClient(fake: FakeTransport, payer: FakePayer, budget: SharedSessionBudget) {
+  return new ApiClient(descriptor, {
+    tier: "pro",
+    transport: fake.transport,
+    wallet: payer,
+    payment: { maxPerCall: "0.07", sessionBudget: budget },
+  });
+}
+
+/** Answers every unsigned request with a challenge for `0.012` and every signed one as paid. */
+const paying = () =>
+  new FakeTransport().respondWith((request) =>
+    "payment-signature" in request.headers ? paid() : challenge(xrplOption("0.012")),
+  );
+
+describe("x402 flow: a shared session budget across clients", () => {
+  it("Two clients share one budget", async () => {
+    const budget = createSharedSessionBudget("0.019");
+    const [firstFake, secondFake] = [paying(), paying()];
+    const [firstPayer, secondPayer] = [new FakePayer(), new FakePayer()];
+    const first = sharedClient(firstFake, firstPayer, budget);
+    const second = sharedClient(secondFake, secondPayer, budget);
+    await call(first);
+    expect(first.spent()).toBe("0.012");
+    const error = await call(second).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CriptonPaymentError);
+    expect(error).toMatchObject({ code: "payment-budget-exhausted" });
+    expect(signatureRequests(secondFake)).toHaveLength(0);
+    expect(secondPayer.signed).toHaveLength(0);
+    expect(second.spent()).toBe("0");
+    expect(budget.spent()).toBe("0.012");
+  });
+
+  it("Concurrent payments across clients cannot overspend", async () => {
+    const budget = createSharedSessionBudget("0.019");
+    const fakes = [paying(), paying()];
+    const payers = [new FakePayer({ delayMs: 20 }), new FakePayer({ delayMs: 20 })];
+    const clients = fakes.map((fake, i) =>
+      sharedClient(fake, payers[i] ?? new FakePayer(), budget),
+    );
+    const results = await Promise.allSettled(clients.map(call));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]?.reason).toBeInstanceOf(CriptonPaymentError);
+    expect(rejected[0]?.reason).toMatchObject({ code: "payment-budget-exhausted" });
+    expect(payers.flatMap((payer) => payer.signed)).toHaveLength(1);
+    expect(fakes.flatMap(signatureRequests)).toHaveLength(1);
+    expect(budget.spent()).toBe("0.012");
+  });
+
+  it("Released payment frees the shared budget", async () => {
+    const budget = createSharedSessionBudget("0.019");
+    const firstFake = new FakeTransport()
+      .respond(challenge(xrplOption("0.012")))
+      .respond(problem("payment-already-used", 402));
+    const first = sharedClient(firstFake, new FakePayer(), budget);
+    const refusal = await call(first).catch((e: unknown) => e);
+    expect(refusal).toMatchObject({ code: "payment-already-used", status: 402 });
+    const secondPayer = new FakePayer();
+    const second = sharedClient(paying(), secondPayer, budget);
+    const result = await call(second);
+    expect(result.data.fee.standard).toBe("10");
+    expect(secondPayer.signed).toHaveLength(1);
+    expect(second.spent()).toBe("0.012");
+    expect(first.spent()).toBe("0");
+    expect(budget.spent()).toBe("0.012");
   });
 });

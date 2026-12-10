@@ -216,7 +216,7 @@ Each entry accepts a kit or a config (the environment when omitted).
 
 | Framework          | Import                                  | Function                                                                  |
 | ------------------ | --------------------------------------- | ------------------------------------------------------------------------- |
-| Vercel AI SDK      | `@criptonlabs/agent-apis-solana/ai-sdk` | `createCriptonSolanaTools(kitOrConfig?, { onApiCall }?)`                  |
+| Vercel AI SDK      | `@criptonlabs/agent-apis-solana/ai-sdk` | `createCriptonSolanaTools(kitOrConfig?, { onApiCall?, sessionBudget? }?)` |
 | Mastra             | `@criptonlabs/agent-apis-solana/mastra` | `createMastraSolanaTools(kitOrConfig?)` (async)                           |
 | ElizaOS            | `@criptonlabs/agent-apis-solana/eliza`  | `criptonSolanaPlugin`, `createCriptonSolanaPlugin`                        |
 | MCP (programmatic) | `@criptonlabs/agent-apis-solana/mcp`    | `createSolanaMcpServer(kit, { topup? })`, `startSolanaMcpServer(config?)` |
@@ -233,6 +233,23 @@ The second argument of the AI SDK entry is `{ onApiCall }`: it is called once pe
 const tools = createCriptonSolanaTools(undefined, {
   onApiCall: ({ path, cost }) => console.log(path, cost.kind),
 });
+```
+
+The second argument may also carry `sessionBudget`, a budget made with `createSharedSessionBudget` (see the core README, "Spend limits"), so that several kits spend from one joint limit. Rules:
+
+- A ready kit is refused (`CriptonValidationError`, field `sessionBudget`): the budget must be in the payment configuration the kit is built from.
+- It has no effect without per-call payment: a configuration with no `payment` is used as it is.
+- From the environment, `CRIPTON_SESSION_BUDGET` is still required and must equal the shared budget's `limit` as a decimal. A configuration in code may omit `payment.sessionBudget`, and then the shared budget is used; if it sets one, it must equal the `limit`. Any other value is refused before any request.
+
+```ts
+import { createSharedSessionBudget } from "@criptonlabs/agent-apis-solana";
+import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
+import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk";
+
+const sessionBudget = createSharedSessionBudget("2.50"); // 1 RLUSD = 1 USDC = 1 EURC
+const solanaTools = createCriptonSolanaTools(undefined, { sessionBudget }); // CRIPTON_SESSION_BUDGET=2.50
+const xrplTools = createCriptonXrplTools(undefined, { sessionBudget });
+sessionBudget.spent(); // joint spend of both kits
 ```
 
 The AI SDK and Mastra maps expose the 17 tools, plus `solana_submit_transfer` when the kit has a wallet and both send limits; they have no purchase tool. `startSolanaMcpServer()` without a config reads the kit and `CRIPTON_TOPUP_MAX` from the environment.

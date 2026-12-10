@@ -170,6 +170,17 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
       async () => unwrap(await data.networkHealth()),
     ),
     define(
+      "xrpl_health_history",
+      "XRP Ledger network health history over a time window: time buckets with per-node samples, uptime percent and average latency, and each node's uptime and median latency over the window. Read-only.",
+      z.object({
+        window: z
+          .enum(["1h", "24h", "7d"])
+          .optional()
+          .describe("Time window: 1h, 24h or 7d (API default when omitted)."),
+      }),
+      async (i) => unwrap(await data.healthHistory(strip(i))),
+    ),
+    define(
       "xrpl_latest_ledger",
       "Latest validated XRP Ledger: index, hash and close time. Read-only.",
       empty,

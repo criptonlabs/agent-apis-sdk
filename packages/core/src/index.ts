@@ -60,6 +60,8 @@ export { SIGNING_ANNOTATIONS } from "./interfaces/tools/definition.js";
 export { destinationListOf, parseSendLimits, sendLimitsOf } from "./domain/send-limits.js";
 export type { SendLimitList } from "./domain/send-limits.js";
 export { SendLedger } from "./domain/send-ledger.js";
+export { createSharedSessionBudget } from "./domain/shared-session-budget.js";
+export type { SharedSessionBudget } from "./domain/shared-session-budget.js";
 export type { AssetSpend } from "./domain/send-ledger.js";
 export { guardedSubmission } from "./application/submission.js";
 export type { SubmissionStatus, SubmissionSteps } from "./application/submission.js";

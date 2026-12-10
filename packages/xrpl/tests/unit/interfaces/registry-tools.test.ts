@@ -1,14 +1,17 @@
-import { describe, expect, it } from "vite-plus/test";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
 import { createCriptonXrplTools } from "../../../src/interfaces/ai-sdk/tools.js";
 import { createXrplTools } from "../../../src/interfaces/tools/registry.js";
 import { createXrplAgentKit } from "../../../src/index.js";
+import { createXrplMcpServer } from "../../../src/interfaces/mcp/server.js";
 import accountLines from "../../fixtures/responses/account-lines.json" with { type: "json" };
 import accountSummary from "../../fixtures/responses/account-summary.json" with { type: "json" };
 import accountTx from "../../fixtures/responses/account-transactions.json" with { type: "json" };
 import amm from "../../fixtures/responses/amm.json" with { type: "json" };
 import fee from "../../fixtures/responses/fee.json" with { type: "json" };
+import healthHistory from "../../fixtures/responses/health-history.json" with { type: "json" };
 import ledger from "../../fixtures/responses/ledger-latest.json" with { type: "json" };
 import networkHealth from "../../fixtures/responses/network-health.json" with { type: "json" };
 import orderbook from "../../fixtures/responses/orderbook.json" with { type: "json" };
@@ -26,6 +29,7 @@ const READY = readiness({ verdict: "ready", reasons: [], warnings: [], checks_fa
 const BODIES: Record<string, object> = {
   "/v1/xrpl/fee": fee,
   "/v1/xrpl/network/health": networkHealth,
+  "/v1/xrpl/health/history": healthHistory,
   "/v1/xrpl/ledger/latest": ledger,
   "/v1/xrpl/orderbook": orderbook,
   "/v1/xrpl/slippage": slippage,
@@ -61,6 +65,65 @@ function setup() {
   };
   return { fake, call, last };
 }
+
+const closers: Array<() => Promise<void>> = [];
+
+afterEach(async () => {
+  while (closers.length > 0) await closers.pop()?.();
+});
+
+async function connectMcp(fake: FakeTransport): Promise<Client> {
+  const server = await createXrplMcpServer(createXrplAgentKit({ transport: fake.transport }));
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  await server.connect(serverSide);
+  await client.connect(clientSide);
+  closers.push(
+    () => client.close(),
+    () => server.close(),
+  );
+  return client;
+}
+
+function healthFake(): FakeTransport {
+  return new FakeTransport().respondWith(() => ({ body: healthHistory }));
+}
+
+describe("XRPL health history tool", () => {
+  it("Health history tool with a window", async () => {
+    const fake = healthFake();
+    const client = await connectMcp(fake);
+    const result = await client.callTool({
+      name: "xrpl_health_history",
+      arguments: { window: "24h" },
+    });
+    expect(result.isError).not.toBe(true);
+    const content = result.content as Array<{ type: string; text: string }>;
+    expect(JSON.parse(content[0]?.text ?? "")).toEqual(healthHistory);
+    const request = fake.requests.at(-1);
+    const url = new URL(request?.url ?? "http://missing.invalid");
+    expect(url.pathname).toBe("/v1/xrpl/health/history");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ window: "24h" });
+  });
+
+  it("Health history tool without a window", async () => {
+    const { call, last } = setup();
+    expect(await call("xrpl_health_history", {})).toEqual(healthHistory);
+    expect(last()).toEqual({ method: "GET", path: "/v1/xrpl/health/history", query: {} });
+  });
+
+  it("Health history window that is not offered", async () => {
+    const fake = healthFake();
+    const client = await connectMcp(fake);
+    const result = await client.callTool({
+      name: "xrpl_health_history",
+      arguments: { window: "30d" },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("window");
+    expect(fake.requests).toHaveLength(0);
+  });
+});
 
 describe("XRPL tools send the right request and return the API data", () => {
   it("xrpl_fee reads the fee route", async () => {

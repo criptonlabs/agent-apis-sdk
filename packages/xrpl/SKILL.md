@@ -1,6 +1,6 @@
 ---
 name: agent-apis-xrpl
-description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 33 tools of @criptonlabs/agent-apis-xrpl.
+description: Check XRP Ledger payments, DEX liquidity and fees against the Criptonlabs Agent APIs before building or submitting a transaction, using the 34 tools of @criptonlabs/agent-apis-xrpl.
 ---
 
 # Criptonlabs Agent APIs: XRP Ledger
@@ -18,6 +18,7 @@ Typed access to the hosted Criptonlabs Agent APIs for the XRP Ledger. Preparatio
 
 - `xrpl_fee`: current fee tiers in drops and the congestion band.
 - `xrpl_network_health`: status (ok, degraded, down or unknown), latest ledger index and per-node probe results.
+- `xrpl_health_history`: XRP Ledger network health history over a time window (`window` of `1h`, `24h` or `7d`): time buckets with per-node samples, uptime percent and average latency, and each node's uptime and median latency over the window.
 - `xrpl_latest_ledger`: latest validated ledger (index, hash, close time).
 - `xrpl_orderbook`: funded order book of a market; optional `domain` reads a permissioned order book.
 - `xrpl_slippage`: estimated slippage of buying or selling (`side`, default `buy`) on the order book and the AMM, and the venue with the lower estimated cost; optional `domain`.

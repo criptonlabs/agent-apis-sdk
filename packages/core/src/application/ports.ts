@@ -1,5 +1,6 @@
 import type { CreditSummaryResponse } from "../domain/credit-summary.js";
 import type { PaymentOption } from "../domain/payment-option.js";
+import type { SharedSessionBudget } from "../domain/shared-session-budget.js";
 
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -96,7 +97,8 @@ export interface NetworkDescriptor {
 /** Per-call payment opt-in, used only with tier `pro`; the payer is `KitConfig.wallet`. */
 export interface PaymentConfig {
   maxPerCall: string;
-  sessionBudget?: string;
+  /** This client's own budget, or one shared with other clients (`createSharedSessionBudget`). */
+  sessionBudget?: string | SharedSessionBudget;
 }
 
 export interface CreditsConfig {

@@ -10,6 +10,7 @@ import {
   type PriceIndex,
   type PriceLookupResult,
   type SendLimitList,
+  type SharedSessionBudget,
   type Sleeper,
   type X402Payer,
 } from "@criptonlabs/agent-apis-core";
@@ -47,7 +48,7 @@ export type XrplWalletConfig = XrplPayerConfig;
 export interface XrplKitConfig extends Omit<KitConfig, "wallet" | "payment" | "credits"> {
   pathsTimeoutMs?: number;
   wallet?: XrplWalletConfig;
-  payment?: { maxPerCall: string; sessionBudget?: string };
+  payment?: { maxPerCall: string; sessionBudget?: string | SharedSessionBudget };
   credits?: { token?: string; topupBudget?: string };
   send?: {
     max?: Record<string, string>;
@@ -309,7 +310,8 @@ export function createXrplAgentKit(config: XrplKitConfig = {}): XrplAgentKit {
   };
 }
 
-export type { CreditsApi } from "@criptonlabs/agent-apis-core";
+export type { CreditsApi, SharedSessionBudget } from "@criptonlabs/agent-apis-core";
+export { createSharedSessionBudget } from "@criptonlabs/agent-apis-core";
 export type { XrplDataPort, Depth } from "./application/ports.js";
 export type * from "./domain/api-types.js";
 export type { DexQuote, DexQuoteInput } from "./domain/dex-quote.js";

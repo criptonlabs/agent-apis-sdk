@@ -76,6 +76,7 @@ Assets are written `"XRP"` or `"CODE.issuer"`: `CODE` is a case-sensitive 3-char
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `xrpl_fee`                  | Fee tiers (economy, standard, priority) in drops and the congestion band                                                                                                        | none                                                                                                                              |
 | `xrpl_network_health`       | Status (ok, degraded, down or unknown), latest ledger index and per-node probe results                                                                                          | none                                                                                                                              |
+| `xrpl_health_history`       | Network health history over a time window: time buckets with per-node samples, uptime percent and average latency, and each node's uptime and median latency over the window    | `window?` (`1h`, `24h` or `7d`)                                                                                                   |
 | `xrpl_latest_ledger`        | Latest validated ledger: index, hash, close time                                                                                                                                | none                                                                                                                              |
 | `xrpl_orderbook`            | Funded order book (bids and asks with funded liquidity)                                                                                                                         | `base`, `quote`, `depth?`, `domain?`                                                                                              |
 | `xrpl_slippage`             | Estimated slippage of buying or selling the base amount on the order book and the AMM, and the venue with the lower estimated cost                                              | `base`, `quote`, `amount`, `depth?`, `side?`, `domain?`                                                                           |
@@ -203,12 +204,12 @@ For the paid tier add `CRIPTON_MAX_PER_CALL`, `CRIPTON_XRPL_PAYER_SEED` and `CRI
 
 Each entry accepts a kit or a config (the environment when omitted).
 
-| Framework          | Import                                | Function                                                  |
-| ------------------ | ------------------------------------- | --------------------------------------------------------- |
-| Vercel AI SDK      | `@criptonlabs/agent-apis-xrpl/ai-sdk` | `createCriptonXrplTools(kitOrConfig?, { onApiCall }?)`    |
-| Mastra             | `@criptonlabs/agent-apis-xrpl/mastra` | `createMastraXrplTools(kitOrConfig?)` (async)             |
-| ElizaOS            | `@criptonlabs/agent-apis-xrpl/eliza`  | `criptonXrplPlugin`, `createCriptonXrplPlugin`            |
-| MCP (programmatic) | `@criptonlabs/agent-apis-xrpl/mcp`    | `createXrplMcpServer(kit)`, `startXrplMcpServer(config?)` |
+| Framework          | Import                                | Function                                                                |
+| ------------------ | ------------------------------------- | ----------------------------------------------------------------------- |
+| Vercel AI SDK      | `@criptonlabs/agent-apis-xrpl/ai-sdk` | `createCriptonXrplTools(kitOrConfig?, { onApiCall?, sessionBudget? }?)` |
+| Mastra             | `@criptonlabs/agent-apis-xrpl/mastra` | `createMastraXrplTools(kitOrConfig?)` (async)                           |
+| ElizaOS            | `@criptonlabs/agent-apis-xrpl/eliza`  | `criptonXrplPlugin`, `createCriptonXrplPlugin`                          |
+| MCP (programmatic) | `@criptonlabs/agent-apis-xrpl/mcp`    | `createXrplMcpServer(kit)`, `startXrplMcpServer(config?)`               |
 
 ```ts
 import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
@@ -222,6 +223,23 @@ The second argument of the AI SDK entry is `{ onApiCall }`: it is called once pe
 const tools = createCriptonXrplTools(undefined, {
   onApiCall: ({ path, cost }) => console.log(path, cost.kind),
 });
+```
+
+The second argument may also carry `sessionBudget`, a budget made with `createSharedSessionBudget` (see the core README, "Spend limits"), so that several kits spend from one joint limit. Rules:
+
+- A ready kit is refused (`CriptonValidationError`, field `sessionBudget`): the budget must be in the payment configuration the kit is built from.
+- It has no effect without per-call payment: a configuration with no `payment` is used as it is.
+- From the environment, `CRIPTON_SESSION_BUDGET` is still required and must equal the shared budget's `limit` as a decimal. A configuration in code may omit `payment.sessionBudget`, and then the shared budget is used; if it sets one, it must equal the `limit`. Any other value is refused before any request.
+
+```ts
+import { createSharedSessionBudget } from "@criptonlabs/agent-apis-xrpl";
+import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk";
+import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
+
+const sessionBudget = createSharedSessionBudget("2.50"); // 1 RLUSD = 1 USDC = 1 EURC
+const xrplTools = createCriptonXrplTools(undefined, { sessionBudget }); // CRIPTON_SESSION_BUDGET=2.50
+const solanaTools = createCriptonSolanaTools(undefined, { sessionBudget });
+sessionBudget.spent(); // joint spend of both kits
 ```
 
 The ElizaOS plugin exposes three actions (`PREPARE_XRPL_PAYMENT`, `QUOTE_XRPL_DEX`, `CHECK_XRPL_PAYMENT_READINESS`) and one provider (`XRPL_FEE_STATUS`), plus `SUBMIT_XRPL_PAYMENT` when the kit has a wallet and both send limits (the default `criptonXrplPlugin` reads them from the environment when it loads). The plugin works with `@elizaos/core` 1.7.2+ and 2.0.5+. ElizaOS 2 itself requires Node.js >= 24; the kit requires Node.js >= 22.18.

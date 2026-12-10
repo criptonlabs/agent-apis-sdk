@@ -13,6 +13,7 @@ const read = (name: string): string =>
 const TOOLS = [
   "xrpl_fee",
   "xrpl_network_health",
+  "xrpl_health_history",
   "xrpl_latest_ledger",
   "xrpl_orderbook",
   "xrpl_slippage",
@@ -185,7 +186,7 @@ describe("Guidance files", () => {
     const skill = read("SKILL.md");
     const rules = read(".cursorrules");
 
-    expect([...TOOLS, ...ROUTE_TOOLS_027, ...ROUTE_TOOLS_035]).toHaveLength(33);
+    expect([...TOOLS, ...ROUTE_TOOLS_027, ...ROUTE_TOOLS_035]).toHaveLength(34);
     for (const tool of [...TOOLS, ...ROUTE_TOOLS_027, ...ROUTE_TOOLS_035, SUBMIT_TOOL])
       expect(skill.includes(tool) ? tool : `missing ${tool}`).toBe(tool);
 

@@ -21,6 +21,7 @@ import {
   CriptonResponseError,
   CriptonValidationError,
 } from "../../domain/errors.js";
+import { sharedAccountOf, type SharedAccount } from "../../domain/shared-session-budget.js";
 import { SpendLedger } from "../../domain/spend-ledger.js";
 import { TopupLedger } from "../../domain/topup-ledger.js";
 import { assertSecureUrl } from "../config/secure-url.js";
@@ -103,16 +104,37 @@ function checkedBaseUrl(config: KitConfig): void {
   if (config.baseUrl !== undefined) assertSecureUrl("baseUrl", config.baseUrl, "https:");
 }
 
-/** The session's per-call limits, checked as decimals when the client is built. */
+/**
+ * A shared budget's joint account, recognized by its registered symbol and protocol version 1,
+ * never by class; any other value, or a limit that is not a decimal, is refused.
+ */
+function sharedBudgetAccount(sessionBudget: unknown): SharedAccount {
+  const account = sharedAccountOf(sessionBudget);
+  if (account === undefined) {
+    throw new CriptonValidationError(
+      "payment.sessionBudget",
+      "payment.sessionBudget must be a positive decimal string or a shared session budget",
+    );
+  }
+  return account;
+}
+
+/**
+ * The session's per-call limits, checked when the client is built: the cap and a budget string
+ * as decimals; any other budget must be a shared one.
+ */
 function spendLedgerOf(payment: PaymentConfig | undefined): SpendLedger | undefined {
   if (payment === undefined) return undefined;
   const maxPerCall = assertDecimal("payment.maxPerCall", payment.maxPerCall);
   const { sessionBudget } = payment;
   if (sessionBudget === undefined) return new SpendLedger({ maxPerCall });
-  return new SpendLedger({
-    maxPerCall,
-    sessionBudget: assertDecimal("payment.sessionBudget", sessionBudget),
-  });
+  if (typeof sessionBudget === "string") {
+    return new SpendLedger({
+      maxPerCall,
+      sessionBudget: assertDecimal("payment.sessionBudget", sessionBudget),
+    });
+  }
+  return new SpendLedger({ maxPerCall, shared: sharedBudgetAccount(sessionBudget) });
 }
 
 /** SIWX spending when it is on and the wallet's SIWX signer is configured. */

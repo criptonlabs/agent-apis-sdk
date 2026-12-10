@@ -12,6 +12,7 @@ import {
   SendLedger,
   sendLimitsOf,
   type SendLimitList,
+  type SharedSessionBudget,
   type SiwxSigner,
   type Sleeper,
   type X402Payer,
@@ -45,7 +46,7 @@ export type SolanaWalletConfig = SolanaPayerConfig;
 
 export interface SolanaKitConfig extends Omit<KitConfig, "wallet" | "payment" | "credits"> {
   wallet?: SolanaWalletConfig;
-  payment?: { maxPerCall: string; sessionBudget?: string };
+  payment?: { maxPerCall: string; sessionBudget?: string | SharedSessionBudget };
   credits?: { token?: string; siwx?: boolean; topupBudget?: string };
   send?: {
     max?: Record<string, string>;
@@ -357,7 +358,8 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
   };
 }
 
-export type { CreditsApi } from "@criptonlabs/agent-apis-core";
+export type { CreditsApi, SharedSessionBudget } from "@criptonlabs/agent-apis-core";
+export { createSharedSessionBudget } from "@criptonlabs/agent-apis-core";
 export type { SolanaDataPort, TransferInstructionBuilder } from "./application/ports.js";
 export type * from "./domain/api-types.js";
 export type {

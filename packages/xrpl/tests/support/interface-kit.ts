@@ -19,6 +19,7 @@ export const DESTINATION = "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B";
 export const TOOL_NAMES = [
   "xrpl_fee",
   "xrpl_network_health",
+  "xrpl_health_history",
   "xrpl_latest_ledger",
   "xrpl_orderbook",
   "xrpl_slippage",
