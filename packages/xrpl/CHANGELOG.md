@@ -1,5 +1,13 @@
 # @criptonlabs/agent-apis-xrpl
 
+## 0.6.2
+
+### Patch Changes
+
+- `kit.prices()` now also returns the optional `assets` (Solana settlement assets with their mint), `xrpl` (the XRPL rail) and `bundles` (top-ups on sale) when the API sends them, and leaves out entries it cannot read. The new types `PriceIndexAsset`, `PriceIndexXrplAsset`, `PriceIndexXrplRail` and `PriceIndexBundle` are exported by the core and both kits, which now also export `PriceIndex` and `PriceIndexEntry`. The core's `ApiClient.priceIndex()` returns the new members.
+- Updated dependencies
+  - @criptonlabs/agent-apis-core@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
