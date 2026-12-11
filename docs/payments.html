@@ -253,15 +253,26 @@ CRIPTON_SESSION_BUDGET=<span>&lt;</span>amount&gt;</code></pre>
           <h3>Buy them outside the agent</h3>
           <p>
             The agent never buys credits: it has no top-up tool. Buy a bundle yourself, on the
-            <a href="https://api.criptonlabs.com/credits">credits page</a> or with a kit’s CLI.
-            Bundles and their amounts come from the API at runtime.
+            <a href="https://api.criptonlabs.com/credits">credits page</a> or with a kit’s
+            <code>topup</code> command, in a terminal outside the agent. From your clone of the
+            starter, <code>pnpm exec</code> runs the kit already installed there, so nothing is
+            fetched. The command reads no <code>.env</code>: the payer secret must be in that
+            shell’s environment, never on the command line. Bundles and their amounts come from the
+            API at runtime.
           </p>
-          <div class="code" data-copy="Copy the top-up command">
+          <div class="code" data-copy="Copy the top-up commands">
             <pre
               tabindex="0"
               aria-label="Code"
-            ><code><span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 npx -y @criptonlabs/agent-apis-xrpl topup &lt;bundle&gt; --max &lt;amount&gt;</code></pre>
+            ><code><span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 pnpm exec agent-apis-xrpl topup &lt;bundle&gt; --max &lt;amount&gt;
+<span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 pnpm exec agent-apis-solana topup &lt;bundle&gt; --max &lt;amount&gt;</code></pre>
           </div>
+          <p>
+            Outside the starter, run the same command with
+            <code>npx -y @criptonlabs/agent-apis-xrpl</code> or
+            <code>npx -y @criptonlabs/agent-apis-solana</code> in place of
+            <code>pnpm exec agent-apis-xrpl</code> or <code>pnpm exec agent-apis-solana</code>.
+          </p>
           <p>
             <code>--max</code> is the most this purchase may cost; a price above it is refused
             before signing. The command prints the new <code>clc_</code> token once, on stdout. Keep
