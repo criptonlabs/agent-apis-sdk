@@ -172,6 +172,17 @@
                   <td>One of the seven profiles. <code>--profile</code> wins</td>
                 </tr>
                 <tr>
+                  <th scope="row"><code>AGENT_LANGUAGE</code></th>
+                  <td>the system’s</td>
+                  <td>
+                    The language of the terminal text: <code>en</code> or <code>es</code>, in lower
+                    case. When empty or unset, <code>LC_ALL</code> and then
+                    <code>LANG</code> decide: a value that starts with <code>es</code> gives
+                    Spanish, any other gives English. Any other value stops the start.
+                    <code>pnpm configure</code> can set it
+                  </td>
+                </tr>
+                <tr>
                   <th scope="row"><code>CRIPTON_TIER</code></th>
                   <td><code>free</code></td>
                   <td><code>pro</code> to pay per call or with credits</td>
@@ -397,7 +408,11 @@ LLM_MODEL=gemma4</code></pre>
 <span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
 <span class="f2dd4bf">ask</span>  What can you check for me?
   <span class="f9aa7b4">The model was not asked: set an LLM key or a local endpoint with `pnpm configure`.</span>
-  <span class="fff8f8f">No question type was chosen. List the question types with `pnpm agent --list` and run one with `pnpm agent --type &lt;id&gt;`.</span>
+  <span class="f9aa7b4">I found no question type for that. Try one of these:</span>
+  <span class="f9aa7b4">  What is the XRPL fee right now?</span>
+  <span class="f9aa7b4">  Show the XRPL order book for XRP and RLUSD</span>
+  <span class="f9aa7b4">  Give me a summary of an XRPL account</span>
+  <span class="f9aa7b4">List the question types with `pnpm agent --list` and run one with `pnpm agent --type &lt;id&gt;`.</span>
 
 <span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
   No API requests.
@@ -408,6 +423,12 @@ LLM_MODEL=gemma4</code></pre>
           <p class="term-caption">
             Real output of the starter, captured from its test suite with recorded API responses and
             drawn from the terminal’s own characters and colors.
+          </p>
+          <p>
+            With no candidate, a terminal prints three example questions and no menu. In a chat the
+            last line is <code>Type /topics to see every question, or /help.</code> A pipe or
+            <code>--json</code> prints <code>No question type was chosen.</code> followed by the
+            same advice to list the types.
           </p>
         </section>
 

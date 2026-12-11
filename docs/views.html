@@ -313,7 +313,8 @@ This agent only shows data from the Criptonlabs API. It cannot give investment, 
   "options": null,
   "missing_inputs": null,
   "error": null,
-  "disclaimer": "This agent only shows data from the Criptonlabs API. It cannot give investment, financial, legal or tax advice."
+  "disclaimer": "This agent only shows data from the Criptonlabs API. It cannot give investment, financial, legal or tax advice.",
+  "suggestions": null
 }</code></pre>
           </div>
           <div
@@ -382,12 +383,22 @@ This agent only shows data from the Criptonlabs API. It cannot give investment, 
                   <th scope="row"><code>disclaimer</code></th>
                   <td>The fixed disclaimer</td>
                 </tr>
+                <tr>
+                  <th scope="row"><code>suggestions</code></th>
+                  <td>
+                    Three example questions, in English, on a turn with no candidate and on a
+                    greeting; <code>null</code> in every other document
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
           <p>
-            <code>--help</code> and <code>--list</code> ignore <code>--json</code>. All text goes
-            through the same escaping as the other views, so no control character is ever written.
+            <code>--help</code> and <code>--list</code> ignore <code>--json</code>:
+            <code>--list --json</code> prints the English text listing, never a document. A command
+            such as <code>/help</code> or an unknown command prints no document either. All text
+            goes through the same escaping as the other views, so no control character is ever
+            written.
           </p>
         </section>
 

@@ -208,15 +208,20 @@
               <a href="configure.html#profiles">Profiles and modes</a>).
             </li>
             <li>
+              The language of the terminal text: <b>1</b> from the system (<code>LC_ALL</code>, then
+              <code>LANG</code>), <b>2</b> English or <b>3</b> Español.
+            </li>
+            <li>
               If a value already in <code>.env</code> would change, it asks before changing it.
             </li>
           </ol>
           <p>
-            It writes only <code>.env</code>, with four keys: <code>LLM_BASE_URL</code>,
-            <code>LLM_API_KEY</code>, <code>LLM_MODEL</code> and <code>AGENT_PROFILE</code>. The
-            file is written atomically with mode 600. It never turns on payments. Then it checks
-            both ends: one free API request and one LLM request that must call a tool. It ends with
-            <code>Ready. Run: pnpm agent</code>, or tells you which check failed.
+            It writes only <code>.env</code>, with five keys: <code>LLM_BASE_URL</code>,
+            <code>LLM_API_KEY</code>, <code>LLM_MODEL</code>, <code>AGENT_PROFILE</code> and
+            <code>AGENT_LANGUAGE</code>. The file is written atomically with mode 600. It never
+            turns on payments. Then it checks both ends: one free API request and one LLM request
+            that must call a tool. It ends with <code>Ready. Run: pnpm agent</code>, or tells you
+            which check failed.
           </p>
           <div class="note">
             <p>
@@ -240,11 +245,13 @@
           </div>
           <p>
             With a question on the command line the agent answers it and exits. With no question it
-            starts a chat: one question per line, until Ctrl+D (on Windows, Ctrl+Z then Enter).
+            starts a chat: one question per line, until <code>/exit</code> or Ctrl+D (on Windows,
+            Ctrl+Z then Enter). <code>/help</code> lists the commands.
           </p>
           <p>
             When the rules find more than one question type, the agent offers numbered options: move
-            with the arrow keys, or press a digit, then Enter. Esc leaves the menu without a choice.
+            with the arrow keys, or press a digit, then Enter. Esc or Ctrl+C cancels the turn, and
+            <b>None of these</b> ends it with the guidance for a turn with no candidate.
           </p>
           <figure class="term on-ink">
             <div class="term-bar" aria-hidden="true">

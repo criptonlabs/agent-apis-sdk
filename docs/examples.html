@@ -180,7 +180,25 @@
             ><code><span class="prompt">$ </span>pnpm agent --type xrpl.fee
 <span class="prompt">$ </span>pnpm agent --type xrpl.account_summary --input address=&lt;address&gt;
 <span class="prompt">$ </span>pnpm agent --type xrpl.prepare_payment --input source=&lt;source&gt; --input destination=&lt;destination&gt; --input asset=XRP --input amount=25
-<span class="prompt">$ </span>pnpm agent --list</code></pre>
+<span class="prompt">$ </span>pnpm agent --list
+<span class="prompt">$ </span>pnpm agent --list --routes</code></pre>
+          </div>
+          <p>
+            <code>--list</code> prints the question types grouped by topic: a heading such as
+            <code>Network (10)</code>, then each type as its id and title with an
+            <code>Example:</code> question under it. <code>--routes</code> adds a
+            <code>Routes:</code> line with the API routes of each type. It needs
+            <code>--list</code>, and neither sends a request.
+          </p>
+          <div class="code" data-copy="Copy the listing sample">
+            <span class="label">pnpm agent --list --routes</span>
+            <pre tabindex="0" aria-label="pnpm agent --list --routes"><code>Network (10)
+  xrpl.fee                   XRPL fee tiers and congestion
+                             Example: What is the XRPL fee right now?
+                             Routes: /v1/xrpl/fee
+  xrpl.network_health        XRPL network health
+                             Example: Is XRPL healthy right now?
+                             Routes: /v1/xrpl/network/health</code></pre>
           </div>
         </section>
 
@@ -196,7 +214,8 @@
           </div>
           <p>
             The exit code tells a script what happened: 0 answered, 1 refused or failed, 2 needs a
-            choice or an input. See <a href="views.html#json">the JSON view</a>.
+            choice or an input, or the turn was cancelled. See
+            <a href="views.html#json">the JSON view</a>.
           </p>
         </section>
 

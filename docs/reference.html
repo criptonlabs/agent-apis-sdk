@@ -527,8 +527,19 @@
                 <tr>
                   <th scope="row"><code>--list</code></th>
                   <td>
-                    List the question types:
-                    <code>&lt;id&gt;: &lt;title&gt;; &lt;network&gt;; &lt;routes&gt;</code>
+                    List the question types of the profile, grouped by topic: a heading such as
+                    <code>Network (10)</code>, then each type as its id and title with an
+                    <code>Example:</code> question under it. In a terminal the text follows the
+                    language of the terminal; off a terminal it is English, and
+                    <code>--list --json</code> prints the same English text, not a JSON document
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--routes</code></th>
+                  <td>
+                    With <code>--list</code>, also print a <code>Routes:</code> line under each type
+                    with its API routes. Without <code>--list</code> it is refused with
+                    <code>--routes needs --list.</code>
                   </td>
                 </tr>
                 <tr>
@@ -541,8 +552,10 @@
           <p>
             Unknown flags, a repeated <code>--type</code>, <code>--profile</code> or
             <code>--mode</code>, an unknown value, the same input twice, an input longer than 2,000
-            characters or one that looks like a secret are refused before any request, with exit
-            code 1.
+            characters, one that looks like a secret, or <code>--routes</code> without
+            <code>--list</code> are refused before any request, with exit code 1. A missing required
+            input is asked in an interactive terminal. The language of the terminal text is set with
+            <code>AGENT_LANGUAGE</code>: see <a href="configure.html#env">the settings</a>.
           </p>
         </section>
 
@@ -565,14 +578,16 @@
                   <th scope="row">0</th>
                   <td>
                     Answered (a refusal that the type answers with its template counts),
-                    <code>--help</code>, <code>--list</code>, or the end of a chat
+                    <code>--help</code>, <code>--list</code>, the end of a chat, a greeting, or a
+                    command that needs no answer (<code>/help</code>, <code>/topics</code>,
+                    <code>/exit</code>, <code>/cancel</code> or <code>/back</code>)
                   </td>
                 </tr>
                 <tr>
                   <th scope="row">1</th>
                   <td>
-                    Refused start (flags, profile, LLM settings, history, inputs, budget or kit
-                    settings), a failed plan (including <code>interrupted</code>,
+                    Refused start (flags, profile, language, LLM settings, history, inputs, budget
+                    or kit settings), a failed plan (including <code>interrupted</code>,
                     <code>needs-approval</code> and network errors), an LLM failure, or a refused
                     question
                   </td>
@@ -581,13 +596,20 @@
                   <th scope="row">2</th>
                   <td>
                     A choice or an input is needed but cannot be asked, the input ended at a prompt,
-                    the menu was left with Esc, Ctrl+C or <b>None of these</b>, or no question type
-                    fits
+                    the turn was cancelled (Esc, <code>/cancel</code>, <code>/exit</code> or Ctrl+C
+                    at a prompt), three input values were not valid, an unknown command, a question
+                    that is only an Esc character, or no question type fits (<b>None of these</b>
+                    gives the guidance for that case)
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
+          <p>
+            The option menu is left in two ways: Esc and Ctrl+C cancel the turn and print
+            <code>Cancelled.</code>, while <b>None of these</b> ends it with the guidance for a turn
+            with no candidate, the same as when no question type fits.
+          </p>
           <p>
             <code>pnpm quickstart</code> exits 0 when both networks answered, else 1.
             <code>pnpm configure</code> exits 0 when it is ready, else 1.

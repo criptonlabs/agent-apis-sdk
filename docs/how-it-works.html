@@ -291,6 +291,21 @@ Repeat: pnpm agent --type xrpl.fee</code></pre>
             terminal view shows <code>Ctrl+C stops after this step</code> while a step runs. A
             second Ctrl+C does nothing more.
           </p>
+          <p>What Ctrl+C does depends on where it comes:</p>
+          <ul>
+            <li>
+              <b>At a prompt</b>, an option menu or an input question in a terminal, it cancels the
+              turn and prints <code>Cancelled.</code> A chat goes on; on the command line the exit
+              code is 2.
+            </li>
+            <li>
+              <b>While the model is asked</b>, in an interactive chat, it cancels the turn and the
+              chat goes on. In a chat over piped input, and on the command line, it stops as during
+              a step.
+            </li>
+            <li><b>At the chat prompt</b>, it ends the chat with exit code 0.</li>
+            <li><b>During a step</b>, it stops after the step, as above.</li>
+          </ul>
         </section>
 
         <section id="answer" aria-labelledby="answer-h">
