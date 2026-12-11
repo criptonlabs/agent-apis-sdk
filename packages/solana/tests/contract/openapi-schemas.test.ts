@@ -237,8 +237,8 @@ function knownProblem(known: readonly string[] | undefined, field: CodeField): s
 const ROUTES = SOLANA_ROUTE_PATHS;
 
 describe("OpenAPI snapshot contract", () => {
-  it("snapshot is API 0.38.0", () => {
-    expect(openapi.info.version).toBe("0.38.0");
+  it("snapshot is API 0.40.1", () => {
+    expect(openapi.info.version).toBe("0.40.1");
   });
 
   it("the route list is the snapshot's non-pro Solana paths", () => {
