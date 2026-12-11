@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Quota, x402 and credits · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="How the Criptonlabs Agent APIs are paid for: the free daily quota, pay per call with x402 in RLUSD, USDC or EURC, prepaid credits, and the spend limits that bound them."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li>
+            <a href="payments.html" aria-current="page">Quota, x402 and credits</a>
+            <ul class="sub">
+              <li><a href="#free">Free daily quota</a></li>
+              <li><a href="#x402">Pay per call (x402)</a></li>
+              <li><a href="#credits">Prepaid credits</a></li>
+              <li><a href="#limits">Spend limits</a></li>
+              <li><a href="#errors">Payment errors</a></li>
+            </ul>
+          </li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Payments</p>
+        <h1>Quota, x402 and credits</h1>
+        <p class="lead">
+          The free tier needs nothing at all. When you need more, pay per call with x402 or spend
+          prepaid credits. Both are opt-in, and both stop at caps you set.
+        </p>
+
+        <div class="note">
+          <p>
+            <strong>Prices come from the API at runtime.</strong> This documentation never states a
+            price. The agent shows each route’s cost in the plan before any request; the kits read
+            prices from <code>GET /v1/pro/requirements</code> (<code>kit.prices()</code>,
+            <code>kit.priceOf(resource)</code>) and from each payment challenge.
+          </p>
+        </div>
+
+        <section id="free" aria-labelledby="free-h">
+          <h2 id="free-h">Free daily quota</h2>
+
+          <p>
+            The free routes, <code>/v1/xrpl/*</code> and <code>/v1/solana/*</code>, need no key, no
+            wallet and no account. They are limited per IP address (IPv6 by /64): a number of
+            requests per minute, and a daily quota of calls per UTC day. REST requests, MCP tool
+            calls and A2A skill calls share the same daily quota. It resets at 00:00 UTC.
+          </p>
+          <p>
+            When the quota is spent the API answers <code>429 rate-limited</code>, never 402, with
+            <code>Retry-After</code> running to the next 00:00 UTC. While prepaid credits are on
+            sale, that answer also carries the offer of bundles. The kits keep it in
+            <code>details.prepaidOffer</code>, and the starter prints an invitation: pay per call,
+            buy credits, or wait until 00:00 UTC. The current limits are in the API’s
+            <a href="https://api.criptonlabs.com/docs/guides/rate-limits.md">rate limits guide</a>.
+          </p>
+        </section>
+
+        <section id="x402" aria-labelledby="x402-h">
+          <h2 id="x402-h">Pay per call (x402)</h2>
+
+          <p>
+            Every free route has a paid mirror under <code>/v1/pro/</code>, for example
+            <code>/v1/pro/xrpl/fee</code>. Each paid request can be settled on its own with an x402
+            payment, on mainnet only:
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Payment rails">
+            <table>
+              <caption>
+                Payment rails
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Network</th>
+                  <th scope="col">Asset</th>
+                  <th scope="col">Payer setting</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">XRP Ledger (<code>xrpl:0</code>)</th>
+                  <td>RLUSD from its official issuer</td>
+                  <td><code>CRIPTON_XRPL_PAYER_SEED</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Solana mainnet</th>
+                  <td>USDC (default) or EURC, set by <code>CRIPTON_SOLANA_PAY_ASSET</code></td>
+                  <td><code>CRIPTON_SOLANA_PAYER_KEY</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="flow">
+            <li>
+              <b>1 · Challenge</b
+              ><span
+                >The API answers 402 with the price in the <code>PAYMENT-REQUIRED</code> header.
+                Nothing is read yet.</span
+              >
+            </li>
+            <li>
+              <b>2 · Check</b
+              ><span
+                >The kit compares the price with <code>maxPerCall</code> and the session budget
+                before it signs.</span
+              >
+            </li>
+            <li>
+              <b>3 · Pay</b
+              ><span
+                >It signs and sends the request once more with <code>PAYMENT-SIGNATURE</code>.</span
+              >
+            </li>
+            <li>
+              <b>4 · Settle</b
+              ><span
+                >The API settles on chain, then returns the data with a
+                <code>PAYMENT-RESPONSE</code> receipt.</span
+              >
+            </li>
+          </ol>
+          <p>
+            The signed request waits at least 30 seconds, because the API answers only after
+            settlement. It is sent once and <b>never retried</b>: if it gets no answer, the kit
+            counts the amount as spent and raises <code>payment-outcome-unknown</code>. A kit never
+            switches the tier or the asset on its own.
+          </p>
+          <h3>In the starter</h3>
+          <p>
+            All four lines are needed. Use a dedicated wallet with a low balance: this is real
+            money.
+          </p>
+          <div class="code">
+            <span class="label">.env (pay per call in RLUSD)</span>
+            <pre tabindex="0" aria-label=".env (pay per call in RLUSD)"><code>CRIPTON_TIER=pro
+CRIPTON_XRPL_PAYER_SEED=<span>&lt;</span>from your secret store&gt;
+CRIPTON_MAX_PER_CALL=<span>&lt;</span>amount&gt;
+CRIPTON_SESSION_BUDGET=<span>&lt;</span>amount&gt;</code></pre>
+          </div>
+          <p>
+            For Solana use <code>CRIPTON_SOLANA_PAYER_KEY</code> instead of, or beside, the XRPL
+            seed. One session budget covers both networks: the starter gives both kits the same
+            shared budget, counted in nominal units (1 RLUSD = 1 USDC = 1 EURC, with no exchange
+            rate). A payer on a test network gets <code>no-supported-payment-option</code>, because
+            the API takes payments on mainnet only.
+          </p>
+          <p>
+            See a paid turn, its plan and its receipt in
+            <a href="how-it-works.html">From question to receipt</a>.
+          </p>
+        </section>
+
+        <section id="credits" aria-labelledby="credits-h">
+          <h2 id="credits-h">Prepaid credits</h2>
+
+          <p>
+            Credits are a balance bought once with an x402 payment and then spent on paid routes
+            with a bearer token: no on-chain step per call. They are consumption units in two
+            pockets, EUR and USD, not money: they cannot be withdrawn or transferred, lots expire 12
+            months after purchase, and there are no refunds (see the
+            <a href="https://api.criptonlabs.com/terms">Terms of Use</a>).
+          </p>
+          <h3>Buy them outside the agent</h3>
+          <p>
+            The agent never buys credits: it has no top-up tool. Buy a bundle yourself, on the
+            <a href="https://api.criptonlabs.com/credits">credits page</a> or with a kit’s CLI.
+            Bundles and their amounts come from the API at runtime.
+          </p>
+          <div class="code" data-copy="Copy the top-up command">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 npx -y @criptonlabs/agent-apis-xrpl topup &lt;bundle&gt; --max &lt;amount&gt;</code></pre>
+          </div>
+          <p>
+            <code>--max</code> is the most this purchase may cost; a price above it is refused
+            before signing. The command prints the new <code>clc_</code> token once, on stdout. Keep
+            it in a secret store: it is shown only then.
+          </p>
+          <h3>Spend them</h3>
+          <div class="code">
+            <span class="label">.env (prepaid credits)</span>
+            <pre tabindex="0" aria-label=".env (prepaid credits)"><code>CRIPTON_TIER=pro
+CRIPTON_CREDITS_TOKEN=<span>&lt;</span>clc_ token from your secret store&gt;</code></pre>
+          </div>
+          <p>
+            The kits send it as <code>Authorization: Bearer clc_…</code>. The balance comes back in
+            <code>X-Credits-Remaining</code> (<code>kit.credits.lastKnownBalance()</code>), and
+            <code>GET /v1/pro/credits/summary</code> reads it for free a few times a day. Solana
+            wallets can also spend credits with a Sign-In-With-X proof instead of a token
+            (<code>CRIPTON_SOLANA_SIWX=on</code>). If credits are refused and pay per call is
+            configured, the kit pays that call per call instead.
+          </p>
+          <figure class="term on-ink">
+            <div class="term-bar" aria-hidden="true">
+              <i></i><i></i><i></i><span>pnpm agent</span>
+            </div>
+            <pre
+              tabindex="0"
+              aria-label="Terminal: two requests paid with prepaid credits"
+            >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · pro tier · general ·...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  prepare unsigned 500 XRP from rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW to rL16q76pfGNboFUrUCpggfvubZG662n6Z3
+
+   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · pro tier · general ·...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>  <span class="q p0011 ff6f8fa"></span><span class="q p0011 ff6f8fa"></span>     <span class="f2dd4bf">Done</span> · 2 requests · credits EUR &lt;amount&gt;
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span>  <span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+
+<span class="f9aa7b4">Plan ───────────────────────────────────────────────────────────────────</span>
+  xrpl.prepare_payment · Unsigned XRPL payment, prepared · xrpl
+  chosen by rules
+  /v1/xrpl/payment-readiness
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  /v1/xrpl/paths
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  /v1/xrpl/fee
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  source       rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW
+  destination  rL16q76pfGNboFUrUCpggfvubZG662n6Z3
+  asset        XRP
+  amount       500
+  <span class="f2dd4bf">●</span> xrpl_prepare_payment: ok
+
+<span class="f9aa7b4">Answer ─────────────────────────────────────────────────────────────────</span>
+  Unsigned XRPL payment prepared. Readiness: ready. Fee: standard tier, 14 drops. Congestion: low.
+  Unsigned transaction (xrpl_prepare_payment):
+  {
+    "TransactionType": "Payment",
+    "Account": "rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW",
+    "Destination": "rL16q76pfGNboFUrUCpggfvubZG662n6Z3",
+    "Amount": "500000000",
+    "Fee": "14",
+    "Flags": 0
+  }
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee readiness.verdict: "ready"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.tier: "standard"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.drops: "14"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.congestionBand: "low"
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  /v1/pro/xrpl/payment-readiness <span class="f9aa7b4">.......................</span> prepaid credits
+  /v1/pro/xrpl/fee <span class="f9aa7b4">.....................................</span> prepaid credits
+  <span class="f9aa7b4">──────────────────────────────────────────────────────────────────────</span>
+  <span class="f9aa7b4">Credits spent</span>        EUR &lt;amount&gt;
+  <span class="f9aa7b4">Credits left</span>         EUR &lt;amount&gt;, USD &lt;amount&gt;
+
+<span class="f9aa7b4">  Repeat  pnpm agent --type xrpl.prepare_payment --input source=rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW --input destination=rL16q76pfGNboFUrUCpggfvubZG662n6Z3 --input asset=XRP --input amount=500</span>
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+          </figure>
+          <p class="term-caption">
+            Real output of the starter, captured from its test suite with recorded API responses and
+            drawn from the terminal’s own characters and colors. Price amounts are replaced with
+            <code>&lt;amount&gt;</code>: prices come from the API at runtime.
+          </p>
+        </section>
+
+        <section id="limits" aria-labelledby="limits-h">
+          <h2 id="limits-h">Spend limits</h2>
+
+          <p>
+            Every amount is a decimal string. No limit has a default: without one, nothing is spent.
+          </p>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="The caps that bound spending"
+          >
+            <table>
+              <caption>
+                The caps that bound spending
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Limit</th>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Applies to</th>
+                  <th scope="col">When it is exceeded</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Per call</th>
+                  <td><code>maxPerCall</code> · <code>CRIPTON_MAX_PER_CALL</code></td>
+                  <td>Each x402 payment for data. Without it the kit never pays</td>
+                  <td><code>payment-over-cap</code>, before signing</td>
+                </tr>
+                <tr>
+                  <th scope="row">Session budget</th>
+                  <td><code>sessionBudget</code> · <code>CRIPTON_SESSION_BUDGET</code></td>
+                  <td>
+                    All x402 payments of one process. Required for long-running entries such as the
+                    agent and MCP servers
+                  </td>
+                  <td><code>payment-budget-exhausted</code>, before signing</td>
+                </tr>
+                <tr>
+                  <th scope="row">Shared budget</th>
+                  <td><code>createSharedSessionBudget(limit)</code></td>
+                  <td>One budget for both kits, in nominal units</td>
+                  <td><code>payment-budget-exhausted</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Top-up</th>
+                  <td><code>maxAmount</code> · <code>--max</code></td>
+                  <td>
+                    One credit purchase. <code>maxPerCall</code> and the session budget never apply
+                    to purchases
+                  </td>
+                  <td><code>payment-over-cap</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Top-up budget</th>
+                  <td><code>credits.topupBudget</code></td>
+                  <td>All purchases of one process</td>
+                  <td><code>payment-budget-exhausted</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Credits are not limited by <code>maxPerCall</code> or the session budget: the token’s
+            balance is their limit. Limits last one process. <code>kit.spent()</code> and
+            <code>kit.credits.topupSpent()</code> report what was committed.
+          </p>
+        </section>
+
+        <section id="errors" aria-labelledby="errors-h">
+          <h2 id="errors-h">Payment errors</h2>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Codes a caller sees, from the kits and the API"
+          >
+            <table>
+              <caption>
+                Codes a caller sees, from the kits and the API
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>payment-disabled</code></th>
+                  <td>
+                    The route needs payment and the kit is not set to pay: tier <code>free</code>,
+                    no payer or no <code>maxPerCall</code>. <code>details.options</code> and, when
+                    sent, <code>details.prepaidOffer</code> say how to go on
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>credits-required</code></th>
+                  <td>
+                    The route offers only prepaid credits, or a credits read found no usable credits
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payment-over-cap</code></th>
+                  <td>
+                    The price is above <code>maxPerCall</code>, or a purchase above its
+                    <code>maxAmount</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payment-budget-exhausted</code></th>
+                  <td>The payment would pass the session or top-up budget</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>no-supported-payment-option</code></th>
+                  <td>No offer matches the payer’s network and asset</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payment-outcome-unknown</code></th>
+                  <td>A signed payment got no answer. It is counted as spent and never retried</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payment-busy</code></th>
+                  <td>
+                    Another XRPL payment from the same account did not finish within 20 seconds
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>rate-limited</code> (429)</th>
+                  <td>
+                    The free quota or a per-minute limit is spent. Wait for
+                    <code>Retry-After</code>, or pay
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="configure.html" rel="prev"
+            ><span class="dir">Previous</span>Settings, LLMs and MCP</a
+          ><a class="next" href="xrpl.html" rel="next"><span class="dir">Next</span>XRPL kit</a>
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#free">Free daily quota</a></li>
+            <li><a href="#x402">Pay per call (x402)</a></li>
+            <li><a href="#credits">Prepaid credits</a></li>
+            <li><a href="#limits">Spend limits</a></li>
+            <li><a href="#errors">Payment errors</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

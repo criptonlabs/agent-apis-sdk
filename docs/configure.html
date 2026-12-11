@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Settings, LLMs and MCP · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="Every setting of the starter agent: .env and environment variables, profiles and response modes, other OpenAI-compatible LLMs and MCP clients."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li>
+            <a href="configure.html" aria-current="page">Settings, LLMs and MCP</a>
+            <ul class="sub">
+              <li><a href="#env">Settings and .env</a></li>
+              <li><a href="#profiles">Profiles and modes</a></li>
+              <li><a href="#llms">Other LLMs</a></li>
+              <li><a href="#mcp">MCP clients</a></li>
+            </ul>
+          </li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Configure</p>
+        <h1>Settings, LLMs and MCP</h1>
+        <p class="lead">
+          The agent reads its settings from the environment. <code>pnpm agent</code> loads
+          <code>.env</code> if it exists, and variables already set in your shell win over it.
+        </p>
+
+        <section id="env" aria-labelledby="env-h">
+          <h2 id="env-h">Settings and .env</h2>
+
+          <p>
+            Run <code>pnpm configure</code>, or copy <code>.env.example</code> to <code>.env</code>.
+            The example holds no secrets, and <code>.env</code> is ignored by git. Never commit it.
+          </p>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Environment variables the starter and its kits read"
+          >
+            <table>
+              <caption>
+                Environment variables the starter and its kits read
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Default</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>LLM_BASE_URL</code></th>
+                  <td><code>https://openrouter.ai/api/v1</code></td>
+                  <td>
+                    An OpenAI-compatible endpoint. Refused when it is the Criptonlabs API host, or
+                    plain <code>http</code> to a host other than <code>localhost</code>,
+                    <code>127.0.0.1</code> or <code>[::1]</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>LLM_MODEL</code></th>
+                  <td>The default in <code>src/llm-settings.ts</code></td>
+                  <td>The model id. It must be able to call tools</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>LLM_API_KEY</code></th>
+                  <td>none</td>
+                  <td>The key, sent only when set. Optional for a local endpoint</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>AGENT_HISTORY_TURNS</code></th>
+                  <td>5</td>
+                  <td>Earlier chat turns sent again to the model. More turns cost more tokens</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>AGENT_PROFILE</code></th>
+                  <td><code>general</code></td>
+                  <td>One of the seven profiles. <code>--profile</code> wins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_TIER</code></th>
+                  <td><code>free</code></td>
+                  <td><code>pro</code> to pay per call or with credits</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_MAX_PER_CALL</code></th>
+                  <td>none</td>
+                  <td>The most one paid request may cost</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SESSION_BUDGET</code></th>
+                  <td>none</td>
+                  <td>The most one run may pay in all, across both networks</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_XRPL_PAYER_SEED</code></th>
+                  <td>none</td>
+                  <td>The XRPL payer wallet, for pay per call in RLUSD</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_PAYER_KEY</code></th>
+                  <td>none</td>
+                  <td>The Solana payer wallet, for pay per call in USDC or EURC</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_CREDITS_TOKEN</code></th>
+                  <td>none</td>
+                  <td>
+                    A <code>clc_</code> prepaid credits token; needs <code>CRIPTON_TIER=pro</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>CRIPTON_XRPL_WS_URL</code>, <code>CRIPTON_SOLANA_RPC_URL</code>
+                  </th>
+                  <td>the kits’ defaults</td>
+                  <td>Your own XRP Ledger node or Solana RPC</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_API_URL</code></th>
+                  <td><code>https://api.criptonlabs.com</code></td>
+                  <td>The API base URL</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>NO_COLOR</code></th>
+                  <td>unset</td>
+                  <td>Any non-empty value gives the plain view</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The <code>CRIPTON_*</code> payment variables are read by the kits themselves; see
+            <a href="payments.html">Quota, x402 and credits</a>. A setting the agent cannot accept
+            refuses the start with exit code 1 and a line that names the variable, never its value.
+          </p>
+        </section>
+
+        <section id="profiles" aria-labelledby="profiles-h">
+          <h2 id="profiles-h">Profiles and modes</h2>
+
+          <p>
+            A profile limits which question types the rules, the model, the options and
+            <code>--list</code> consider, and sets the default response mode.
+            <code>--type</code> can still run any type.
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="The seven profiles">
+            <table>
+              <caption>
+                The seven profiles
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Profile</th>
+                  <th scope="col">Question types</th>
+                  <th scope="col">Default mode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>general</code></th>
+                  <td>Every question type on both networks</td>
+                  <td>balanced</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>analyst</code></th>
+                  <td>Accounts, tokens, transactions, AMM pools and network state</td>
+                  <td>extended</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>market</code></th>
+                  <td>XRP Ledger order books, DEX quotes, slippage, paths and arbitrage</td>
+                  <td>balanced</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payments</code></th>
+                  <td>Payment readiness, fees, unsigned payments and payment checks</td>
+                  <td>balanced</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>stablecoins</code></th>
+                  <td>Stablecoin registry checks, pegs, liquidity stress, supply and FX basis</td>
+                  <td>balanced</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>operations</code></th>
+                  <td>Network health and its history, the latest ledger or slot, and fees</td>
+                  <td>minimal</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>verification</code></th>
+                  <td>Payment checks, address kinds, domain access, token hygiene and expiry</td>
+                  <td>balanced</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            The mode decides what follows the answer: <code>minimal</code> (the answer only),
+            <code>balanced</code> (plus one line per field and its route) or
+            <code>extended</code> (plus every full response). <code>--mode</code> overrides the
+            profile’s default.
+          </p>
+          <div class="code" data-copy="Copy the profile and mode examples">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent --profile operations "xrpl network health"
+<span class="prompt">$ </span>pnpm agent --mode extended "latest solana slot"</code></pre>
+          </div>
+        </section>
+
+        <section id="llms" aria-labelledby="llms-h">
+          <h2 id="llms-h">Other LLMs</h2>
+
+          <p>
+            The model only breaks ties between question types, so a small model is enough. Any
+            OpenAI-compatible Chat Completions endpoint that supports tools works.
+          </p>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="OpenAI-compatible endpoints"
+          >
+            <table>
+              <caption>
+                OpenAI-compatible endpoints
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Provider</th>
+                  <th scope="col"><code>LLM_BASE_URL</code></th>
+                  <th scope="col">Key</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">OpenRouter (default)</th>
+                  <td><code>https://openrouter.ai/api/v1</code></td>
+                  <td>
+                    Free key at <a href="https://openrouter.ai/settings/keys">openrouter.ai</a>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Ollama on your computer</th>
+                  <td><code>http://localhost:11434/v1</code></td>
+                  <td>None</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ollama cloud</th>
+                  <td><code>https://ollama.com/v1</code></td>
+                  <td>Ollama key</td>
+                </tr>
+                <tr>
+                  <th scope="row">Groq</th>
+                  <td><code>https://api.groq.com/openai/v1</code></td>
+                  <td>Groq key</td>
+                </tr>
+                <tr>
+                  <th scope="row">OpenAI</th>
+                  <td><code>https://api.openai.com/v1</code></td>
+                  <td>OpenAI key</td>
+                </tr>
+                <tr>
+                  <th scope="row">Anthropic</th>
+                  <td><code>https://api.anthropic.com/v1/</code></td>
+                  <td>Anthropic key</td>
+                </tr>
+                <tr>
+                  <th scope="row">Google Gemini</th>
+                  <td><code>https://generativelanguage.googleapis.com/v1beta/openai/</code></td>
+                  <td>Gemini key</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code">
+            <span class="label">.env</span>
+            <pre
+              tabindex="0"
+              aria-label=".env"
+            ><code><span class="cm"># .env for a local Ollama model</span>
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=gemma4</code></pre>
+          </div>
+          <p>
+            Pull the model first, for example <code>ollama pull gemma4</code>. LLM errors never
+            print the key: a 401 or 403 prints only the status.
+          </p>
+          <p>Without any LLM the agent still answers whatever the rules resolve:</p>
+          <figure class="term on-ink">
+            <div class="term-bar" aria-hidden="true">
+              <i></i><i></i><i></i><span>pnpm agent</span>
+            </div>
+            <pre
+              tabindex="0"
+              aria-label="Terminal: a question with no rule match and no LLM set"
+            >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  What can you check for me?
+  <span class="f9aa7b4">The model was not asked: set an LLM key or a local endpoint with `pnpm configure`.</span>
+  <span class="fff8f8f">No question type was chosen. List the question types with `pnpm agent --list` and run one with `pnpm agent --type &lt;id&gt;`.</span>
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  No API requests.
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+          </figure>
+          <p class="term-caption">
+            Real output of the starter, captured from its test suite with recorded API responses and
+            drawn from the terminal’s own characters and colors.
+          </p>
+        </section>
+
+        <section id="mcp" aria-labelledby="mcp-h">
+          <h2 id="mcp-h">MCP clients</h2>
+
+          <p>
+            Each kit ships an MCP server over stdio with all its read tools. The starter’s
+            <code>.mcp.json</code> and <code>.cursor/mcp.json</code> run both servers from the
+            starter’s own install, on the free tier:
+          </p>
+          <div class="code" data-copy="Copy the MCP configuration">
+            <span class="label">.mcp.json</span>
+            <pre tabindex="0" aria-label=".mcp.json"><code>{
+  "mcpServers": {
+    "xrpl": {
+      "command": "pnpm",
+      "args": ["exec", "agent-apis-xrpl", "mcp"],
+      "env": { "CRIPTON_TIER": "free" }
+    },
+    "solana": {
+      "command": "pnpm",
+      "args": ["exec", "agent-apis-solana", "mcp"],
+      "env": { "CRIPTON_TIER": "free" }
+    }
+  }
+}</code></pre>
+          </div>
+          <p>
+            For Claude Desktop, put
+            <code>"--dir", "&lt;absolute path of your clone&gt;"</code> before <code>"exec"</code>.
+            Outside the starter, run a kit’s server with <code>npx</code>:
+          </p>
+          <div class="code" data-copy="Copy the npx MCP configuration">
+            <span class="label">Any MCP client</span>
+            <pre tabindex="0" aria-label="Any MCP client"><code>{
+  "mcpServers": {
+    "xrpl": {
+      "command": "npx",
+      "args": ["-y", "-p", "@criptonlabs/agent-apis-xrpl", "-p", "@modelcontextprotocol/server", "agent-apis-xrpl", "mcp"],
+      "env": { "CRIPTON_TIER": "free" }
+    }
+  }
+}</code></pre>
+          </div>
+          <p>
+            The Solana server is the same with <code>@criptonlabs/agent-apis-solana</code> and
+            <code>agent-apis-solana</code>. To pay, add <code>CRIPTON_TIER=pro</code> and either a
+            payer secret, <code>CRIPTON_MAX_PER_CALL</code> and
+            <code>CRIPTON_SESSION_BUDGET</code> (required for a server), or
+            <code>CRIPTON_CREDITS_TOKEN</code>. Take the secrets from a secret store, never from a
+            file in the repository.
+          </p>
+          <p>
+            The API also hosts MCP over HTTP: <code>https://api.criptonlabs.com/mcp</code> (free)
+            and <code>https://api.criptonlabs.com/mcp/pro</code> (paid).
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="views.html" rel="prev"
+            ><span class="dir">Previous</span>Terminal, plain and JSON</a
+          ><a class="next" href="payments.html" rel="next"
+            ><span class="dir">Next</span>Quota, x402 and credits</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#env">Settings and .env</a></li>
+            <li><a href="#profiles">Profiles and modes</a></li>
+            <li><a href="#llms">Other LLMs</a></li>
+            <li><a href="#mcp">MCP clients</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

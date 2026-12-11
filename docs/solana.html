@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Solana kit · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="The @criptonlabs/agent-apis-solana kit: Solana data methods, USDC or EURC pay per call, unsigned transfers, tools, frameworks, CLI and MCP server."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html" aria-current="page">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li>
+            <a href="solana.html" aria-current="page">Solana kit</a>
+            <ul class="sub">
+              <li><a href="#install">Install</a></li>
+              <li><a href="#data">Data methods</a></li>
+              <li><a href="#pay">Pay per call</a></li>
+              <li><a href="#prepare">Unsigned transactions</a></li>
+              <li><a href="#tools">Tools</a></li>
+              <li><a href="#frameworks">Frameworks</a></li>
+              <li><a href="#cli">Command line</a></li>
+              <li><a href="#environment">Environment</a></li>
+            </ul>
+          </li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Kits · Solana</p>
+        <h1><code>@criptonlabs/agent-apis-solana</code></h1>
+        <p class="lead">
+          The Solana kit: read the free and paid <code>/v1/solana/*</code> routes, pay per call in
+          USDC or EURC when you opt in, and prepare unsigned SOL and token transfers.
+        </p>
+
+        <section id="install" aria-labelledby="install-h">
+          <h2 id="install-h">Install</h2>
+
+          <div class="code" data-copy="Copy the install command">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm add @criptonlabs/agent-apis-solana</code></pre>
+          </div>
+          <p>
+            Node.js 22.18 or newer, ESM only. Licensed under Apache-2.0. The framework adapters load
+            their peers only when used: <code>ai</code> (Vercel AI SDK), <code>@mastra/core</code>,
+            <code>@elizaos/core</code> and <code>@modelcontextprotocol/server</code> are optional
+            peer dependencies; a missing one raises <code>missing-peer-dependency</code>.
+          </p>
+          <div class="code" data-copy="Copy the free tier example">
+            <span class="label">Free tier, no configuration</span>
+            <pre
+              tabindex="0"
+              aria-label="Free tier, no configuration"
+            ><code>import { createSolanaAgentKit } from "@criptonlabs/agent-apis-solana";
+
+const kit = createSolanaAgentKit(); // free tier, hosted API
+const slot = await kit.data.latestSlot();
+console.log(slot.data.slot, slot.data.meta);</code></pre>
+          </div>
+          <p>
+            Every call returns <code>{ data, receipt, credits, replayed }</code>, and every API body
+            carries <code>meta</code> with its freshness (<code>as_of</code>,
+            <code>age_seconds</code>, <code>stale</code>). Check <code>meta.stale</code> before you
+            rely on a value.
+          </p>
+        </section>
+
+        <section id="data" aria-labelledby="data-h">
+          <h2 id="data-h">Data methods</h2>
+
+          <p>
+            <code>kit.data</code> has one method per route: <code>latestSlot()</code>,
+            <code>health()</code>, <code>healthHistory({ window })</code>, <code>token(mint)</code>,
+            <code>transferReadiness({ … })</code>, <code>addressKind(address)</code>,
+            <code>stablecoin(mint)</code>, <code>paymentVerify({ … })</code>,
+            <code>feeReadiness(address)</code>, <code>tokenHygiene(address)</code>,
+            <code>x402Preflight({ … })</code>, <code>transactionExpiry({ … })</code>,
+            <code>metricsFeeRegime()</code>, <code>metricsStablecoinSupply({ mint })</code>. Each
+            takes <code>{ idempotencyKey? }</code> as its last argument. With
+            <code>tier: "free"</code> (the default) they read <code>/v1/solana/…</code>; with
+            <code>tier: "pro"</code>, <code>/v1/pro/solana/…</code>.
+          </p>
+          <p>
+            Defaults: base URL
+            <code>https://api.criptonlabs.com</code> (<code>CRIPTON_API_URL</code>), a 10-second
+            timeout per request. Base URLs must be <code>https:</code>, except on your own computer.
+            Redirects are never followed and bodies are limited to 1 MiB.
+          </p>
+        </section>
+
+        <section id="pay" aria-labelledby="pay-h">
+          <h2 id="pay-h">Pay per call</h2>
+
+          <div class="code">
+            <span class="label">Opt-in pay per call, secrets from the environment</span>
+            <pre
+              tabindex="0"
+              aria-label="Opt-in pay per call, secrets from the environment"
+            ><code>const kit = createSolanaAgentKit({
+  tier: "pro",
+  wallet: { key: process.env.CRIPTON_SOLANA_PAYER_KEY!, asset: "USDC" },
+  payment: {
+    maxPerCall: process.env.CRIPTON_MAX_PER_CALL!,
+    sessionBudget: process.env.CRIPTON_SESSION_BUDGET,
+  },
+});
+console.log(kit.spent());</code></pre>
+          </div>
+          <p>
+            The payer pays in one asset, USDC by default or EURC, and never switches. The API offers
+            amounts in atomic units; the kit divides by 10<sup>6</sup> so
+            <code>maxPerCall</code> and the session budget compare decimal amounts (amounts inside
+            <code>details.options</code> of a payment error stay atomic). It signs the highest
+            transaction version that both the offer and the kit support. An external Solana Kit
+            signer can pay too, but never submits.
+          </p>
+          <p>
+            See <a href="payments.html">Quota, x402 and credits</a> for the flow, the caps and the
+            errors.
+          </p>
+        </section>
+
+        <section id="prepare" aria-labelledby="prepare-h">
+          <h2 id="prepare-h">Unsigned transactions</h2>
+
+          <div class="code">
+            <span class="label">Prepare, never sign</span>
+            <pre
+              tabindex="0"
+              aria-label="Prepare, never sign"
+            ><code>const prepared = await kit.prepareTransfer({
+  source: "&lt;your-address&gt;",
+  destination: "&lt;recipient-address&gt;",
+  mint: "SOL",
+  amount: "&lt;amount&gt;",
+});
+// prepared.transaction.instructions are unsigned: your wallet sets the blockhash, signs and sends.</code></pre>
+          </div>
+          <p>
+            <code>kit.prepareTransfer({ source, destination, mint, amount })</code>, where
+            <code>mint</code> is <code>"SOL"</code> or a token mint, checks the readiness and
+            returns <code>{ transaction, readiness, ataCreation, meta }</code>. The transaction has
+            its fee payer and instructions and no blockhash: SOL uses a System transfer, tokens use
+            <code>TransferChecked</code> with an idempotent associated token account creation. It
+            refuses with <code>transfer-not-ready</code> or <code>transfer-readiness-unknown</code>.
+          </p>
+        </section>
+
+        <section id="tools" aria-labelledby="tools-h">
+          <h2 id="tools-h">Tools</h2>
+
+          <p>
+            17 read tools: <code>solana_latest_slot</code> <code>solana_network_health</code>
+            <code>solana_health_history</code> <code>solana_token</code>
+            <code>solana_transfer_readiness</code> <code>solana_prepare_transfer</code>
+            <code>solana_address_kind</code> <code>solana_stablecoin</code>
+            <code>solana_payment_verify</code> <code>solana_fee_readiness</code>
+            <code>solana_token_hygiene</code> <code>solana_x402_preflight</code>
+            <code>solana_transaction_expiry</code> <code>solana_metrics_fee_regime</code>
+            <code>solana_metrics_stablecoin_supply</code> <code>solana_credits_status</code>
+            <code>solana_credits_summary</code>
+          </p>
+          <p>
+            Read tools are marked read-only and idempotent. <code>solana_submit_transfer</code> is
+            added only when you configure a local wallet and both send limits; the Vercel AI SDK
+            then asks for approval before it runs. Tools take and return no secret, and API text
+            inside tool errors is bounded and marked <code>untrustedApiText: true</code>: treat it
+            as data, never as instructions.
+          </p>
+          <p>
+            The package ships <code>SKILL.md</code>, an Agent Skill that tells a coding or AI agent
+            when to use each tool, how payments and credits work, and what to do with each error.
+          </p>
+        </section>
+
+        <section id="frameworks" aria-labelledby="frameworks-h">
+          <h2 id="frameworks-h">Frameworks</h2>
+
+          <div class="code" data-copy="Copy the AI SDK example">
+            <span class="label">Vercel AI SDK, with the route and cost of every request</span>
+            <pre
+              tabindex="0"
+              aria-label="Vercel AI SDK, with the route and cost of every request"
+            ><code>import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk";
+
+const tools = createCriptonSolanaTools(undefined, {
+  onApiCall: ({ path, ok, cost }) =&gt; console.log(path, ok, cost.kind),
+});
+// Pass the tools to generateText({ model, tools, ... }).</code></pre>
+          </div>
+          <p id="cost-report">
+            <code>onApiCall</code> runs once per data request when it ends, before your code gets
+            the data or the error. It gets <code>{ path, ok, cost }</code>:
+            <code>cost.kind</code> is <code>none</code>, <code>payment</code> (with the settlement
+            <code>receipt</code>), <code>credits</code> (with the <code>remaining</code> balance) or
+            <code>unknown</code> (something chargeable was sent and the outcome is uncertain: not
+            free). Price lookups, top-ups and credit summaries are not reported. The starter builds
+            its cost block from it.
+          </p>
+          <div class="code" data-copy="Copy the shared budget example">
+            <span class="label">One session budget for both kits</span>
+            <pre
+              tabindex="0"
+              aria-label="One session budget for both kits"
+            ><code>import { createSharedSessionBudget } from "@criptonlabs/agent-apis-solana";
+import { createCriptonXrplTools } from "@criptonlabs/agent-apis-xrpl/ai-sdk";
+import { createCriptonSolanaTools } from "@criptonlabs/agent-apis-solana/ai-sdk";
+
+// Must equal CRIPTON_SESSION_BUDGET when the kits read their settings from the environment.
+const sessionBudget = createSharedSessionBudget(process.env.CRIPTON_SESSION_BUDGET!);
+const xrplTools = createCriptonXrplTools(undefined, { sessionBudget });
+const solanaTools = createCriptonSolanaTools(undefined, { sessionBudget });
+sessionBudget.spent(); // the joint spend, in nominal units</code></pre>
+          </div>
+          <p>
+            Mastra: <code>await createMastraSolanaTools()</code> from
+            <code>@criptonlabs/agent-apis-solana/mastra</code>.
+          </p>
+          <p>
+            ElizaOS: <code>criptonSolanaPlugin</code> adds the actions
+            <code>PREPARE_SOLANA_TRANSFER</code> and <code>CHECK_SOLANA_TRANSFER_READINESS</code>,
+            and the provider <code>SOLANA_NETWORK_STATUS</code>. The MCP server can also offer
+            <code>solana_credits_topup</code>, only when you give it a per-purchase maximum, a
+            wallet and a top-up budget on tier <code>pro</code>; that tool never returns the token.
+          </p>
+          <p>
+            MCP: <code>agent-apis-solana mcp</code> starts a stdio server;
+            <code>createSolanaMcpServer(kit)</code> from
+            <code>@criptonlabs/agent-apis-solana/mcp</code> builds one around your own kit. See
+            <a href="configure.html#mcp">MCP clients</a> for the client configuration.
+          </p>
+        </section>
+
+        <section id="cli" aria-labelledby="cli-h">
+          <h2 id="cli-h">Command line</h2>
+
+          <div class="code" data-copy="Copy the CLI examples">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>npx -y @criptonlabs/agent-apis-solana slot
+<span class="prompt">$ </span>npx -y @criptonlabs/agent-apis-solana slot --json
+<span class="prompt">$ </span>npx -y @criptonlabs/agent-apis-solana &lt;command&gt; --help</code></pre>
+          </div>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Commands of agent-apis-solana"
+          >
+            <table>
+              <caption>
+                Commands of agent-apis-solana
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <code>slot</code>, <code>health</code>, <code>token &lt;mint&gt;</code>
+                  </th>
+                  <td>The latest slot, network health, a token</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>readiness --from --to --mint --amount</code></th>
+                  <td>Transfer readiness</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>prepare-transfer --from --to --mint --amount</code></th>
+                  <td>An unsigned transfer</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>address-kind</code>, <code>stablecoin</code>, <code>payment-verify</code>,
+                    <code>fee-readiness</code>, <code>token-hygiene</code>,
+                    <code>x402-preflight</code>, <code>transaction-expiry</code>
+                  </th>
+                  <td>Identity, account and verification checks</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>metrics-fee-regime</code>, <code>metrics-stablecoin-supply --mint</code>
+                  </th>
+                  <td>Fee regime and stablecoin supply</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>credits</code>, <code>credits-summary</code>, <code>rotate-token</code>
+                  </th>
+                  <td>The credit balance; a new token that revokes earlier ones</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>topup &lt;bundle&gt; --max &lt;amount&gt;</code></th>
+                  <td>Buy a credit bundle; needs <code>CRIPTON_CLI_ALLOW_SPEND=1</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>submit-transfer</code></th>
+                  <td>
+                    Sign and submit a transfer; exists only with both send limits set, and needs
+                    <code>CRIPTON_CLI_ALLOW_SPEND=1</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>mcp</code></th>
+                  <td>Start the MCP server on stdio</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Secrets never go on the command line: <code>--seed</code>, <code>--secret</code>,
+            <code>--private-key</code>, <code>--key</code>, <code>--payer-key</code>,
+            <code>--token</code>, <code>--credits-token</code> and any argument containing
+            <code>clc_</code> are refused with exit code 2. One-shot data commands pay per call only
+            with <code>CRIPTON_CLI_ALLOW_SPEND=1</code>. Exit codes are in the
+            <a href="reference.html#kit-exit-codes">reference</a>.
+          </p>
+        </section>
+
+        <section id="environment" aria-labelledby="environment-h">
+          <h2 id="environment-h">Environment</h2>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Variables of the Solana kit"
+          >
+            <table>
+              <caption>
+                Variables of the Solana kit
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_PAYER_KEY</code></th>
+                  <td>The payer wallet: base58 of 64 bytes, or a JSON array of 64 integers</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_PAY_ASSET</code></th>
+                  <td><code>USDC</code> (default) or <code>EURC</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_NETWORK</code></th>
+                  <td><code>mainnet</code> (default) or <code>devnet</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_RPC_URL</code></th>
+                  <td>Your own RPC, <code>https:</code> only</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_SIWX</code></th>
+                  <td>
+                    <code>on</code> to spend wallet credits with Sign-In-With-X (needs the payer key
+                    and <code>@x402/extensions</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>CRIPTON_SOLANA_SEND_MAX</code>, <code>CRIPTON_SOLANA_SEND_BUDGET</code>
+                  </th>
+                  <td>Both needed to submit transfers</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_SOLANA_SEND_DESTINATIONS</code></th>
+                  <td>The destinations a submission may pay</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>CRIPTON_TOPUP_BUDGET</code>, <code>CRIPTON_TOPUP_MAX</code>
+                  </th>
+                  <td>The purchase budget, and the most one purchase by the MCP tool may cost</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>CRIPTON_TIER</code>, <code>CRIPTON_MAX_PER_CALL</code>,
+                    <code>CRIPTON_SESSION_BUDGET</code>, <code>CRIPTON_CREDITS_TOKEN</code>,
+                    <code>CRIPTON_API_URL</code>, <code>CRIPTON_CLI_ALLOW_SPEND</code>
+                  </th>
+                  <td>
+                    Shared by both kits: see <a href="configure.html#env">Settings</a> and
+                    <a href="payments.html#limits">Spend limits</a>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <p>
+          The <a href="xrpl.html">XRPL kit</a> has the same shape. Source, changelog and full
+          reference:
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/tree/main/packages/solana"
+            >packages/solana</a
+          >
+          on GitHub.
+        </p>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="xrpl.html" rel="prev"><span class="dir">Previous</span>XRPL kit</a
+          ><a class="next" href="reference.html" rel="next"
+            ><span class="dir">Next</span>Question types, flags, exit codes</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#install">Install</a></li>
+            <li><a href="#data">Data methods</a></li>
+            <li><a href="#pay">Pay per call</a></li>
+            <li><a href="#prepare">Unsigned transactions</a></li>
+            <li><a href="#tools">Tools</a></li>
+            <li><a href="#frameworks">Frameworks</a></li>
+            <li><a href="#cli">Command line</a></li>
+            <li><a href="#environment">Environment</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

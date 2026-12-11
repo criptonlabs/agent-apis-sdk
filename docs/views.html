@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Terminal, plain and JSON · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="The three views of the starter agent: the styled terminal view, plain text for pipes and logs, and one JSON document per question."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li>
+            <a href="views.html" aria-current="page">Terminal, plain and JSON</a>
+            <ul class="sub">
+              <li><a href="#choose">Which view you get</a></li>
+              <li><a href="#terminal">Terminal view</a></li>
+              <li><a href="#plain">Plain view</a></li>
+              <li><a href="#json">JSON view</a></li>
+            </ul>
+          </li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">How it works</p>
+        <h1>Terminal, plain and JSON</h1>
+        <p class="lead">
+          The same turn, three ways to print it. The agent picks the view from where it runs;
+          <code>--json</code> picks it for you.
+        </p>
+
+        <section id="choose" aria-labelledby="choose-h">
+          <h2 id="choose-h">Which view you get</h2>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="How the agent chooses its view"
+          >
+            <table>
+              <caption>
+                How the agent chooses its view
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">View</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Asks questions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Terminal</th>
+                  <td>
+                    Standard input and output are a terminal, raw mode is available and the terminal
+                    has at least 16 colors
+                  </td>
+                  <td>Yes: menus and prompts</td>
+                </tr>
+                <tr>
+                  <th scope="row">Plain</th>
+                  <td>
+                    Anything else: a pipe, a file, CI, or <code>NO_COLOR</code> set to a non-empty
+                    value
+                  </td>
+                  <td>Only when standard input and output are a terminal</td>
+                </tr>
+                <tr>
+                  <th scope="row">JSON</th>
+                  <td><code>--json</code></td>
+                  <td>Never: a missing choice or input ends the turn with code 2</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="terminal" aria-labelledby="terminal-h">
+          <h2 id="terminal-h">Terminal view</h2>
+
+          <p>
+            A banner with the networks, tier, profile and mode, then one live block per turn: the
+            plan with a mark per step (<code>◐</code> running, <code>●</code> ok,
+            <code>○</code> failed) and a status line,
+            <code>Working · step 1 of 2 · &lt;tool&gt;</code> while it runs and
+            <code>Done · &lt;n&gt; requests · &lt;totals&gt;</code> at the end. Then <b>Answer</b>,
+            <b>Cost</b>, <b>Repeat</b> and the disclaimer.
+          </p>
+          <figure class="term on-ink">
+            <div class="term-bar" aria-hidden="true">
+              <i></i><i></i><i></i><span>pnpm agent</span>
+            </div>
+            <pre
+              tabindex="0"
+              aria-label="Terminal: the terminal view of a free turn"
+            >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  xrpl fee now
+
+   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>  <span class="q p0011 ff6f8fa"></span><span class="q p0011 ff6f8fa"></span>     <span class="f2dd4bf">Done</span> · 1 request · no charge
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span>  <span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+
+<span class="f9aa7b4">Plan ───────────────────────────────────────────────────────────────────</span>
+  xrpl.fee · XRPL fee tiers and congestion · xrpl · chosen by rules
+  /v1/xrpl/fee  <span class="f9aa7b4">free (daily quota)</span>
+  <span class="f2dd4bf">●</span> xrpl_fee: ok
+
+<span class="f9aa7b4">Answer ─────────────────────────────────────────────────────────────────</span>
+  XRPL fee now: economy 11 drops, standard 14 drops, priority 29 drops. Congestion: low. Queue full: no.
+  /v1/xrpl/fee fee.economy_drops: "11"
+  /v1/xrpl/fee fee.standard_drops: "14"
+  /v1/xrpl/fee fee.priority_drops: "29"
+  /v1/xrpl/fee congestion.band: "low"
+  /v1/xrpl/fee queue_full: false
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  1 request · no charge
+
+<span class="f9aa7b4">  Repeat  pnpm agent --type xrpl.fee</span>
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+          </figure>
+          <p class="term-caption">
+            Real output of the starter, captured from its test suite with recorded API responses and
+            drawn from the terminal’s own characters and colors.
+          </p>
+          <ul>
+            <li>
+              Width: the block is <code>min(72, max(40, columns))</code> cells wide. Side text that
+              does not fit is cut with <code>...</code>.
+            </li>
+            <li>
+              The block is redrawn in place only when the terminal size is known and the block fits.
+              Otherwise new lines are appended.
+            </li>
+            <li>
+              Colors: 24-bit where the terminal has it, else the 16 named colors. Every state also
+              has its mark and word, so nothing depends on color alone.
+            </li>
+          </ul>
+        </section>
+
+        <section id="plain" aria-labelledby="plain-h">
+          <h2 id="plain-h">Plain view</h2>
+
+          <p>
+            For pipes, files and logs. The plan, options, trace lines and notes go to <b>stderr</b>.
+            The answer, the mode’s lines, the cost block, any invitation and the disclaimer go to
+            <b>stdout</b>, so <code>pnpm agent "xrpl fee now" &gt; answer.txt</code> keeps only the
+            answer.
+          </p>
+          <div class="code">
+            <span class="label">stderr</span>
+            <pre
+              tabindex="0"
+              aria-label="stderr"
+            ><code>Plan: xrpl.fee (XRPL fee tiers and congestion)
+- /v1/xrpl/fee free (daily quota)
+Network: xrpl
+Chosen by: rules
+Inputs: none
+Repeat: pnpm agent --type xrpl.fee
+xrpl_fee: ok</code></pre>
+          </div>
+          <div class="code">
+            <span class="label">stdout</span>
+            <pre
+              tabindex="0"
+              aria-label="stdout"
+            ><code>XRPL fee now: economy 11 drops, standard 14 drops, priority 29 drops. Congestion: low. Queue full: no.
+/v1/xrpl/fee fee.economy_drops: "11"
+/v1/xrpl/fee fee.standard_drops: "14"
+/v1/xrpl/fee fee.priority_drops: "29"
+/v1/xrpl/fee congestion.band: "low"
+/v1/xrpl/fee queue_full: false
+API requests:
+- /v1/xrpl/fee: no charge
+This agent only shows data from the Criptonlabs API. It cannot give investment, financial, legal or tax advice.</code></pre>
+          </div>
+          <p>In a plain chat, a bare number picks an option offered by the previous turn.</p>
+        </section>
+
+        <section id="json" aria-labelledby="json-h">
+          <h2 id="json-h">JSON view</h2>
+
+          <div class="code" data-copy="Copy the JSON command">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent --json "xrpl fee now"</code></pre>
+          </div>
+          <p>
+            One JSON document per question, on one line of stdout. It never asks: when a choice or
+            an input is missing, the document says so and the exit code is 2. Every member is always
+            present, in this order, and is <code>null</code> when it does not apply. The question
+            itself is never a member. Shown here indented:
+          </p>
+          <div class="code">
+            <span class="label">The fee question in the balanced mode</span>
+            <pre tabindex="0" aria-label="The fee question in the balanced mode"><code>{
+  "type": "xrpl.fee",
+  "network": "xrpl",
+  "chosen_by": "rules",
+  "inputs": {},
+  "plan": [{ "route": "/v1/xrpl/fee", "cost": "free (daily quota)" }],
+  "conclusion": "XRPL fee now: economy 11 drops, standard 14 drops, priority 29 drops. Congestion: low. Queue full: no.",
+  "transaction": null,
+  "fields": [
+    { "route": "/v1/xrpl/fee", "path": "fee.economy_drops", "value": "11" },
+    { "route": "/v1/xrpl/fee", "path": "fee.standard_drops", "value": "14" },
+    { "route": "/v1/xrpl/fee", "path": "fee.priority_drops", "value": "29" },
+    { "route": "/v1/xrpl/fee", "path": "congestion.band", "value": "low" },
+    { "route": "/v1/xrpl/fee", "path": "queue_full", "value": false }
+  ],
+  "responses": null,
+  "calls": [{ "path": "/v1/xrpl/fee", "ok": true, "cost": "no charge" }],
+  "credits": null,
+  "invitation": null,
+  "options": null,
+  "missing_inputs": null,
+  "error": null,
+  "disclaimer": "This agent only shows data from the Criptonlabs API. It cannot give investment, financial, legal or tax advice."
+}</code></pre>
+          </div>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="The members of the JSON document"
+          >
+            <table>
+              <caption>
+                The members of the JSON document
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Member</th>
+                  <th scope="col">Content</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <code>type</code>, <code>network</code>, <code>chosen_by</code>
+                  </th>
+                  <td>
+                    The question type, its network, and <code>rules</code>, <code>model</code>,
+                    <code>you</code> or <code>--type</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>inputs</code>, <code>plan</code></th>
+                  <td>The inputs, and each route with its cost text</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>conclusion</code></th>
+                  <td>The answer</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>transaction</code></th>
+                  <td>The unsigned transaction of a prepare type</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>fields</code> / <code>responses</code></th>
+                  <td>The balanced mode’s fields, or the extended mode’s full responses</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>calls</code></th>
+                  <td>Every API request: <code>path</code>, <code>ok</code>, <code>cost</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>credits</code></th>
+                  <td>Credits spent and left, when credits paid</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>invitation</code></th>
+                  <td>What to do when the free quota or the credits ran out</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>options</code>, <code>missing_inputs</code></th>
+                  <td>The candidates or inputs the turn needs</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>error</code></th>
+                  <td>The refusal or failure line or code</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>disclaimer</code></th>
+                  <td>The fixed disclaimer</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>--help</code> and <code>--list</code> ignore <code>--json</code>. All text goes
+            through the same escaping as the other views, so no control character is ever written.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="how-it-works.html" rel="prev"
+            ><span class="dir">Previous</span>From question to receipt</a
+          ><a class="next" href="configure.html" rel="next"
+            ><span class="dir">Next</span>Settings, LLMs and MCP</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#choose">Which view you get</a></li>
+            <li><a href="#terminal">Terminal view</a></li>
+            <li><a href="#plain">Plain view</a></li>
+            <li><a href="#json">JSON view</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

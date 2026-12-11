@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Question types, flags, exit codes · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="Reference for the starter agent and the kits: all 47 question types, command-line flags and exit codes."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html" aria-current="page">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li>
+            <a href="reference.html" aria-current="page">Question types, flags, exit codes</a>
+            <ul class="sub">
+              <li><a href="#question-types">Question types</a></li>
+              <li><a href="#flags">Flags</a></li>
+              <li><a href="#exit-codes">Exit codes</a></li>
+              <li><a href="#error-codes">Error codes</a></li>
+            </ul>
+          </li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Reference</p>
+        <h1>Question types, flags, exit codes</h1>
+        <p class="lead">
+          Everything the agent accepts and returns, in one place.
+          <code>pnpm agent --list</code> prints the question types of the active profile.
+        </p>
+
+        <section id="question-types" aria-labelledby="question-types-h">
+          <h2 id="question-types-h">Question types</h2>
+
+          <p>
+            47 question types: 32 for the XRP Ledger and 15 for Solana. Every type is in the
+            <code>general</code> profile; the last column lists the other profiles that include it.
+            Run one directly with
+            <code>pnpm agent --type &lt;id&gt; --input &lt;name&gt;=&lt;value&gt;</code>.
+          </p>
+          <h3>XRP Ledger</h3>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="The 32 XRPL question types"
+          >
+            <table>
+              <caption>
+                The 32 XRPL question types
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Id</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Routes</th>
+                  <th scope="col">Profiles</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>xrpl.fee</code></th>
+                  <td>XRPL fee tiers and congestion</td>
+                  <td><code>/v1/xrpl/fee</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.network_health</code></th>
+                  <td>XRPL network health</td>
+                  <td><code>/v1/xrpl/network/health</code></td>
+                  <td>analyst, operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.health_history</code></th>
+                  <td>XRPL network health history</td>
+                  <td><code>/v1/xrpl/health/history</code></td>
+                  <td>operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.latest_ledger</code></th>
+                  <td>Latest validated XRPL ledger</td>
+                  <td><code>/v1/xrpl/ledger/latest</code></td>
+                  <td>analyst, operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.orderbook</code></th>
+                  <td>XRPL order book of a currency pair</td>
+                  <td><code>/v1/xrpl/orderbook</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.slippage</code></th>
+                  <td>XRPL slippage of a trade</td>
+                  <td><code>/v1/xrpl/slippage</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.dex_quote</code></th>
+                  <td>XRPL DEX quote across the order book and AMM pools</td>
+                  <td><code>/v1/xrpl/slippage</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.amm</code></th>
+                  <td>XRPL AMM pool of two assets</td>
+                  <td><code>/v1/xrpl/amm/{a}/{b}</code></td>
+                  <td>analyst, market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.account_summary</code></th>
+                  <td>XRPL account summary</td>
+                  <td><code>/v1/xrpl/account/{address}/summary</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.account_lines</code></th>
+                  <td>XRPL trust lines of an account</td>
+                  <td><code>/v1/xrpl/account/{address}/lines</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.account_transactions</code></th>
+                  <td>Recent XRPL transactions of an account</td>
+                  <td><code>/v1/xrpl/account/{address}/transactions</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.token</code></th>
+                  <td>XRPL token posture</td>
+                  <td><code>/v1/xrpl/token/{asset}</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.payment_readiness</code></th>
+                  <td>XRPL payment readiness</td>
+                  <td><code>/v1/xrpl/payment-readiness</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.paths</code></th>
+                  <td>XRPL payment paths and source amounts</td>
+                  <td><code>/v1/xrpl/paths</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.prepare_payment</code></th>
+                  <td>Unsigned XRPL payment, prepared</td>
+                  <td>
+                    <code>/v1/xrpl/payment-readiness</code>, <code>/v1/xrpl/paths</code>,
+                    <code>/v1/xrpl/fee</code>
+                  </td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.address_kind</code></th>
+                  <td>Kind of an XRPL address</td>
+                  <td><code>/v1/xrpl/address/{address}/kind</code></td>
+                  <td>verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.stablecoin</code></th>
+                  <td>XRPL stablecoin check against the registry</td>
+                  <td><code>/v1/xrpl/stablecoin/{asset}</code></td>
+                  <td>stablecoins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.mpt</code></th>
+                  <td>XRPL multi-purpose token</td>
+                  <td><code>/v1/xrpl/mpt/{mpt_issuance_id}</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.payment_verify</code></th>
+                  <td>XRPL payment verification</td>
+                  <td><code>/v1/xrpl/payment/verify</code></td>
+                  <td>payments, verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.x402_preflight</code></th>
+                  <td>XRPL x402 payment preflight</td>
+                  <td><code>/v1/xrpl/x402/preflight</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.domain_eligibility</code></th>
+                  <td>XRPL permissioned domain eligibility</td>
+                  <td><code>/v1/xrpl/domain/{domain_id}/eligibility</code></td>
+                  <td>verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.account_offers</code></th>
+                  <td>Open XRPL offers of an account</td>
+                  <td><code>/v1/xrpl/account/{address}/offers</code></td>
+                  <td>analyst, market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.account_commitments</code></th>
+                  <td>XRPL account commitments and deletion blockers</td>
+                  <td><code>/v1/xrpl/account/{address}/commitments</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.market_pressure</code></th>
+                  <td>XRPL market pressure of a currency pair</td>
+                  <td><code>/v1/xrpl/metrics/pressure</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.peg</code></th>
+                  <td>XRPL stablecoin peg status</td>
+                  <td><code>/v1/xrpl/metrics/peg</code></td>
+                  <td>stablecoins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.fx_basis</code></th>
+                  <td>XRPL stablecoin FX basis</td>
+                  <td><code>/v1/xrpl/metrics/fx-basis</code></td>
+                  <td>stablecoins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.arbitrage</code></th>
+                  <td>XRPL arbitrage gaps between the AMM and the order book</td>
+                  <td><code>/v1/xrpl/metrics/arbitrage</code></td>
+                  <td>market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.liquidity_stress</code></th>
+                  <td>XRPL liquidity stress of a registry stablecoin</td>
+                  <td><code>/v1/xrpl/metrics/liquidity-stress</code></td>
+                  <td>market, stablecoins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.network_metrics</code></th>
+                  <td>XRPL network metrics: fees and burn</td>
+                  <td><code>/v1/xrpl/metrics/network</code></td>
+                  <td>operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.network_history</code></th>
+                  <td>XRPL network metrics by day</td>
+                  <td><code>/v1/xrpl/metrics/network-history</code></td>
+                  <td>operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.amm_flow</code></th>
+                  <td>XRPL AMM liquidity flow and yield</td>
+                  <td><code>/v1/xrpl/metrics/amm-flow</code></td>
+                  <td>analyst, market</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>xrpl.book_trend</code></th>
+                  <td>XRPL order book trend by hour</td>
+                  <td><code>/v1/xrpl/metrics/book-trend</code></td>
+                  <td>market</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>xrpl.network_health</code> reads <code>/v1/xrpl/network/health</code>, also served
+            as <code>/v1/xrpl/health</code>. <code>xrpl.prepare_payment</code> also builds the
+            unsigned transaction.
+          </p>
+          <h3>Solana</h3>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="The 15 Solana question types"
+          >
+            <table>
+              <caption>
+                The 15 Solana question types
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Id</th>
+                  <th scope="col">Title</th>
+                  <th scope="col">Routes</th>
+                  <th scope="col">Profiles</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>solana.latest_slot</code></th>
+                  <td>Latest Solana slot</td>
+                  <td><code>/v1/solana/slot/latest</code></td>
+                  <td>analyst, operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.network_health</code></th>
+                  <td>Solana network health</td>
+                  <td><code>/v1/solana/health</code></td>
+                  <td>analyst, operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.health_history</code></th>
+                  <td>Solana network health history</td>
+                  <td><code>/v1/solana/health/history</code></td>
+                  <td>operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.token</code></th>
+                  <td>Solana token posture</td>
+                  <td><code>/v1/solana/token/{mint}</code></td>
+                  <td>analyst</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.transfer_readiness</code></th>
+                  <td>Solana SOL or token transfer readiness</td>
+                  <td><code>/v1/solana/transfer-readiness</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.prepare_transfer</code></th>
+                  <td>Unsigned Solana SOL or token transfer, prepared</td>
+                  <td><code>/v1/solana/transfer-readiness</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.address_kind</code></th>
+                  <td>Kind of a Solana address</td>
+                  <td><code>/v1/solana/address/{address}/kind</code></td>
+                  <td>verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.stablecoin</code></th>
+                  <td>Solana stablecoin check against the registry</td>
+                  <td><code>/v1/solana/stablecoin/{mint}</code></td>
+                  <td>stablecoins</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.payment_verify</code></th>
+                  <td>Solana payment verification</td>
+                  <td><code>/v1/solana/payment/verify</code></td>
+                  <td>payments, verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.fee_readiness</code></th>
+                  <td>Solana fee readiness of an account</td>
+                  <td><code>/v1/solana/account/{address}/fee-readiness</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.token_hygiene</code></th>
+                  <td>Solana token account hygiene</td>
+                  <td><code>/v1/solana/account/{address}/token-hygiene</code></td>
+                  <td>verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.x402_preflight</code></th>
+                  <td>Solana x402 payment preflight</td>
+                  <td><code>/v1/solana/x402/preflight</code></td>
+                  <td>payments</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.transaction_expiry</code></th>
+                  <td>Solana transaction expiry</td>
+                  <td><code>/v1/solana/transaction/expiry</code></td>
+                  <td>verification</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.fee_regime</code></th>
+                  <td>Solana fee regime</td>
+                  <td><code>/v1/solana/metrics/fee-regime</code></td>
+                  <td>operations</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>solana.stablecoin_supply</code></th>
+                  <td>Solana stablecoin supply change</td>
+                  <td><code>/v1/solana/metrics/stablecoin-supply</code></td>
+                  <td>stablecoins</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>solana.prepare_transfer</code> also builds the unsigned transaction. The model
+            never runs a prepare type on its own: it can only offer it as an option for you to pick.
+          </p>
+        </section>
+
+        <section id="flags" aria-labelledby="flags-h">
+          <h2 id="flags-h">Flags</h2>
+
+          <div class="code">
+            <span class="label">pnpm agent --help</span>
+            <pre
+              tabindex="0"
+              aria-label="pnpm agent --help"
+            ><code>Usage: pnpm agent [question] [flags]</code></pre>
+          </div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Flags of pnpm agent">
+            <table>
+              <caption>
+                Flags of pnpm agent
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Flag</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>[question]</code></th>
+                  <td>The words of one question. Without them the agent starts a chat</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--type &lt;id&gt;</code></th>
+                  <td>Run this question type, with no model</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--input &lt;name&gt;=&lt;value&gt;</code></th>
+                  <td>
+                    An input of the type. Repeatable; needs <code>--type</code>; split at the first
+                    <code>=</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--profile &lt;profile&gt;</code></th>
+                  <td>
+                    <code>general</code>, <code>analyst</code>, <code>market</code>,
+                    <code>payments</code>, <code>stablecoins</code>, <code>operations</code> or
+                    <code>verification</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--mode &lt;mode&gt;</code></th>
+                  <td>
+                    What follows the answer: <code>minimal</code>, <code>balanced</code> or
+                    <code>extended</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--json</code></th>
+                  <td>Print one JSON document per question and never ask</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--list</code></th>
+                  <td>
+                    List the question types:
+                    <code>&lt;id&gt;: &lt;title&gt;; &lt;network&gt;; &lt;routes&gt;</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--help</code></th>
+                  <td>Show the usage</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Unknown flags, a repeated <code>--type</code>, <code>--profile</code> or
+            <code>--mode</code>, an unknown value, the same input twice, an input longer than 2,000
+            characters or one that looks like a secret are refused before any request, with exit
+            code 1.
+          </p>
+        </section>
+
+        <section id="exit-codes" aria-labelledby="exit-codes-h">
+          <h2 id="exit-codes-h">Exit codes</h2>
+
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Exit codes of the agent">
+            <table>
+              <caption>
+                Exit codes of the agent
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">pnpm agent</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">0</th>
+                  <td>
+                    Answered (a refusal that the type answers with its template counts),
+                    <code>--help</code>, <code>--list</code>, or the end of a chat
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">1</th>
+                  <td>
+                    Refused start (flags, profile, LLM settings, history, inputs, budget or kit
+                    settings), a failed plan (including <code>interrupted</code>,
+                    <code>needs-approval</code> and network errors), an LLM failure, or a refused
+                    question
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">2</th>
+                  <td>
+                    A choice or an input is needed but cannot be asked, the input ended at a prompt,
+                    the menu was left with Esc, Ctrl+C or <b>None of these</b>, or no question type
+                    fits
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <code>pnpm quickstart</code> exits 0 when both networks answered, else 1.
+            <code>pnpm configure</code> exits 0 when it is ready, else 1.
+          </p>
+          <h3 id="kit-exit-codes">Kit command lines</h3>
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="Exit codes of the kit command lines"
+          >
+            <table>
+              <caption>
+                Exit codes of the kit command lines
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">agent-apis-xrpl and agent-apis-solana</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">0</th>
+                  <td>
+                    Success, including API verdicts such as <code>block</code> or
+                    <code>underpaid</code>, which are printed as data
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">2</th>
+                  <td>
+                    <code>invalid-input</code>, an unknown command, invalid arguments, or a secret
+                    on the command line
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">3</th>
+                  <td>
+                    A payment error or a refusal, such as <code>payment-over-cap</code> or
+                    <code>payment-not-ready</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">4</th>
+                  <td>
+                    An API problem or an invalid response; also a top-up whose settlement is
+                    ambiguous
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">5</th>
+                  <td>A network error or a timeout</td>
+                </tr>
+                <tr>
+                  <th scope="row">1</th>
+                  <td>Anything else, including <code>signing-refused</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Submissions end with 0 when confirmed, 3 when failed, expired or rejected, and 5 while
+            still pending.
+          </p>
+        </section>
+
+        <section id="error-codes" aria-labelledby="error-codes-h">
+          <h2 id="error-codes-h">Error codes</h2>
+
+          <p>
+            Every kit error serializes as
+            <code>{ code, message, status?, retryAfterSeconds?, details? }</code>. Read
+            <code>error.code</code>, or <code>toJSON().code</code>; AI SDK and Mastra tools reject
+            with <code>CriptonToolError</code>, whose <code>error.json.code</code> holds it. An API
+            problem keeps the API’s code, the last segment of its RFC 9457 <code>type</code>; each
+            has a page at <code>https://api.criptonlabs.com/errors/&lt;code&gt;.md</code>.
+          </p>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Error codes">
+            <table>
+              <caption>
+                Error codes
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">From</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>invalid-input</code></th>
+                  <td>kit</td>
+                  <td>
+                    A setting or argument is not valid; <code>details.field</code> names it, never
+                    its value
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>invalid-response</code></th>
+                  <td>kit</td>
+                  <td>The API answered something the kit cannot accept</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>timeout</code>, <code>network-error</code></th>
+                  <td>kit</td>
+                  <td>The request did not complete</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>payment-*</code>, <code>credits-required</code></th>
+                  <td>kit</td>
+                  <td>See <a href="payments.html#errors">Payment errors</a></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>signing-refused</code></th>
+                  <td>kit</td>
+                  <td>An external signer refused; nothing was sent</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>missing-peer-dependency</code></th>
+                  <td>kit</td>
+                  <td>A framework adapter’s peer package is not installed</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>invalid-parameters</code>, <code>not-found</code>,
+                    <code>rate-limited</code>, <code>upstream-unavailable</code>,
+                    <code>payment-required</code>
+                  </th>
+                  <td>API</td>
+                  <td>Problems the hosted API returns, with their HTTP status</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="solana.html" rel="prev"
+            ><span class="dir">Previous</span>Solana kit</a
+          ><a class="next" href="security.html" rel="next"><span class="dir">Next</span>Security</a>
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#question-types">Question types</a></li>
+            <li><a href="#flags">Flags</a></li>
+            <li><a href="#exit-codes">Exit codes</a></li>
+            <li><a href="#error-codes">Error codes</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

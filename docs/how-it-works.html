@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>From question to receipt · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="How the starter agent resolves a question to a type, plans the requests and their cost, runs them step by step and answers with sources and a receipt."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li>
+            <a href="how-it-works.html" aria-current="page">From question to receipt</a>
+            <ul class="sub">
+              <li><a href="#check">The question is checked first</a></li>
+              <li><a href="#type">Question to type</a></li>
+              <li><a href="#plan">Plan, cost and requests</a></li>
+              <li><a href="#ctrl-c">Stopping with Ctrl+C</a></li>
+              <li><a href="#answer">Answer and sources</a></li>
+              <li><a href="#receipt">The receipt</a></li>
+            </ul>
+          </li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">How it works</p>
+        <h1>From question to receipt</h1>
+        <p class="lead">
+          Every turn follows the same path: check the question, pick a question type, show the plan
+          with its cost, run the steps, answer from the API data, and print what it cost.
+        </p>
+
+        <figure class="term on-ink">
+          <div class="term-bar" aria-hidden="true">
+            <i></i><i></i><i></i><span>pnpm agent</span>
+          </div>
+          <pre
+            tabindex="0"
+            aria-label="Terminal: an unsigned XRPL payment prepared on the pro tier, paid per call"
+          >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · pro tier · general ·...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  prepare unsigned 500 XRP from rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW to rL16q76pfGNboFUrUCpggfvubZG662n6Z3
+
+   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · pro tier · general ·...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>  <span class="q p0011 ff6f8fa"></span><span class="q p0011 ff6f8fa"></span>     <span class="f2dd4bf">Done</span> · 2 requests · paid &lt;amount&gt; RLUSD
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span>  <span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+
+<span class="f9aa7b4">Plan ───────────────────────────────────────────────────────────────────</span>
+  xrpl.prepare_payment · Unsigned XRPL payment, prepared · xrpl
+  chosen by rules
+  /v1/xrpl/payment-readiness
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  /v1/xrpl/paths
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  /v1/xrpl/fee
+    <span class="f9aa7b4">credits: EUR &lt;amount&gt;, USD &lt;amount&gt;; per call: &lt;amount&gt; RLUSD</span>
+  source       rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW
+  destination  rL16q76pfGNboFUrUCpggfvubZG662n6Z3
+  asset        XRP
+  amount       500
+  <span class="f2dd4bf">●</span> xrpl_prepare_payment: ok
+
+<span class="f9aa7b4">Answer ─────────────────────────────────────────────────────────────────</span>
+  Unsigned XRPL payment prepared. Readiness: ready. Fee: standard tier, 14 drops. Congestion: low.
+  Unsigned transaction (xrpl_prepare_payment):
+  {
+    "TransactionType": "Payment",
+    "Account": "rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW",
+    "Destination": "rL16q76pfGNboFUrUCpggfvubZG662n6Z3",
+    "Amount": "500000000",
+    "Fee": "14",
+    "Flags": 0
+  }
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee readiness.verdict: "ready"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.tier: "standard"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.drops: "14"
+  /v1/xrpl/payment-readiness + /v1/xrpl/paths + /v1/xrpl/fee fee.congestionBand: "low"
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  /v1/pro/xrpl/payment-readiness <span class="f9aa7b4">.........</span> paid &lt;amount&gt; RLUSD on xrpl:0
+  /v1/pro/xrpl/fee <span class="f9aa7b4">.......................</span> paid &lt;amount&gt; RLUSD on xrpl:0
+  <span class="f9aa7b4">──────────────────────────────────────────────────────────────────────</span>
+  <span class="f9aa7b4">Paid</span>                 &lt;amount&gt; RLUSD
+  <span class="f9aa7b4">Session budget left</span>  &lt;amount&gt;
+
+<span class="f9aa7b4">  Repeat  pnpm agent --type xrpl.prepare_payment --input source=rfPKZx9RZZE5HwQPBAw3RbrBoPA3xpCgAW --input destination=rL16q76pfGNboFUrUCpggfvubZG662n6Z3 --input asset=XRP --input amount=500</span>
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+        </figure>
+        <p class="term-caption">
+          Real output of the starter, captured from its test suite with recorded API responses and
+          drawn from the terminal’s own characters and colors. Price amounts are replaced with
+          <code>&lt;amount&gt;</code>: prices come from the API at runtime.
+        </p>
+
+        <section id="check" aria-labelledby="check-h">
+          <h2 id="check-h">The question is checked first</h2>
+
+          <p>
+            Before anything else the agent refuses a question longer than 2,000 characters or one
+            that holds something shaped like a secret: an XRPL family seed, a Solana secret key, a
+            64-byte key array, a <code>clc_</code> credit token or the configured LLM key. The
+            refusal is one line. Nothing is echoed, and no LLM or API request is made.
+          </p>
+        </section>
+
+        <section id="type" aria-labelledby="type-h">
+          <h2 id="type-h">Question to type</h2>
+
+          <p>
+            A question type is a fixed recipe: an id such as <code>xrpl.fee</code>, a title, its
+            inputs, the API routes it reads and the template of its answer. The starter has 47 of
+            them, 32 for XRPL and 15 for Solana (<a href="reference.html#question-types"
+              >full list</a
+            >). The agent picks one in up to three layers.
+          </p>
+          <ol>
+            <li>
+              <b>Rules</b>, always first and deterministic. Values are found by their format:
+              addresses, <code>CODE.issuer</code> assets, <code>XRP</code> and <code>SOL</code>,
+              <code>RLUSD</code>, <code>USDC</code> and <code>EURC</code>,
+              <code>BASE/QUOTE</code> pairs, hashes, signatures, numbers and
+              <code>tag &lt;n&gt;</code>. Words such as <code>xrpl</code>, <code>ripple</code> or
+              <code>solana</code> narrow the network. Each type scores its English and Spanish
+              keywords. One top type is the answer; a tie gives candidates.
+            </li>
+            <li>
+              <b>The model</b>, only on a tie or no match, and only when an LLM is set. It gets one
+              tool, <code>choose_question_type</code>, with the profile’s type ids and
+              <code>none</code>, and is told to give no advice and calculate nothing. Its text is
+              never used, and the inputs it proposes must appear whole in the question.
+            </li>
+            <li>
+              <b>You</b>: up to nine candidates as numbered options, each with its routes and cost.
+              Without a terminal to ask in, the agent lists them and exits with code 2.
+            </li>
+          </ol>
+          <p>
+            <code>--type &lt;id&gt;</code> skips all three. The plan says who chose:
+            <code>rules</code>, <code>model</code>, <code>you</code> or <code>--type</code>.
+          </p>
+          <p>
+            Missing inputs are asked one by one in a terminal and asked again until valid. Without a
+            terminal, or with <code>--json</code>, the agent prints
+            <code>Missing inputs for &lt;id&gt;: &lt;names&gt;.</code> and exits with code 2 before
+            any request.
+          </p>
+        </section>
+
+        <section id="plan" aria-labelledby="plan-h">
+          <h2 id="plan-h">Plan, cost and requests</h2>
+
+          <p>
+            The plan is printed before the first request. It names the type, each route and its
+            cost, the network, who chose, the inputs, and the command that repeats the turn:
+          </p>
+          <div class="code">
+            <span class="label">The plan in the plain view (stderr)</span>
+            <pre
+              tabindex="0"
+              aria-label="The plan in the plain view (stderr)"
+            ><code>Plan: xrpl.fee (XRPL fee tiers and congestion)
+- /v1/xrpl/fee free (daily quota)
+Network: xrpl
+Chosen by: rules
+Inputs: none
+Repeat: pnpm agent --type xrpl.fee</code></pre>
+          </div>
+          <p>The cost of each route depends on the tier:</p>
+          <ul>
+            <li>Free tier: <code>free (daily quota)</code>.</li>
+            <li>
+              Pro tier: from the API’s price index (<code>GET /v1/pro/requirements</code>, read at
+              most once per run):
+              <code
+                >credits: &lt;DENOM&gt; &lt;amount&gt;, …; per call: &lt;amount&gt;
+                &lt;currency&gt;</code
+              >. If it cannot be read: <code>cost not known</code>.
+            </li>
+          </ul>
+          <p>
+            Then every step runs in order, each once, with no extra confirmation. The first error
+            ends the plan. A step whose tool needs approval never runs. Each step leaves a trace
+            line: <code>xrpl_fee: ok</code>,
+            <code>xrpl_fee: ok (paid &lt;amount&gt; RLUSD on xrpl:0)</code> or
+            <code>&lt;tool&gt;: &lt;error code&gt;</code>.
+          </p>
+        </section>
+
+        <section id="ctrl-c" aria-labelledby="ctrl-c-h">
+          <h2 id="ctrl-c-h">Stopping with Ctrl+C</h2>
+
+          <p>
+            Ctrl+C never cuts a request in flight: the current step finishes and the next one does
+            not start. A signed request therefore always completes. The step reads
+            <code>interrupted</code>, the turn is printed whole, and the exit code is 1. The
+            terminal view shows <code>Ctrl+C stops after this step</code> while a step runs. A
+            second Ctrl+C does nothing more.
+          </p>
+        </section>
+
+        <section id="answer" aria-labelledby="answer-h">
+          <h2 id="answer-h">Answer and sources</h2>
+
+          <p>
+            The answer is the type’s template filled with API fields. The agent does no arithmetic:
+            the numbers are the API’s. Every value names the route it came from. How much follows
+            the answer depends on the response mode:
+          </p>
+          <ul>
+            <li><code>minimal</code>: the answer only.</li>
+            <li>
+              <code>balanced</code>: the answer, then one line per field,
+              <code>&lt;route&gt; &lt;path&gt;: &lt;value&gt;</code>.
+            </li>
+            <li><code>extended</code>: the answer, then every step’s full response.</li>
+          </ul>
+          <p>
+            Answers show at most 10 rows, then
+            <code>(10 of N rows shown; --mode extended shows all)</code>. The two prepare types,
+            <code>xrpl.prepare_payment</code> and <code>solana.prepare_transfer</code>, add the
+            unsigned transaction as JSON. Check it in your wallet before you sign it: the agent
+            never signs or sends it.
+          </p>
+        </section>
+
+        <section id="receipt" aria-labelledby="receipt-h">
+          <h2 id="receipt-h">The receipt</h2>
+
+          <p>
+            Every turn ends with a cost block, one line per API request, then the disclaimer. Each
+            request reads <code>no charge</code>,
+            <code>paid &lt;amount&gt; &lt;currency&gt; on &lt;network&gt;</code>,
+            <code>prepaid credits</code> or <code>cost not known</code>, with
+            <code>failed,</code> in front when it failed:
+          </p>
+          <div class="code">
+            <span class="label">A free turn in the plain view</span>
+            <pre tabindex="0" aria-label="A free turn in the plain view"><code>API requests:
+- /v1/xrpl/fee: no charge
+This agent only shows data from the Criptonlabs API. It cannot give investment, financial, legal or tax advice.</code></pre>
+          </div>
+          <p>
+            The terminal view draws the same block as a receipt: one line per request with dot
+            leaders, then <code>Paid</code> and <code>Session budget left</code> when something was
+            paid, or <code>Credits spent</code> and <code>Credits left</code> with credits. When
+            nothing cost money it is one line, such as <code>1 request · no charge</code>.
+          </p>
+          <p>
+            The cost comes from the kits, which report the route and cost of every data request as
+            it ends (<a href="xrpl.html#cost-report"><code>onApiCall</code></a
+            >). A failed turn that ran out of free quota also prints an invitation: pay per call,
+            buy prepaid credits, or wait until 00:00 UTC.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="quickstart.html" rel="prev"
+            ><span class="dir">Previous</span>Quickstart</a
+          ><a class="next" href="views.html" rel="next"
+            ><span class="dir">Next</span>Terminal, plain and JSON</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#check">The question is checked first</a></li>
+            <li><a href="#type">Question to type</a></li>
+            <li><a href="#plan">Plan, cost and requests</a></li>
+            <li><a href="#ctrl-c">Stopping with Ctrl+C</a></li>
+            <li><a href="#answer">Answer and sources</a></li>
+            <li><a href="#receipt">The receipt</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

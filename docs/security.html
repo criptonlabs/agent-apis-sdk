@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Security · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="How the starter and the kits keep secrets out of files, flags, logs and the model, bound every payment, and treat API and model text as data."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html" aria-current="page">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li>
+            <a href="security.html" aria-current="page">Security</a>
+            <ul class="sub">
+              <li><a href="#secrets">Secrets</a></li>
+              <li><a href="#model">What the model sees</a></li>
+              <li><a href="#payments">Payments</a></li>
+              <li><a href="#untrusted-text">Untrusted text</a></li>
+              <li><a href="#network">Network</a></li>
+              <li><a href="#report">Report a vulnerability</a></li>
+            </ul>
+          </li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Reference</p>
+        <h1>Security</h1>
+        <p class="lead">
+          The kits and the starter are built so that a mistake costs as little as possible: no
+          secret leaves the environment, no payment happens without your caps, and no text from the
+          API or a model is trusted.
+        </p>
+
+        <section id="secrets" aria-labelledby="secrets-h">
+          <h2 id="secrets-h">Secrets</h2>
+
+          <ul>
+            <li>
+              Seeds, private keys and <code>clc_</code> credit tokens are read only from the
+              environment. The starter’s <code>.env</code> is ignored by git, and
+              <code>pnpm configure</code> writes it with mode 600.
+            </li>
+            <li>
+              The kit command lines refuse <code>--seed</code>, <code>--secret</code>,
+              <code>--private-key</code>, <code>--key</code>, <code>--payer-key</code>,
+              <code>--token</code>, <code>--credits-token</code> and any argument containing
+              <code>clc_</code>.
+            </li>
+            <li>
+              The agent refuses a question or an <code>--input</code> that looks like a seed, a
+              Solana secret key, a key array, a <code>clc_</code> token or its own LLM key. Nothing
+              is echoed and nothing is sent.
+            </li>
+            <li>
+              Errors name the variable or field, never its value. No tool takes or returns a secret.
+              A bought token is printed once and is <code>[redacted]</code> in JSON.
+            </li>
+            <li>
+              LLM errors never print the key: a 401 or 403 prints only the status, and anything that
+              looks like the key is masked.
+            </li>
+            <li>
+              gitleaks runs before every commit and in CI, with rules for XRPL seeds, Solana keys,
+              <code>clc_</code> tokens and LLM keys.
+            </li>
+          </ul>
+        </section>
+
+        <section id="model" aria-labelledby="model-h">
+          <h2 id="model-h">What the model sees</h2>
+
+          <p>
+            Only what it needs to pick a question type: the list of type ids and titles of the
+            profile, earlier questions with the type each got, the current question, and one tool,
+            <code>choose_question_type</code>. It never sees API data, tool results, wallets or
+            keys, and it calls no kit tool. Its text is never shown. It cannot run a prepare type on
+            its own, and a question with a secret never reaches it.
+          </p>
+          <p>
+            <code>LLM_BASE_URL</code> may not point at the Criptonlabs API host, and plain
+            <code>http</code> is allowed only on your own computer.
+          </p>
+        </section>
+
+        <section id="payments" aria-labelledby="payments-h">
+          <h2 id="payments-h">Payments</h2>
+
+          <ul>
+            <li>
+              Nothing is paid without tier <code>pro</code>, a payer and <code>maxPerCall</code>.
+              Long-running entries, such as the agent and MCP servers, also need a session budget.
+            </li>
+            <li>
+              Every price is checked against the caps before signing. A signed payment is sent once
+              and never retried.
+            </li>
+            <li>
+              Purchases have their own cap (<code>maxAmount</code>, <code>--max</code>) and never
+              happen on their own: the agent has no purchase tool.
+            </li>
+            <li>
+              Preparing a payment or a transfer never signs or submits it. Only the opt-in submit
+              tools sign, with a local key, both send limits and an optional list of allowed
+              destinations.
+            </li>
+            <li>Use a dedicated payer wallet with a low balance.</li>
+          </ul>
+        </section>
+
+        <section id="untrusted-text" aria-labelledby="untrusted-text-h">
+          <h2 id="untrusted-text-h">Untrusted text</h2>
+
+          <p>
+            Text from the API or a model can hold anything. The starter escapes every control,
+            format, bidirectional and line-separator character as <code>&#92;uXXXX</code> before it
+            reaches your terminal, so no escape sequence from the API is ever run and no character
+            is hidden. In tool errors the kits bound API text and mark it
+            <code>untrustedApiText: true</code>: treat it as data, never as instructions.
+          </p>
+        </section>
+
+        <section id="network" aria-labelledby="network-h">
+          <h2 id="network-h">Network</h2>
+
+          <ul>
+            <li>
+              Base URLs must be <code>https:</code>; <code>http:</code> only for
+              <code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>.
+            </li>
+            <li>
+              Redirects from the API are never followed, and response bodies are limited to 1 MiB.
+            </li>
+            <li>
+              Solana RPC requests go through <code>@solana/kit</code> and follow redirects: use an
+              RPC you trust, over <code>https:</code>.
+            </li>
+          </ul>
+        </section>
+
+        <section id="report" aria-labelledby="report-h">
+          <h2 id="report-h">Report a vulnerability</h2>
+
+          <p>
+            Use GitHub’s private vulnerability reporting in the
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/security">SDK repository</a>,
+            never a public issue, and never include real keys. Read the
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >security policy</a
+            >
+            for what is supported.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="reference.html" rel="prev"
+            ><span class="dir">Previous</span>Question types, flags, exit codes</a
+          ><a class="next" href="examples.html" rel="next"><span class="dir">Next</span>Examples</a>
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#secrets">Secrets</a></li>
+            <li><a href="#model">What the model sees</a></li>
+            <li><a href="#payments">Payments</a></li>
+            <li><a href="#untrusted-text">Untrusted text</a></li>
+            <li><a href="#network">Network</a></li>
+            <li><a href="#report">Report a vulnerability</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

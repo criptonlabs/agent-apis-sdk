@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Quickstart · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="Create your copy of the starter, read live XRPL and Solana data with no key, set up an LLM and ask your first question."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li>
+            <a href="quickstart.html" aria-current="page">Quickstart</a>
+            <ul class="sub">
+              <li><a href="#requirements">Requirements</a></li>
+              <li><a href="#copy">Create your copy</a></li>
+              <li><a href="#quickstart">Read live data with no key</a></li>
+              <li><a href="#configure">Set up the LLM and profile</a></li>
+              <li><a href="#first-question">Your first question</a></li>
+              <li><a href="#next">Next steps</a></li>
+            </ul>
+          </li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Start</p>
+        <h1>Quickstart</h1>
+        <p class="lead">
+          From a fresh copy to your first answer in four commands. The first two need no key, no
+          wallet and no <code>.env</code>.
+        </p>
+
+        <section id="requirements" aria-labelledby="requirements-h">
+          <h2 id="requirements-h">Requirements</h2>
+
+          <ul>
+            <li>
+              Node.js 24.3 or newer (the starter’s <code>.nvmrc</code> says 26). The agent runs its
+              TypeScript through Node’s type stripping: there is no build step.
+            </li>
+            <li>
+              pnpm 12 (the starter pins <code>pnpm@12.26.0</code> in <code>packageManager</code>).
+            </li>
+            <li>
+              Optional: a key for an OpenAI-compatible LLM, or a model on your own computer, such as
+              Ollama.
+            </li>
+          </ul>
+        </section>
+
+        <section id="copy" aria-labelledby="copy-h">
+          <h2 id="copy-h">Create your copy</h2>
+
+          <p>
+            Open the
+            <a href="https://github.com/criptonlabs/agent-apis-starter">starter on GitHub</a>, press
+            <b>Use this template</b>, then clone your new repository.
+          </p>
+          <div class="code" data-copy="Copy the clone and install commands">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>git clone &lt;your-repository-url&gt;
+<span class="prompt">$ </span>cd &lt;your-repository&gt;
+<span class="prompt">$ </span>pnpm install</code></pre>
+          </div>
+        </section>
+
+        <section id="quickstart" aria-labelledby="quickstart-h">
+          <h2 id="quickstart-h">Read live data with no key</h2>
+
+          <div class="code" data-copy="Copy the quickstart command">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm quickstart</code></pre>
+          </div>
+          <p>
+            <code>pnpm quickstart</code> sends one free request per network, at the same time: the
+            XRPL fee (<code>/v1/xrpl/fee</code>) and Solana network health
+            (<code>/v1/solana/health</code>). It reads no environment at all, so even a paying
+            configuration is ignored: no payment and no credentials are sent.
+          </p>
+          <p>
+            It prints one JSON document keyed by network, <code>{"xrpl": …, "solana": …}</code>,
+            with only the networks that answered. Every body carries <code>meta</code> with
+            <code>as_of</code>, <code>age_seconds</code>, <code>cache</code> and <code>stale</code>.
+            A failure prints <code>XRP Ledger: …</code> or <code>Solana: …</code> on stderr. The
+            exit code is 0 when both answered, else 1.
+          </p>
+        </section>
+
+        <section id="configure" aria-labelledby="configure-h">
+          <h2 id="configure-h">Set up the LLM and profile</h2>
+
+          <div class="code" data-copy="Copy the configure command">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm configure</code></pre>
+          </div>
+          <p>
+            A guided set-up for <code>.env</code>, on the free tier. It needs an interactive
+            terminal; without one, copy <code>.env.example</code> to <code>.env</code> and fill it
+            in.
+          </p>
+          <ol>
+            <li>
+              Choose the LLM: <b>1</b> OpenRouter (free key), <b>2</b> a model on this computer,
+              such as Ollama (no key), or <b>3</b> another OpenAI-compatible endpoint.
+            </li>
+            <li>For 1 and 3, the key, hidden while you type. For 3, the base URL.</li>
+            <li>
+              The model, with a suggestion. For Ollama it suggests <code>gemma4</code> and reminds
+              you to pull it first.
+            </li>
+            <li>
+              The profile, one of seven (see
+              <a href="configure.html#profiles">Profiles and modes</a>).
+            </li>
+            <li>
+              If a value already in <code>.env</code> would change, it asks before changing it.
+            </li>
+          </ol>
+          <p>
+            It writes only <code>.env</code>, with four keys: <code>LLM_BASE_URL</code>,
+            <code>LLM_API_KEY</code>, <code>LLM_MODEL</code> and <code>AGENT_PROFILE</code>. The
+            file is written atomically with mode 600. It never turns on payments. Then it checks
+            both ends: one free API request and one LLM request that must call a tool. It ends with
+            <code>Ready. Run: pnpm agent</code>, or tells you which check failed.
+          </p>
+          <div class="note">
+            <p>
+              <strong>No LLM? It still works.</strong> Without a key (and without a local endpoint)
+              the agent skips the model step and says so. Keyword rules still pick the question
+              type, and <code>--type</code> always works.
+            </p>
+          </div>
+        </section>
+
+        <section id="first-question" aria-labelledby="first-question-h">
+          <h2 id="first-question-h">Your first question</h2>
+
+          <div class="code" data-copy="Copy the first questions">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent "xrpl fee now"
+<span class="prompt">$ </span>pnpm agent "Is Solana healthy?"
+<span class="prompt">$ </span>pnpm agent</code></pre>
+          </div>
+          <p>
+            With a question on the command line the agent answers it and exits. With no question it
+            starts a chat: one question per line, until Ctrl+D (on Windows, Ctrl+Z then Enter).
+          </p>
+          <p>
+            When the rules find more than one question type, the agent offers numbered options: move
+            with the arrow keys, or press a digit, then Enter. Esc leaves the menu without a choice.
+          </p>
+          <figure class="term on-ink">
+            <div class="term-bar" aria-hidden="true">
+              <i></i><i></i><i></i><span>pnpm agent</span>
+            </div>
+            <pre
+              tabindex="0"
+              aria-label="Terminal: a question that fits two question types, the choice, and the answer"
+            >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  How is the network health?
+Pick a question type <span class="f2dd4bf">›</span> 2  Solana network health
+   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>  <span class="q p0011 ff6f8fa"></span><span class="q p0011 ff6f8fa"></span>     <span class="f2dd4bf">Done</span> · 1 request · no charge
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span>  <span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+
+<span class="f9aa7b4">Plan ───────────────────────────────────────────────────────────────────</span>
+  solana.network_health · Solana network health · solana · chosen by you
+  /v1/solana/health  <span class="f9aa7b4">free (daily quota)</span>
+  <span class="f2dd4bf">●</span> solana_network_health: ok
+
+<span class="f9aa7b4">Answer ─────────────────────────────────────────────────────────────────</span>
+  Solana network health: up. Slot: 312456790. Latency: 143.5 ms. Last probe: 2026-12-10T10:15:28.000Z.
+  /v1/solana/health status: "up"
+  /v1/solana/health slot: 312456790
+  /v1/solana/health latency_ms: 143.5
+  /v1/solana/health last_probe_at: "2026-12-10T10:15:28.000Z"
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  1 request · no charge
+
+<span class="f9aa7b4">  Repeat  pnpm agent --type solana.network_health</span>
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+          </figure>
+          <p class="term-caption">
+            Real output of the starter, captured from its test suite with recorded API responses and
+            drawn from the terminal’s own characters and colors.
+          </p>
+        </section>
+
+        <section id="next" aria-labelledby="next-h">
+          <h2 id="next-h">Next steps</h2>
+
+          <ul>
+            <li>
+              <a href="how-it-works.html">From question to receipt</a>: what the plan, the answer
+              and the cost block mean.
+            </li>
+            <li>
+              <a href="configure.html">Settings, LLMs and MCP</a>: every variable, other LLMs and
+              MCP clients.
+            </li>
+            <li>
+              <a href="payments.html">Quota, x402 and credits</a>: when the free quota is not
+              enough.
+            </li>
+            <li>
+              <a href="reference.html#question-types">Question types</a>: the 47 questions the agent
+              can answer.
+            </li>
+          </ul>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="index.html" rel="prev"><span class="dir">Previous</span>Overview</a
+          ><a class="next" href="how-it-works.html" rel="next"
+            ><span class="dir">Next</span>From question to receipt</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#requirements">Requirements</a></li>
+            <li><a href="#copy">Create your copy</a></li>
+            <li><a href="#quickstart">Read live data with no key</a></li>
+            <li><a href="#configure">Set up the LLM and profile</a></li>
+            <li><a href="#first-question">Your first question</a></li>
+            <li><a href="#next">Next steps</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

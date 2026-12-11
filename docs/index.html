@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Criptonlabs agent docs: Agent APIs kits and starter</title>
+    <meta
+      name="description"
+      content="Documentation for the Criptonlabs Agent APIs kits for XRPL and Solana, and the starter agent that reads the ledger before anyone signs."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li>
+            <a href="index.html" aria-current="page">Overview</a>
+            <ul class="sub">
+              <li><a href="#what-it-is">What it is, and what it is not</a></li>
+              <li><a href="#flow">How a question becomes an answer</a></li>
+              <li><a href="#pieces">The pieces</a></li>
+              <li><a href="#configure-at-a-glance">Configure at a glance</a></li>
+            </ul>
+          </li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="examples.html">Examples</a></li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Agent APIs starter · XRPL and Solana</p>
+        <h1>An AI agent that reads the ledger before anyone signs.</h1>
+        <p class="lead">
+          A template for agents that answer questions about the XRP Ledger and Solana with data from
+          the Criptonlabs Agent APIs. It shows the plan and its cost before any request, pays only
+          within caps you set, and signs nothing.
+        </p>
+
+        <ol class="steps">
+          <li>
+            <h2>Create your copy</h2>
+            <p>
+              Press <b>Use this template</b> on
+              <a href="https://github.com/criptonlabs/agent-apis-starter">GitHub</a> and clone your
+              copy. You need Node.js 24.3 or newer and pnpm 12.
+            </p>
+          </li>
+          <li>
+            <h2>Install and read live data</h2>
+            <p>No key, no wallet, no <code>.env</code>: two free requests, one per network.</p>
+            <div class="code" data-copy="Copy the install and quickstart commands">
+              <pre tabindex="0" aria-label="Code"><code><span class="prompt">$ </span>pnpm install
+<span class="prompt">$ </span>pnpm quickstart</code></pre>
+            </div>
+          </li>
+          <li>
+            <h2>Ask the agent</h2>
+            <p>It picks a question type, shows the plan with each route’s cost, then runs it.</p>
+            <div class="code" data-copy="Copy the agent command">
+              <pre
+                tabindex="0"
+                aria-label="Code"
+              ><code><span class="prompt">$ </span>pnpm agent "xrpl fee now"</code></pre>
+            </div>
+          </li>
+        </ol>
+
+        <figure class="term on-ink">
+          <div class="term-bar" aria-hidden="true">
+            <i></i><i></i><i></i><span>pnpm agent</span>
+          </div>
+          <pre
+            tabindex="0"
+            aria-label="Terminal: the answer to xrpl fee now, one free request"
+          >   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span> <span class="q p0011 ff6f8fa"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p1100 ff6f8fa g0b1220"></span><span class="q p0011 ff6f8fa"></span>    Ready. Ask me about XRPL and Solana.
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 f0b1220 gf6f8fa"></span><span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+<span class="f9aa7b4">────────────────────────────────────────────────────────────────────────</span>
+<span class="f2dd4bf">ask</span>  xrpl fee now
+
+   <span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span>   <span class="ff6f8fa b">criptonlabs agent</span><span class="f9aa7b4">  xrpl + solana · free tier · general ...</span>
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>  <span class="q p0011 ff6f8fa"></span><span class="q p0011 ff6f8fa"></span>     <span class="f2dd4bf">Done</span> · 1 request · no charge
+  <span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p0011 f2dd4bf"></span> <span class="q p1100 ff6f8fa"></span>  <span class="q p1100 ff6f8fa"></span>
+   <span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1111 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span><span class="q p1100 f2dd4bf"></span>
+
+<span class="f9aa7b4">Plan ───────────────────────────────────────────────────────────────────</span>
+  xrpl.fee · XRPL fee tiers and congestion · xrpl · chosen by rules
+  /v1/xrpl/fee  <span class="f9aa7b4">free (daily quota)</span>
+  <span class="f2dd4bf">●</span> xrpl_fee: ok
+
+<span class="f9aa7b4">Answer ─────────────────────────────────────────────────────────────────</span>
+  XRPL fee now: economy 11 drops, standard 14 drops, priority 29 drops. Congestion: low. Queue full: no.
+  /v1/xrpl/fee fee.economy_drops: "11"
+  /v1/xrpl/fee fee.standard_drops: "14"
+  /v1/xrpl/fee fee.priority_drops: "29"
+  /v1/xrpl/fee congestion.band: "low"
+  /v1/xrpl/fee queue_full: false
+
+<span class="f9aa7b4">Cost ───────────────────────────────────────────────────────────────────</span>
+  1 request · no charge
+
+<span class="f9aa7b4">  Repeat  pnpm agent --type xrpl.fee</span>
+
+<span class="f9aa7b4">This agent only shows data from the Criptonlabs API. It cannot give</span>
+<span class="f9aa7b4">investment, financial, legal or tax advice.</span></pre>
+        </figure>
+        <p class="term-caption">
+          Real output of the starter, captured from its test suite with recorded API responses and
+          drawn from the terminal’s own characters and colors.
+        </p>
+
+        <section id="what-it-is" aria-labelledby="what-it-is-h">
+          <h2 id="what-it-is-h">What it is, and what it is not</h2>
+
+          <div class="cols">
+            <div class="card">
+              <h3>
+                <span class="state"
+                  ><svg class="mark" data-state="ok" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7" fill="currentColor" /></svg
+                  >It does</span
+                >
+              </h3>
+              <ul>
+                <li>
+                  Answers XRPL and Solana questions with API data, and names the route of every
+                  value
+                </li>
+                <li>Shows the plan and the cost of each route before the first request</li>
+                <li>
+                  Pays per call or with prepaid credits only when you opt in, within your caps
+                </li>
+                <li>Prepares unsigned transactions for you to check in your own wallet</li>
+                <li>Works with any OpenAI-compatible LLM, or with none: rules choose first</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>
+                <span class="state"
+                  ><svg class="mark" data-state="down" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle
+                      cx="8"
+                      cy="8"
+                      r="6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    /></svg
+                  >It does not</span
+                >
+              </h3>
+              <ul>
+                <li>Give investment, financial, legal or tax advice</li>
+                <li>Sign or send any transaction</li>
+                <li>
+                  Pay without a per-call cap and a session budget, retry a signed payment, or buy
+                  credits
+                </li>
+                <li>Take a secret in a question, a flag or an input, or print one</li>
+                <li>Show the model any API data: the model only picks a question type</li>
+              </ul>
+            </div>
+          </div>
+          <p>
+            The hosted API is read-only data about the XRP Ledger and Solana. It never holds your
+            keys or your funds, and its data comes “as is”: check it before any transaction. See the
+            <a href="https://api.criptonlabs.com/terms">Terms of Use</a>.
+          </p>
+        </section>
+
+        <section id="flow" aria-labelledby="flow-h">
+          <h2 id="flow-h">How a question becomes an answer</h2>
+
+          <ol class="flow">
+            <li>
+              <b>1 · Resolve</b
+              ><span
+                >Keyword rules, then the model on a tie, pick a question type and its inputs.</span
+              >
+            </li>
+            <li><b>2 · Plan</b><span>Every route and its cost, shown before any request.</span></li>
+            <li>
+              <b>3 · Run</b><span>One step at a time. Ctrl+C stops after the current step.</span>
+            </li>
+            <li>
+              <b>4 · Answer</b
+              ><span>The values and their routes, then a receipt of what each request cost.</span>
+            </li>
+          </ol>
+          <p>Read the whole path in <a href="how-it-works.html">From question to receipt</a>.</p>
+        </section>
+
+        <section id="pieces" aria-labelledby="pieces-h">
+          <h2 id="pieces-h">The pieces</h2>
+
+          <div class="cols">
+            <a class="card" href="quickstart.html"
+              ><h3>Starter</h3>
+              <p>
+                A command-line agent for both networks: 47 question types, 7 profiles, a terminal
+                view, plain text and JSON.
+              </p>
+              <span class="more">Quickstart →</span></a
+            >
+            <a class="card" href="xrpl.html"
+              ><h3>XRPL kit</h3>
+              <p>
+                <code>@criptonlabs/agent-apis-xrpl</code>: the API client, RLUSD pay per call,
+                unsigned payments, DEX quotes, tools, CLI and MCP server.
+              </p>
+              <span class="more">XRPL kit →</span></a
+            >
+            <a class="card" href="solana.html"
+              ><h3>Solana kit</h3>
+              <p>
+                <code>@criptonlabs/agent-apis-solana</code>: the API client, USDC or EURC pay per
+                call, unsigned transfers, tools, CLI and MCP server.
+              </p>
+              <span class="more">Solana kit →</span></a
+            >
+            <a class="card" href="payments.html"
+              ><h3>Payments</h3>
+              <p>
+                A free daily quota, pay per call with x402, prepaid credits, and the caps that bound
+                them.
+              </p>
+              <span class="more">Payments →</span></a
+            >
+          </div>
+          <p>
+            Both kits build on <code>@criptonlabs/agent-apis-core</code>, the shared HTTP client,
+            errors, x402 flow, spend limits and framework adapters. They are clients: every fact
+            comes from the hosted API at
+            <a href="https://api.criptonlabs.com">api.criptonlabs.com</a>.
+          </p>
+        </section>
+
+        <section id="configure-at-a-glance" aria-labelledby="configure-at-a-glance-h">
+          <h2 id="configure-at-a-glance-h">Configure at a glance</h2>
+
+          <div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label="The settings most people change first"
+          >
+            <table>
+              <caption>
+                The settings most people change first
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">What it does</th>
+                  <th scope="col">Default</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>AGENT_PROFILE</code></th>
+                  <td>Which question types the agent considers, and its default response mode</td>
+                  <td><code>general</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_API_KEY</code>
+                  </th>
+                  <td>
+                    Any OpenAI-compatible endpoint; only used to break ties between question types
+                  </td>
+                  <td>OpenRouter</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--json</code></th>
+                  <td>One JSON document per question, for other programs and agents</td>
+                  <td>off</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>CRIPTON_MAX_PER_CALL</code></th>
+                  <td>The most one paid request may cost; without it nothing is paid</td>
+                  <td>none</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>--max</code></th>
+                  <td>The most a credit top-up may cost; nothing is bought without it</td>
+                  <td>none</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">
+            <p>
+              <strong>Payment is opt-in.</strong> The default is the free tier: no wallet, nothing
+              signed. Seeds and <code>clc_</code> tokens are read only from the environment, never
+              from flags.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="next" href="quickstart.html" rel="next"
+            ><span class="dir">Next</span>Quickstart</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#what-it-is">What it is, and what it is not</a></li>
+            <li><a href="#flow">How a question becomes an answer</a></li>
+            <li><a href="#pieces">The pieces</a></li>
+            <li><a href="#configure-at-a-glance">Configure at a glance</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#dcf3ef" />
+    <title>Examples · Criptonlabs agent docs</title>
+    <meta
+      name="description"
+      content="Example questions for XRPL and Solana, direct question types, JSON output and kit code."
+    />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="assets/tokens.css" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html"
+          ><svg class="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="6" fill="#0b1220"></rect>
+            <path
+              d="M21.7 10.3A8 8 0 1 0 21.7 21.7"
+              fill="none"
+              stroke="#2dd4bf"
+              stroke-width="3"
+              stroke-linecap="round"
+            ></path>
+            <circle cx="16" cy="16" r="2.2" fill="#2dd4bf"></circle></svg
+          ><span>Criptonlabs</span><span class="brand-sub">/ agent docs</span></a
+        >
+        <nav class="tabs-wrap" aria-label="Sections">
+          <ul class="tabs">
+            <li><a class="tab" href="index.html" aria-current="page">Starter</a></li>
+            <li><a class="tab" href="xrpl.html">XRPL kit</a></li>
+            <li><a class="tab" href="solana.html">Solana kit</a></li>
+            <li><a class="tab" href="reference.html">Reference</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <button
+            class="btn-ghost menu-button"
+            type="button"
+            popovertarget="docs-nav"
+            aria-controls="docs-nav"
+          >
+            Pages
+          </button>
+          <a class="btn-ghost" href="https://api.criptonlabs.com/docs">API docs</a>
+          <a class="btn-ghost" href="https://github.com/criptonlabs/agent-apis-sdk"
+            ><span class="gh-label">GitHub</span><span class="sr-only"> (SDK repository)</span
+            ><span aria-hidden="true">↗</span></a
+          >
+        </div>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="docs-nav" id="docs-nav" popover aria-label="Documentation">
+        <h2>Start</h2>
+        <ul>
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+        </ul>
+        <h2>How it works</h2>
+        <ul>
+          <li><a href="how-it-works.html">From question to receipt</a></li>
+          <li><a href="views.html">Terminal, plain and JSON</a></li>
+        </ul>
+        <h2>Configure</h2>
+        <ul>
+          <li><a href="configure.html">Settings, LLMs and MCP</a></li>
+        </ul>
+        <h2>Payments</h2>
+        <ul>
+          <li><a href="payments.html">Quota, x402 and credits</a></li>
+        </ul>
+        <h2>Kits</h2>
+        <ul>
+          <li><a href="xrpl.html">XRPL kit</a></li>
+          <li><a href="solana.html">Solana kit</a></li>
+        </ul>
+        <h2>Reference</h2>
+        <ul>
+          <li><a href="reference.html">Question types, flags, exit codes</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li>
+            <a href="examples.html" aria-current="page">Examples</a>
+            <ul class="sub">
+              <li><a href="#xrpl-questions">XRPL questions</a></li>
+              <li><a href="#solana-questions">Solana questions</a></li>
+              <li><a href="#direct">Run a type directly</a></li>
+              <li><a href="#json">JSON for other programs</a></li>
+              <li><a href="#kit-code">Kit code</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+      <main class="content" id="content" tabindex="-1">
+        <p class="eyebrow">Reference</p>
+        <h1>Examples</h1>
+        <p class="lead">
+          Questions the rules recognize, ways to run a type directly, and short programs that use
+          the kits.
+        </p>
+
+        <section id="xrpl-questions" aria-labelledby="xrpl-questions-h">
+          <h2 id="xrpl-questions-h">XRPL questions</h2>
+
+          <div class="code" data-copy="Copy the XRPL questions">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent "xrpl fee now"
+<span class="prompt">$ </span>pnpm agent "Is the XRP Ledger healthy?"
+<span class="prompt">$ </span>pnpm agent "xrpl health history and uptime"
+<span class="prompt">$ </span>pnpm agent "what is the latest ledger on xrpl"
+<span class="prompt">$ </span>pnpm agent "amm pool reserves of XRP and RLUSD"
+<span class="prompt">$ </span>pnpm agent "account summary of &lt;address&gt;"
+<span class="prompt">$ </span>pnpm agent "trust lines of &lt;address&gt;"
+<span class="prompt">$ </span>pnpm agent "is RLUSD holding its peg"
+<span class="prompt">$ </span>pnpm agent "arbitrage gaps of XRP/RLUSD"
+<span class="prompt">$ </span>pnpm agent "hourly order book trend of XRP/RLUSD"</code></pre>
+          </div>
+          <p>
+            The rules also know Spanish, for example <code>comisión de xrpl ahora</code>. Prepare an
+            unsigned payment and check it in your wallet:
+          </p>
+          <div class="code" data-copy="Copy the prepare payment question">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent "prepare an unsigned payment of 25 XRP from &lt;source&gt; to &lt;destination&gt; with tag 7"</code></pre>
+          </div>
+        </section>
+
+        <section id="solana-questions" aria-labelledby="solana-questions-h">
+          <h2 id="solana-questions-h">Solana questions</h2>
+
+          <div class="code" data-copy="Copy the Solana questions">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent "latest solana slot"
+<span class="prompt">$ </span>pnpm agent "Is Solana healthy?"
+<span class="prompt">$ </span>pnpm agent "token posture of &lt;mint&gt;"
+<span class="prompt">$ </span>pnpm agent "is a transfer of 5 USDC from &lt;source&gt; to &lt;destination&gt; ready"
+<span class="prompt">$ </span>pnpm agent "stablecoin registry check of EURC"
+<span class="prompt">$ </span>pnpm agent "fee readiness of &lt;address&gt;"
+<span class="prompt">$ </span>pnpm agent "solana fee regime now"
+<span class="prompt">$ </span>pnpm agent "stablecoin supply change of USDC"</code></pre>
+          </div>
+        </section>
+
+        <section id="direct" aria-labelledby="direct-h">
+          <h2 id="direct-h">Run a type directly</h2>
+
+          <p>
+            Skip the rules and the model with <code>--type</code>. Every turn prints its own
+            <b>Repeat</b> command in this form.
+          </p>
+          <div class="code" data-copy="Copy the direct type commands">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent --type xrpl.fee
+<span class="prompt">$ </span>pnpm agent --type xrpl.account_summary --input address=&lt;address&gt;
+<span class="prompt">$ </span>pnpm agent --type xrpl.prepare_payment --input source=&lt;source&gt; --input destination=&lt;destination&gt; --input asset=XRP --input amount=25
+<span class="prompt">$ </span>pnpm agent --list</code></pre>
+          </div>
+        </section>
+
+        <section id="json" aria-labelledby="json-h">
+          <h2 id="json-h">JSON for other programs</h2>
+
+          <div class="code" data-copy="Copy the JSON example">
+            <pre
+              tabindex="0"
+              aria-label="Code"
+            ><code><span class="prompt">$ </span>pnpm agent --json "xrpl fee now" &gt; fee.json
+<span class="prompt">$ </span>node -e 'const d = JSON.parse(require("fs").readFileSync("fee.json", "utf8")); console.log(d.conclusion, d.calls)'</code></pre>
+          </div>
+          <p>
+            The exit code tells a script what happened: 0 answered, 1 refused or failed, 2 needs a
+            choice or an input. See <a href="views.html#json">the JSON view</a>.
+          </p>
+        </section>
+
+        <section id="kit-code" aria-labelledby="kit-code-h">
+          <h2 id="kit-code-h">Kit code</h2>
+
+          <div class="code" data-copy="Copy the both networks example">
+            <span class="label">Both networks, free tier</span>
+            <pre
+              tabindex="0"
+              aria-label="Both networks, free tier"
+            ><code>import { createXrplAgentKit } from "@criptonlabs/agent-apis-xrpl";
+import { createSolanaAgentKit } from "@criptonlabs/agent-apis-solana";
+
+const xrpl = createXrplAgentKit();
+const solana = createSolanaAgentKit();
+
+const [fee, health] = await Promise.all([xrpl.data.fee(), solana.data.health()]);
+console.log(fee.data.meta.stale ? "stale" : "fresh", fee.data);
+console.log(health.data);</code></pre>
+          </div>
+          <div class="code" data-copy="Copy the error handling example">
+            <span class="label">Handle an error by its code</span>
+            <pre tabindex="0" aria-label="Handle an error by its code"><code>try {
+  await kit.data.fee();
+} catch (error) {
+  const json = (error as { toJSON?: () =&gt; { code: string } }).toJSON?.();
+  if (json?.code === "payment-disabled") {
+    // The route needs payment and this kit is not set to pay: see details.prepaidOffer.
+  }
+}</code></pre>
+          </div>
+          <p>
+            More in the <a href="xrpl.html">XRPL kit</a> and
+            <a href="solana.html">Solana kit</a> pages, and in the
+            <a href="https://github.com/criptonlabs/agent-apis-starter">starter’s source</a>.
+          </p>
+        </section>
+
+        <nav class="pager" aria-label="Previous and next page">
+          <a class="prev" href="security.html" rel="prev"
+            ><span class="dir">Previous</span>Security</a
+          >
+        </nav>
+      </main>
+      <aside class="toc">
+        <nav aria-labelledby="toc-title">
+          <h2 id="toc-title">On this page</h2>
+          <ul>
+            <li><a href="#xrpl-questions">XRPL questions</a></li>
+            <li><a href="#solana-questions">Solana questions</a></li>
+            <li><a href="#direct">Run a type directly</a></li>
+            <li><a href="#json">JSON for other programs</a></li>
+            <li><a href="#kit-code">Kit code</a></li>
+          </ul>
+        </nav>
+        <p class="licence">
+          <a class="tag" href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/LICENSE"
+            >Apache-2.0</a
+          >
+        </p>
+      </aside>
+    </div>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
+          Criptonlabs and its logo are trademarks: see
+          <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
+            >TRADEMARKS.md</a
+          >. This documentation and the agent only show data from the Criptonlabs API; nothing here
+          is investment, financial, legal or tax advice.
+        </p>
+        <ul>
+          <li><a href="https://github.com/criptonlabs/agent-apis-sdk">SDK on GitHub</a></li>
+          <li><a href="https://github.com/criptonlabs/agent-apis-starter">Starter on GitHub</a></li>
+          <li>
+            <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/SECURITY.md"
+              >Security policy</a
+            >
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
