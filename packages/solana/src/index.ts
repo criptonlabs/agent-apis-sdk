@@ -359,6 +359,14 @@ export function createSolanaAgentKit(config: SolanaKitConfig = {}): SolanaAgentK
 }
 
 export type { CreditsApi, SharedSessionBudget } from "@criptonlabs/agent-apis-core";
+export type {
+  PriceIndex,
+  PriceIndexAsset,
+  PriceIndexBundle,
+  PriceIndexEntry,
+  PriceIndexXrplAsset,
+  PriceIndexXrplRail,
+} from "@criptonlabs/agent-apis-core";
 export { createSharedSessionBudget } from "@criptonlabs/agent-apis-core";
 export type { SolanaDataPort, TransferInstructionBuilder } from "./application/ports.js";
 export type * from "./domain/api-types.js";

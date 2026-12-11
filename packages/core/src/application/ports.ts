@@ -151,9 +151,47 @@ export interface PriceIndexEntry {
   }[];
 }
 
+/** A Solana settlement asset accepted by the API, with its mint. */
+export interface PriceIndexAsset {
+  readonly asset: string;
+  readonly mint: string;
+}
+
+/** An asset of the XRPL rail. */
+export interface PriceIndexXrplAsset {
+  readonly asset: string;
+  readonly issuer: string;
+  readonly currency: string;
+  /** Readable text of a 40-hex code; `null` when not printable ASCII; absent for XRP and 3-character codes. */
+  readonly currencyAscii?: string | null;
+}
+
+/** The XRPL rail, present only while it is active. */
+export interface PriceIndexXrplRail {
+  readonly network: string;
+  readonly assets: readonly PriceIndexXrplAsset[];
+}
+
+/** A prepaid top-up on sale. */
+export interface PriceIndexBundle {
+  readonly id: string;
+  readonly denomination: "EUR" | "USD" | (string & {});
+  /** Decimal string in EUR or USD (its denomination), VAT included. */
+  readonly paid: string;
+  /** Decimal string of consumption units of its denomination, never an amount of money. */
+  readonly creditedUnits: string;
+  readonly topup: { readonly rest: string; readonly mcp: string };
+}
+
 export interface PriceIndex {
   paymentsMode: string | null;
   routes: readonly PriceIndexEntry[];
+  /** Every accepted Solana settlement asset with its mint, in offer order; absent when not sent. */
+  assets?: readonly PriceIndexAsset[];
+  /** The XRPL rail; absent while it is not active. */
+  xrpl?: PriceIndexXrplRail;
+  /** Top-ups on sale, in table order; absent while top-ups are not sold. */
+  bundles?: readonly PriceIndexBundle[];
 }
 
 export interface CreditsApi {

@@ -42,7 +42,7 @@ const prepared = await kit.prepareTransfer({
 
 Example addresses only: replace `source` with your own wallet and `destination` with the real recipient.
 
-Other methods: `kit.data.*` (`latestSlot`, `health`, `healthHistory`, `token`, `transferReadiness`, one per `/v1/solana/*` route), `kit.priceOf(resource)`, `kit.prices()` (the price index), `kit.spent()` and `kit.credits` (prepaid credits, see below).
+Other methods: `kit.data.*` (`latestSlot`, `health`, `healthHistory`, `token`, `transferReadiness`, one per `/v1/solana/*` route), `kit.priceOf(resource)`, `kit.prices()` (the price index: the optional `assets`, `xrpl` and `bundles` are absent when the API does not send them; `bundles` lists the top-ups on sale, where `paid` is the top-up's amount in its denomination and `creditedUnits` is consumption units, never money), `kit.spent()` and `kit.credits` (prepaid credits, see below).
 
 ## Configuration
 

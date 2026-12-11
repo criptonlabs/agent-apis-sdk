@@ -311,6 +311,14 @@ export function createXrplAgentKit(config: XrplKitConfig = {}): XrplAgentKit {
 }
 
 export type { CreditsApi, SharedSessionBudget } from "@criptonlabs/agent-apis-core";
+export type {
+  PriceIndex,
+  PriceIndexAsset,
+  PriceIndexBundle,
+  PriceIndexEntry,
+  PriceIndexXrplAsset,
+  PriceIndexXrplRail,
+} from "@criptonlabs/agent-apis-core";
 export { createSharedSessionBudget } from "@criptonlabs/agent-apis-core";
 export type { XrplDataPort, Depth } from "./application/ports.js";
 export type * from "./domain/api-types.js";
