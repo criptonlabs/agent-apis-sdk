@@ -96,7 +96,7 @@ The kit never switches to the paid tier on its own and never pays without these 
 
 ## Purchase limits
 
-- A top-up needs its own maximum: `maxAmount` in code (`kit.credits.topup({ bundle, maxAmount })`), `--max` in the CLI (`agent-apis-solana topup <bundle> --max <amount>`). A bundle priced above it is refused before anything is signed.
+- A top-up needs its own maximum: `maxAmount` in code (`kit.credits.topup({ bundle, maxAmount })`), `--max` in the CLI (`agent-apis-solana topup <bundle> --max <amount>`). A bundle priced above it is refused before anything is signed. `agent-apis-solana bundles` lists the bundle ids on sale (free, no secret).
 - `maxPerCall` and `sessionBudget` never apply to purchases; they limit per-call payments only.
 - `credits.topupBudget` (`CRIPTON_TOPUP_BUDGET`) caps the total of the process's purchases. A purchase whose answer is lost counts as spent.
 - A credit token is shown once, when it is bought or rotated: store it in `CRIPTON_CREDITS_TOKEN` right away. A Solana wallet recovers its credits with `rotate-token`, which revokes the wallet's earlier tokens.

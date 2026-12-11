@@ -24,6 +24,7 @@ const COMMANDS = [
   "readiness",
   "prepare-payment",
   "quote-dex",
+  "bundles",
   "topup",
   "credits",
   "address-kind",

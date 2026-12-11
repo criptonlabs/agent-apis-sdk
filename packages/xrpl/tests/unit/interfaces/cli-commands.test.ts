@@ -11,7 +11,11 @@ import {
   topupCreated,
   type ResponseFixture,
 } from "../../../../core/tests/support/credit-fixtures.js";
-import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
+import {
+  FakeTransport,
+  type RecordedRequest,
+  type ScriptedResponse,
+} from "../../../../core/tests/support/fake-transport.js";
 import { TX_HASH } from "../../../../core/tests/support/x402-fixtures.js";
 import { Wallet } from "xrpl";
 import { createXrplAgentKit, type XrplAgentKit } from "../../../src/index.js";
@@ -100,17 +104,26 @@ function topupChallengeRlusd(amount: string): ResponseFixture {
   };
 }
 
-function run(argv: string[], env: NodeJS.ProcessEnv = {}, scripted?: ResponseFixture) {
-  const fake = new FakeTransport().respondWith((request) => {
-    if (scripted !== undefined) return scripted;
-    const path = new URL(request.url).pathname;
-    if (path.endsWith("/fee")) return { body: fee };
-    if (path.endsWith("/summary")) return { body: accountSummary };
-    if (path.includes("/token/")) return { body: token };
-    if (path.endsWith("/payment-readiness")) return { body: READY };
-    if (path.endsWith("/slippage")) return { body: slippage };
-    return { status: 404, body: {} };
-  });
+/** The default answer of the XRPL data routes, by path. */
+function routeFor(request: RecordedRequest): ScriptedResponse {
+  const path = new URL(request.url).pathname;
+  if (path.endsWith("/fee")) return { body: fee };
+  if (path.endsWith("/summary")) return { body: accountSummary };
+  if (path.includes("/token/")) return { body: token };
+  if (path.endsWith("/payment-readiness")) return { body: READY };
+  if (path.endsWith("/slippage")) return { body: slippage };
+  return { status: 404, body: {} };
+}
+
+function run(
+  argv: string[],
+  env: NodeJS.ProcessEnv = {},
+  scripted?: ResponseFixture,
+  failing = false,
+) {
+  const fake = new FakeTransport();
+  if (failing) fake.reject(new Error("socket hang up"));
+  else fake.respondWith((request) => scripted ?? routeFor(request));
   const out: string[] = [];
   const err: string[] = [];
   const done = runCli(
@@ -122,7 +135,7 @@ function run(argv: string[], env: NodeJS.ProcessEnv = {}, scripted?: ResponseFix
     { stdout: (t: string) => out.push(t), stderr: (t: string) => err.push(t) },
   );
   const urls = () => fake.requests.map((r) => new URL(r.url));
-  return { done, out, err, urls };
+  return { done, out, err, urls, fake };
 }
 
 /** The kit's credits as an `ApiClient` with `XRPL_DESCRIPTOR`, the transport and that wallet. */
@@ -709,5 +722,179 @@ describe("XRPL CLI submit-payment", () => {
     });
     expect(code).toBe(2);
     expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
+});
+
+/** An invented top-up listing: two bundles with their top-up URLs, and the bundles' expected output. */
+const SAMPLE_BUNDLES = [
+  { id: "usd-sample", denomination: "USD", paid: "7.40", creditedUnits: "8.9" },
+  { id: "eur-sample", denomination: "EUR", paid: "6.45", creditedUnits: "7.7" },
+];
+
+function indexBody(extra: Record<string, unknown>): Record<string, unknown> {
+  return { payments_mode: "x402", routes: [], ...extra };
+}
+
+const SAMPLE_INDEX = indexBody({
+  bundles: SAMPLE_BUNDLES.map((bundle) => ({
+    id: bundle.id,
+    denomination: bundle.denomination,
+    paid: bundle.paid,
+    credited_units: bundle.creditedUnits,
+    topup: {
+      rest: `https://api.criptonlabs.com/v1/pro/credits/${bundle.id}`,
+      mcp: `mcp://criptonlabs/pro/credits_topup/${bundle.id}`,
+    },
+  })),
+});
+
+const SAMPLE_OUTPUT = { onSale: true, bundles: SAMPLE_BUNDLES };
+const FORBIDDEN_HEADERS = ["authorization", "payment-signature", "sign-in-with-x"];
+
+/** Asserts the one request sent was the price index read, without credentials. */
+function expectOnlyIndexRead(requests: readonly RecordedRequest[]): void {
+  expect(requests, "exactly one request").toHaveLength(1);
+  const url = new URL(requests[0]?.url ?? "");
+  expect(requests[0]?.method).toBe("GET");
+  expect(url.pathname).toBe("/v1/pro/requirements");
+  expect(url.search).toBe("");
+  const names = Object.keys(requests[0]?.headers ?? {});
+  for (const forbidden of FORBIDDEN_HEADERS) expect(names).not.toContain(forbidden);
+}
+
+/** The text with every run of whitespace collapsed to one space. */
+function flat(text: string): string {
+  return text.replace(/\s+/g, " ");
+}
+
+describe("XRPL CLI bundles command", () => {
+  it("Bundles listed without a secret", async () => {
+    expectCommand("bundles");
+    const globalFetch = refusingFetch();
+    const r = run(["bundles", "--json"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(0);
+    expect(globalFetch, "no request outside the kit transport").not.toHaveBeenCalled();
+    expect(r.out.join("")).toBe(`${JSON.stringify(SAMPLE_OUTPUT)}\n`);
+    expectOnlyIndexRead(r.fake.requests);
+  });
+
+  it("Bundles with a configured payer and token send no credentials", async () => {
+    expectCommand("bundles");
+    const token = creditToken();
+    const env = {
+      CRIPTON_TIER: "pro",
+      CRIPTON_XRPL_PAYER_SEED: Wallet.generate().seed as string,
+      CRIPTON_CREDITS_TOKEN: token,
+      CRIPTON_MAX_PER_CALL: "0.07",
+      ...SPEND,
+    };
+    const globalFetch = refusingFetch();
+    const r = run(["bundles", "--json"], env, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(0);
+    expect(globalFetch, "no request outside the kit transport").not.toHaveBeenCalled();
+    expect(JSON.parse(r.out.join(""))).toEqual(SAMPLE_OUTPUT);
+    expectOnlyIndexRead(r.fake.requests);
+    expectTokenAbsent([r.out.join(""), r.err.join("")], token);
+  });
+
+  it("No top-ups on sale", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], {}, answer(indexBody({})));
+    expect(await r.done).toBe(0);
+    const result = JSON.parse(r.out.join("")) as { note?: string };
+    expect(result).toMatchObject({ onSale: false, bundles: [] });
+    expect(result.note ?? "").not.toBe("");
+  });
+
+  it("Empty top-up list", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], {}, answer(indexBody({ bundles: [] })));
+    expect(await r.done).toBe(0);
+    const result = JSON.parse(r.out.join("")) as { note?: string };
+    expect(result).toMatchObject({ onSale: false, bundles: [] });
+    expect(result.note ?? "").not.toBe("");
+  });
+
+  it("Price index read fails", async () => {
+    expectCommand("bundles");
+    const unavailable: ResponseFixture = {
+      status: 503,
+      headers: { "content-type": "application/problem+json" },
+      body: {
+        type: "https://api.criptonlabs.com/errors/upstream-unavailable.md",
+        title: "Upstream unavailable",
+        status: 503,
+        detail: "The index is down",
+        instance: "/v1/pro/requirements",
+      },
+    };
+    const r = run(["bundles", "--json"], {}, unavailable);
+    expect(await r.done).toBe(4);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({ code: "upstream-unavailable" });
+  });
+
+  it("Default output is indented JSON", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(0);
+    expect(r.out.join("")).toBe(`${JSON.stringify(SAMPLE_OUTPUT, null, 2)}\n`);
+  });
+
+  it("Bundles help", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--help"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(0);
+    const help = flat(r.out.join(""));
+    expect(help).toContain("agent-apis-xrpl bundles");
+    expect(help).toContain("onSale");
+    expect(help).toContain("no secret");
+    expect(r.fake.requests).toHaveLength(0);
+  });
+
+  // Guards the runner's generic path: a set but malformed variable exits 2 before any request.
+  it("Bundles with a malformed variable exits 2 with no request", async () => {
+    expectCommand("bundles");
+    const r = run(
+      ["bundles", "--json"],
+      { CRIPTON_XRPL_PAYER_SEED: "not-a-seed" },
+      answer(SAMPLE_INDEX),
+    );
+    expect(await r.done).toBe(2);
+    expect(r.fake.requests).toHaveLength(0);
+  });
+
+  // Guards the runner's generic path: a transport failure exits 5.
+  it("Bundles with a transport failure exits 5", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], {}, undefined, true);
+    expect(await r.done).toBe(5);
+  });
+
+  it("Bundles takes no purchase limit", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--max", "3.70", "--json"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(2);
+    expect(r.fake.requests).toHaveLength(0);
+  });
+});
+
+describe("XRPL CLI top-up help and usage name the bundles command", () => {
+  it("Top-up help names the bundles command", async () => {
+    const r = run(["topup", "--help"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(0);
+    expect(flat(r.out.join(""))).toContain("agent-apis-xrpl bundles");
+  });
+
+  it("Usage lists the bundles command", async () => {
+    const r = run(["no-such-command"], {}, answer(SAMPLE_INDEX));
+    expect(await r.done).toBe(2);
+    const lines = r.err
+      .join("")
+      .split("\n")
+      .map((l) => l.trim());
+    const bundles = lines.findIndex((l) => l.startsWith("bundles"));
+    const topup = lines.findIndex((l) => l.startsWith("topup"));
+    expect(bundles, "a bundles line").toBeGreaterThanOrEqual(0);
+    expect(bundles, "before the topup line").toBeLessThan(topup);
   });
 });

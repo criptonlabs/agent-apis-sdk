@@ -106,7 +106,7 @@ Paid calls from one XRPL wallet are paid one at a time in a process: each paymen
 
 ## Purchase limits
 
-- A top-up needs its own maximum: `maxAmount` in code (`kit.credits.topup({ bundle, maxAmount })`), `--max` in the CLI (`agent-apis-xrpl topup <bundle> --max <amount>`). A bundle priced above it is refused before anything is signed.
+- A top-up needs its own maximum: `maxAmount` in code (`kit.credits.topup({ bundle, maxAmount })`), `--max` in the CLI (`agent-apis-xrpl topup <bundle> --max <amount>`). A bundle priced above it is refused before anything is signed. `agent-apis-xrpl bundles` lists the bundle ids on sale (free, no secret).
 - `maxPerCall` and `sessionBudget` never apply to purchases; they limit per-call payments only.
 - `credits.topupBudget`, set in code, caps the total of the process's purchases.
 - `CRIPTON_TOPUP_MAX` and `CRIPTON_TOPUP_BUDGET` are Solana settings (the per-purchase maximum of `solana_credits_topup` and the cap on a process's Solana top-ups); the XRPL kit ignores them (the core still checks that they are set together or not at all). The XRPL purchase limits are `--max` in the CLI, and `maxAmount` with `credits.topupBudget` in code.

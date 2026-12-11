@@ -167,13 +167,14 @@ SOL uses a System transfer. SPL tokens use `TransferChecked` on the mint's token
 | `transaction-expiry --signature --blockhash [--last-valid-block-height]`        | Whether a sent transaction landed, can still land or must be signed again                    |
 | `metrics-fee-regime`                                                            | Load, slot rate and fee regimes (no fee value; see `fee-readiness`)                          |
 | `metrics-stablecoin-supply --mint [--window]`                                   | Net mint or burn of a registry stablecoin                                                    |
+| `bundles`                                                                       | Top-ups on sale (free; no secret)                                                            |
 | `topup <bundle> --max <amount>`                                                 | Buy a prepaid credit bundle                                                                  |
 | `submit-transfer --from --to --mint --amount`                                   | Sign and send a transfer (only with the send limits)                                         |
 | `rotate-token`                                                                  | Issue a new credit token for the wallet                                                      |
 | `credits`                                                                       | Credit status                                                                                |
 | `credits-summary`                                                               | Credit summary with `CRIPTON_CREDITS_TOKEN` or a SIWX proof of the wallet (free; never pays) |
 
-`topup` and `rotate-token` print the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (the mint's base units). An API verdict, regime or reason, such as a preflight `block`, a verify `underpaid` or an expiry `re_sign`, is printed as data with exit code 0.
+`bundles` lists the prepaid top-ups on sale with their ids, from the API's free price index; it needs no secret and never pays. When nothing is on sale it prints `onSale` false with a note and exits 0. `topup` and `rotate-token` print the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (the mint's base units). An API verdict, regime or reason, such as a preflight `block`, a verify `underpaid` or an expiry `re_sign`, is printed as data with exit code 0.
 
 Exit codes:
 

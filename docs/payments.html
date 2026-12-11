@@ -256,27 +256,30 @@ CRIPTON_SESSION_BUDGET=<span>&lt;</span>amount&gt;</code></pre>
             <a href="https://api.criptonlabs.com/credits">credits page</a> or with a kit’s
             <code>topup</code> command, in a terminal outside the agent. From your clone of the
             starter, <code>pnpm exec</code> runs the kit already installed there, so nothing is
-            fetched. The command reads no <code>.env</code>: the payer secret must be in that
-            shell’s environment, never on the command line. Bundles and their amounts come from the
-            API at runtime.
+            fetched. The <code>bundles</code> command lists the bundle ids on sale; it is free and
+            needs no secret. The top-up command reads no <code>.env</code>: the payer secret must be
+            in that shell’s environment, never on the command line. Bundles and their amounts come
+            from the API at runtime.
           </p>
-          <div class="code" data-copy="Copy the top-up commands">
+          <div class="code" data-copy="Copy the commands">
             <pre
               tabindex="0"
               aria-label="Code"
-            ><code><span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 pnpm exec agent-apis-xrpl topup &lt;bundle&gt; --max &lt;amount&gt;
+            ><code><span class="prompt">$ </span>pnpm exec agent-apis-xrpl bundles
+<span class="prompt">$ </span>pnpm exec agent-apis-solana bundles
+<span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 pnpm exec agent-apis-xrpl topup &lt;bundle&gt; --max &lt;amount&gt;
 <span class="prompt">$ </span>CRIPTON_CLI_ALLOW_SPEND=1 pnpm exec agent-apis-solana topup &lt;bundle&gt; --max &lt;amount&gt;</code></pre>
           </div>
           <p>
-            Outside the starter, run the same command with
+            Outside the starter, run the same commands with
             <code>npx -y @criptonlabs/agent-apis-xrpl</code> or
             <code>npx -y @criptonlabs/agent-apis-solana</code> in place of
             <code>pnpm exec agent-apis-xrpl</code> or <code>pnpm exec agent-apis-solana</code>.
           </p>
           <p>
             <code>--max</code> is the most this purchase may cost; a price above it is refused
-            before signing. The command prints the new <code>clc_</code> token once, on stdout. Keep
-            it in a secret store: it is shown only then.
+            before signing. <code>topup</code> prints the new <code>clc_</code> token once, on
+            stdout. Keep it in a secret store: it is shown only then.
           </p>
           <h3>Spend them</h3>
           <div class="code">

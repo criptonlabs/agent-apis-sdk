@@ -28,7 +28,7 @@ const NAMED = {
     "CriptonToolError",
   ],
   "core/eliza": ["toElizaResult", "extractElizaFields"],
-  "core/cli": ["cliSpendAllowed"],
+  "core/cli": ["cliSpendAllowed", "bundlesCommand"],
   "xrpl/index": [
     "createXrplAgentKit",
     "PaymentNotReadyError",

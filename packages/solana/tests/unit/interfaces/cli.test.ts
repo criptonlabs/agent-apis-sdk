@@ -30,6 +30,7 @@ const COMMANDS = [
   "token",
   "readiness",
   "prepare-transfer",
+  "bundles",
   "topup",
   "rotate-token",
   "credits",

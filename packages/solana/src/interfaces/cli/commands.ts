@@ -1,5 +1,6 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
 import {
+  bundlesCommand,
   optionNumber,
   optionText,
   submissionExitCode,
@@ -56,6 +57,7 @@ in its configured asset (CRIPTON_SOLANA_PAY_ASSET: USDC pays the bundles priced
 in USD, EURC the bundles priced in EUR) and prints the new credit token once.
 Bundle ids and prices come from the API's credits offer at run time; none is
 fixed in the kit.
+List the bundle ids on sale with: agent-apis-solana bundles
 
 Purchase limits:
   - --max <amount> is mandatory: the most this purchase may pay, decimal string.
@@ -307,6 +309,7 @@ export function solanaCommands(
         return (await kitFactory(env).data.metricsStablecoinSupply(query)).data;
       },
     },
+    bundlesCommand("agent-apis-solana", kitFactory),
     {
       name: "topup",
       description: "Buy a prepaid credit bundle: topup <bundle> --max <amount>",

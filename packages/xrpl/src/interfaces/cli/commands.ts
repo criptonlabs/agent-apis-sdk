@@ -1,5 +1,6 @@
 import { type CliReveal, CriptonValidationError } from "@criptonlabs/agent-apis-core";
 import {
+  bundlesCommand,
   optionNumber,
   optionText,
   submissionExitCode,
@@ -61,6 +62,8 @@ const TOPUP_HELP = `Usage: agent-apis-xrpl topup <bundle> --max <amount> [--json
 Buys one prepaid credit bundle with the XRPL wallet (RLUSD) and prints the new
 credit token once. Needs CRIPTON_XRPL_PAYER_SEED. Bundle ids and prices come
 from the API's credits offer at run time; none is fixed in the kit.
+List the bundle ids on sale with: agent-apis-xrpl bundles
+RLUSD pays the bundles priced in USD.
 
 Purchase limits:
   - --max <amount> is mandatory: the most this purchase may pay, decimal string.
@@ -462,6 +465,7 @@ export function xrplCommands(
         return (await kitFactory(env).data.metricsBookTrend(query)).data;
       },
     },
+    bundlesCommand("agent-apis-xrpl", kitFactory),
     {
       name: "topup",
       description: "Buy a prepaid credit bundle: topup <bundle> --max <amount>",

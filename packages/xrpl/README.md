@@ -159,12 +159,14 @@ A metric `baseline` answers `warming_up` in `reasons` at first, until the API ha
 | `metrics-network-history [--window]`                                                                                        | Daily fee escalation and XRP burn of the ledger                    |
 | `metrics-amm-flow --a --b [--window]`                                                                                       | Liquidity flows, LP yield and drain band of an AMM pool            |
 | `metrics-book-trend --base --quote [--window --figures <name[,name...]>]`                                                   | Spread and depth of a pair's order book by UTC hour                |
+| `bundles`                                                                                                                   | Top-ups on sale (free; no secret)                                  |
 | `topup <bundle> --max <amount>`                                                                                             | Buy a prepaid credit bundle                                        |
 | `submit-payment --from --to --asset --amount [--destination-tag --source-asset --send-max-tolerance --fee-tier --max-fee]`  | Sign and submit a payment (only with the send limits)              |
 | `credits`                                                                                                                   | Credit status                                                      |
 | `credits-summary`                                                                                                           | Credit summary of `CRIPTON_CREDITS_TOKEN` (free; never pays)       |
 
-`topup` prints the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (drops for XRP). An API verdict, band, regime or reason, such as a preflight `block`, a verify `underpaid` or a `severe` drain band, is printed as data with exit code 0.
+`bundles` lists the prepaid top-ups on sale with their ids, from the API's free price index; it needs no secret and never pays. When nothing is on sale it prints `onSale` false with a note and exits 0. `topup` prints the new credit token once on stdout and a notice on stderr to store it in `CRIPTON_CREDITS_TOKEN`. `<command> --help` prints a command's help without reading the environment; `x402-preflight --help` states the amount units (drops for XRP). An API verdict, band, regime or reason, such as a preflight `block`, a verify `underpaid` or a `severe` drain band, is printed as data with exit code 0.
+
 Exit codes:
 
 | Code | Meaning                                                                          |

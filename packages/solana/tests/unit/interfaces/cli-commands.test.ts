@@ -2,12 +2,16 @@ import { runCli, type CliCommand } from "@criptonlabs/agent-apis-core/cli";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   creditToken,
+  expectTokenAbsent,
   loadFixture,
   siwxInfo,
   type ResponseFixture,
 } from "../../../../core/tests/support/credit-fixtures.js";
 import { FakeClock } from "../../../../core/tests/support/fake-clock.js";
-import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
+import {
+  FakeTransport,
+  type RecordedRequest,
+} from "../../../../core/tests/support/fake-transport.js";
 import { createSolanaAgentKit, type SolanaAgentKit } from "../../../src/index.js";
 import { readSolanaEnv } from "../../../src/infrastructure/config/solana-env.js";
 import { solanaCommands } from "../../../src/interfaces/cli/commands.js";
@@ -529,5 +533,202 @@ describe("Solana CLI submit-transfer", () => {
     });
     expect(code).toBe(2);
     expect(fetchSpy, "no request is sent").not.toHaveBeenCalled();
+  });
+});
+
+/** An invented top-up listing: two bundles with their top-up URLs, and the bundles' expected output. */
+const SAMPLE_BUNDLES = [
+  { id: "usd-sample", denomination: "USD", paid: "7.40", creditedUnits: "8.9" },
+  { id: "eur-sample", denomination: "EUR", paid: "6.45", creditedUnits: "7.7" },
+];
+
+function indexBody(extra: Record<string, unknown>): Record<string, unknown> {
+  return { payments_mode: "x402", routes: [], ...extra };
+}
+
+const SAMPLE_INDEX = indexBody({
+  bundles: SAMPLE_BUNDLES.map((bundle) => ({
+    id: bundle.id,
+    denomination: bundle.denomination,
+    paid: bundle.paid,
+    credited_units: bundle.creditedUnits,
+    topup: {
+      rest: `https://api.criptonlabs.com/v1/pro/credits/${bundle.id}`,
+      mcp: `mcp://criptonlabs/pro/credits_topup/${bundle.id}`,
+    },
+  })),
+});
+
+const SAMPLE_OUTPUT = { onSale: true, bundles: SAMPLE_BUNDLES };
+const FORBIDDEN_HEADERS = ["authorization", "payment-signature", "sign-in-with-x"];
+
+/** Asserts the one request sent was the price index read, without credentials. */
+function expectOnlyIndexRead(requests: readonly RecordedRequest[]): void {
+  expect(requests, "exactly one request").toHaveLength(1);
+  const url = new URL(requests[0]?.url ?? "");
+  expect(requests[0]?.method).toBe("GET");
+  expect(url.pathname).toBe("/v1/pro/requirements");
+  expect(url.search).toBe("");
+  const names = Object.keys(requests[0]?.headers ?? {});
+  for (const forbidden of FORBIDDEN_HEADERS) expect(names).not.toContain(forbidden);
+}
+
+/** The text with every run of whitespace collapsed to one space. */
+function flat(text: string): string {
+  return text.replace(/\s+/g, " ");
+}
+
+describe("Solana CLI bundles command", () => {
+  it("Bundles listed without a secret", async () => {
+    expectCommand("bundles");
+    const globalFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("no network in tests"));
+    const r = run(["bundles", "--json"], { env: {}, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    expect(globalFetch, "no request outside the kit transport").not.toHaveBeenCalled();
+    expect(r.out.join("")).toBe(`${JSON.stringify(SAMPLE_OUTPUT)}\n`);
+    expectOnlyIndexRead(r.fake.requests);
+  });
+
+  it("Bundles with a configured payer and token send no credentials", async () => {
+    expectCommand("bundles");
+    const token = creditToken();
+    const env = {
+      CRIPTON_TIER: "pro",
+      CRIPTON_SOLANA_PAYER_KEY: throwawayKey().base58,
+      CRIPTON_CREDITS_TOKEN: token,
+      CRIPTON_MAX_PER_CALL: "0.07",
+      ...SPEND,
+    };
+    const globalFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("no network in tests"));
+    const r = run(["bundles", "--json"], { env: env, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    expect(globalFetch, "no request outside the kit transport").not.toHaveBeenCalled();
+    expect(JSON.parse(r.out.join(""))).toEqual(SAMPLE_OUTPUT);
+    expectOnlyIndexRead(r.fake.requests);
+    expectTokenAbsent([r.out.join(""), r.err.join("")], token);
+  });
+
+  it("Bundles with SIWX on and a payer key, without a token, send no credentials", async () => {
+    expectCommand("bundles");
+    const env = {
+      CRIPTON_TIER: "pro",
+      CRIPTON_SOLANA_PAYER_KEY: throwawayKey().base58,
+      CRIPTON_SOLANA_SIWX: "on",
+    };
+    const r = run(["bundles", "--json"], { env, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    expect(JSON.parse(r.out.join(""))).toEqual(SAMPLE_OUTPUT);
+    expectOnlyIndexRead(r.fake.requests);
+  });
+
+  it("No top-ups on sale", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], { env: {}, responses: [answer(indexBody({}))] });
+    expect(await r.done).toBe(0);
+    const result = JSON.parse(r.out.join("")) as { note?: string };
+    expect(result).toMatchObject({ onSale: false, bundles: [] });
+    expect(result.note ?? "").not.toBe("");
+  });
+
+  it("Empty top-up list", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], {
+      env: {},
+      responses: [answer(indexBody({ bundles: [] }))],
+    });
+    expect(await r.done).toBe(0);
+    const result = JSON.parse(r.out.join("")) as { note?: string };
+    expect(result).toMatchObject({ onSale: false, bundles: [] });
+    expect(result.note ?? "").not.toBe("");
+  });
+
+  it("Price index read fails", async () => {
+    expectCommand("bundles");
+    const unavailable: ResponseFixture = {
+      status: 503,
+      headers: { "content-type": "application/problem+json" },
+      body: {
+        type: "https://api.criptonlabs.com/errors/upstream-unavailable.md",
+        title: "Upstream unavailable",
+        status: 503,
+        detail: "The index is down",
+        instance: "/v1/pro/requirements",
+      },
+    };
+    const r = run(["bundles", "--json"], { env: {}, responses: [unavailable] });
+    expect(await r.done).toBe(4);
+    expect(JSON.parse(r.out.join(""))).toMatchObject({ code: "upstream-unavailable" });
+  });
+
+  it("Default output is indented JSON", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles"], { env: {}, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    expect(r.out.join("")).toBe(`${JSON.stringify(SAMPLE_OUTPUT, null, 2)}\n`);
+  });
+
+  it("Bundles help", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--help"], { env: {}, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    const help = flat(r.out.join(""));
+    expect(help).toContain("agent-apis-solana bundles");
+    expect(help).toContain("onSale");
+    expect(help).toContain("no secret");
+    expect(r.fake.requests).toHaveLength(0);
+  });
+
+  // Guards the runner's generic path: a set but malformed variable exits 2 before any request.
+  it("Bundles with a malformed variable exits 2 with no request", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--json"], {
+      env: { CRIPTON_SOLANA_PAYER_KEY: "not-a-key" },
+      responses: [answer(SAMPLE_INDEX)],
+    });
+    expect(await r.done).toBe(2);
+    expect(r.fake.requests).toHaveLength(0);
+  });
+
+  // Guards the runner's generic path: a transport failure exits 5.
+  it("Bundles with a transport failure exits 5", async () => {
+    expectCommand("bundles");
+    const fake = new FakeTransport().reject(new Error("socket hang up"));
+    const r = run(["bundles", "--json"], { env: {}, fake });
+    expect(await r.done).toBe(5);
+  });
+
+  it("Bundles takes no purchase limit", async () => {
+    expectCommand("bundles");
+    const r = run(["bundles", "--max", "3.70", "--json"], {
+      env: {},
+      responses: [answer(SAMPLE_INDEX)],
+    });
+    expect(await r.done).toBe(2);
+    expect(r.fake.requests).toHaveLength(0);
+  });
+});
+
+describe("Solana CLI top-up help and usage name the bundles command", () => {
+  it("Top-up help names the bundles command", async () => {
+    const r = run(["topup", "--help"], { env: {}, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(0);
+    expect(flat(r.out.join(""))).toContain("agent-apis-solana bundles");
+  });
+
+  it("Usage lists the bundles command", async () => {
+    const r = run(["no-such-command"], { env: {}, responses: [answer(SAMPLE_INDEX)] });
+    expect(await r.done).toBe(2);
+    const lines = r.err
+      .join("")
+      .split("\n")
+      .map((l) => l.trim());
+    const bundles = lines.findIndex((l) => l.startsWith("bundles"));
+    const topup = lines.findIndex((l) => l.startsWith("topup"));
+    expect(bundles, "a bundles line").toBeGreaterThanOrEqual(0);
+    expect(bundles, "before the topup line").toBeLessThan(topup);
   });
 });
