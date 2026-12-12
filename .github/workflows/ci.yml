@@ -146,5 +146,24 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # One package at a time, so a failure in one does not hide the others, and a re-run
+      # skips a version npm already holds (staged or published) instead of failing on it.
       - name: Stage new versions on npm (maintainer approval required)
-        run: pnpm stage publish -r
+        run: |
+          failed=""
+          for pkg in @criptonlabs/agent-apis-core @criptonlabs/agent-apis-xrpl @criptonlabs/agent-apis-solana; do
+            if out=$(pnpm stage publish -r --filter "$pkg" 2>&1); then
+              echo "$out"
+            elif grep -q 'Cannot stage previously published version' <<<"$out"; then
+              echo "$out"
+              echo "::notice::$pkg: this version is already on npm (staged or published); skipped."
+            else
+              echo "$out"
+              echo "::error::$pkg: staging failed."
+              failed="$failed $pkg"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "Staging failed for:$failed"
+            exit 1
+          fi
