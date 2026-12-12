@@ -171,3 +171,35 @@ await test("publication fields in every manifest", () => {
     }
   }
 });
+
+const text = (path) => readFileSync(new URL(path, root), "utf8");
+
+await test("every package ships the root NOTICE, which keeps the marks and artwork out of the Apache License", () => {
+  const notice = text("NOTICE");
+  for (const pkg of PACKAGES) {
+    assert.equal(text(`packages/${pkg}/NOTICE`), notice, `${pkg} NOTICE equals the root NOTICE`);
+  }
+  for (const phrase of [
+    "Orbi",
+    "logos",
+    ".github/assets/",
+    "docs/assets/",
+    "All rights reserved",
+  ]) {
+    assert.ok(notice.includes(phrase), `NOTICE names ${phrase}`);
+  }
+});
+
+await test("the trademark policy covers Orbi and excludes the logos and artwork from the Apache License", () => {
+  const policy = text("TRADEMARKS.md");
+  for (const phrase of [
+    '"Orbi"',
+    "## Logos and artwork",
+    ".github/assets/",
+    "docs/assets/",
+    "src/ui/orbi.ts",
+    "not licensed under the Apache License",
+  ]) {
+    assert.ok(policy.includes(phrase), `TRADEMARKS.md names ${phrase}`);
+  }
+});

@@ -188,7 +188,11 @@
             <code>Network (10)</code>, then each type as its id and title with an
             <code>Example:</code> question under it. <code>--routes</code> adds a
             <code>Routes:</code> line with the API routes of each type. It needs
-            <code>--list</code>, and neither sends a request.
+            <code>--list</code>, and neither sends a request. A question or chat run reads the API's
+            signed question catalog once at start (3 s timeout; Ctrl+C stops it), checks it against
+            the keys pinned in <code>@criptonlabs/agent-apis-core</code> and caches it in
+            <code>.cache/</code>; it only updates the texts of the types listed here, and the
+            bundled catalog stays the fallback.
           </p>
           <div class="code" data-copy="Copy the listing sample">
             <span class="label">pnpm agent --list --routes</span>
@@ -283,7 +287,8 @@ console.log(health.data);</code></pre>
       <div class="site-footer-inner">
         <p>
           The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
-          Criptonlabs and its logo are trademarks: see
+          Criptonlabs, its logos and the Orbi character are trademarks, not licensed under Apache
+          2.0: see
           <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
             >TRADEMARKS.md</a
           >. This documentation and the agent only show data from the Criptonlabs API; nothing here

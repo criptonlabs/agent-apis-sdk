@@ -206,7 +206,12 @@
             inputs, the API routes it reads and the template of its answer. The starter has 47 of
             them, 32 for XRPL and 15 for Solana (<a href="reference.html#question-types"
               >full list</a
-            >). The agent picks one in up to three layers.
+            >). Their data ships in the starter as <code>src/catalog/questions.json</code>. A
+            question or chat run also reads the API's signed question catalog once at start (3 s
+            timeout; Ctrl+C stops it), checks it against the keys pinned in
+            <code>@criptonlabs/agent-apis-core</code>, caches it in <code>.cache/</code>, and takes
+            only its texts for the types the starter already knows; the bundled file stays the
+            fallback. For each question, the agent picks a type in up to three layers.
           </p>
           <ol>
             <li>
@@ -394,7 +399,8 @@ This agent only shows data from the Criptonlabs API. It cannot give investment, 
       <div class="site-footer-inner">
         <p>
           The Criptonlabs Agent APIs kits and the starter are licensed under the Apache License 2.0.
-          Criptonlabs and its logo are trademarks: see
+          Criptonlabs, its logos and the Orbi character are trademarks, not licensed under Apache
+          2.0: see
           <a href="https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md"
             >TRADEMARKS.md</a
           >. This documentation and the agent only show data from the Criptonlabs API; nothing here

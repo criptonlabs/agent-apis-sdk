@@ -428,7 +428,7 @@ API text in tool errors (`title`, `detail`, `code`, `instance`, `eventId`, payme
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Names and marks are covered by the [trademark policy](https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md).
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Names, logos and the Orbi character are not licensed under Apache 2.0; see the [trademark policy](https://github.com/criptonlabs/agent-apis-sdk/blob/main/TRADEMARKS.md).
 
 ## Disclaimer
 
