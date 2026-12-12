@@ -1,5 +1,12 @@
 # @criptonlabs/agent-apis-core
 
+## 0.7.0
+
+### Minor Changes
+
+- Require Node.js 24 or newer: `engines.node` is now `>=24.0.0` (was `>=22.18.0`) in the core and both kits. CI already runs only Node 24, and Node 22 reaches end of life on 2027-04-30. Installs on Node 22 now get an engines warning, or an error with `engine-strict`.
+- Add the signed question catalog loader at `@criptonlabs/agent-apis-core/catalog`. `loadQuestionCatalog` fetches `GET /docs/questions.json`, verifies its ES256 JWS against the two catalog keys pinned in code (`QUESTION_CATALOG_KEYS`), checks the API's catalog schema, expiry and an anti-rollback floor, and keeps only the question types whose tool the caller knows. It never throws for anything read from the network or the cache: it returns the served catalog, a verified cached copy, or a fallback with one of nine fixed reasons. Options are validated up front. The cache is a port the caller supplies and is re-verified on every read.
+
 ## 0.6.3
 
 ### Patch Changes
