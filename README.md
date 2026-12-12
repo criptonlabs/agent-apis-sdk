@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/assets/banner.png" alt="Criptonlabs Agent APIs SDK" width="100%">
+  <img src=".github/assets/banner.svg" alt="Criptonlabs Agent APIs SDK: typed tools for AI agents on XRPL and Solana" width="100%">
 </p>
 
 <h1 align="center">Criptonlabs Agent APIs SDK</h1>
