@@ -102,6 +102,7 @@
               <li><a href="#question-types">Question types</a></li>
               <li><a href="#flags">Flags</a></li>
               <li><a href="#exit-codes">Exit codes</a></li>
+              <li><a href="#question-catalog">Question catalog</a></li>
               <li><a href="#error-codes">Error codes</a></li>
             </ul>
           </li>
@@ -674,6 +675,25 @@
           <p>
             Submissions end with 0 when confirmed, 3 when failed, expired or rejected, and 5 while
             still pending.
+          </p>
+        </section>
+
+        <section id="question-catalog" aria-labelledby="question-catalog-h">
+          <h2 id="question-catalog-h">Question catalog</h2>
+
+          <p>
+            <code>loadQuestionCatalog</code> from
+            <code>@criptonlabs/agent-apis-core/catalog</code> reads the signed catalog at
+            <code>/docs/questions.json</code>. It needs <code>knownTools</code> and
+            <code>minVersion</code> (your bundled snapshot version), and it never throws for
+            anything read from the network or the cache. The result has a <code>source</code>:
+            <code>served</code>, <code>cache</code> (with <code>refreshFailure</code>) or
+            <code>fallback</code> with one fixed <code>reason</code>: <code>network</code>,
+            <code>status</code>, <code>too-large</code>, <code>envelope</code>,
+            <code>unknown-key</code>, <code>signature</code>, <code>schema</code>,
+            <code>expired</code> or <code>rollback</code>. On a fallback, use your bundled snapshot.
+            An optional cache (<code>read</code>, <code>write</code>) must settle and serves one
+            loader at a time.
           </p>
         </section>
 

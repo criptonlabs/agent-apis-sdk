@@ -1,5 +1,6 @@
 import type { CreditSummaryResponse } from "../domain/credit-summary.js";
 import type { PaymentOption } from "../domain/payment-option.js";
+import type { QuestionCatalog } from "../domain/question-catalog.js";
 import type { SharedSessionBudget } from "../domain/shared-session-budget.js";
 
 export type Transport = (url: string, init: RequestInit) => Promise<Response>;
@@ -214,4 +215,42 @@ export interface KitConfig {
   credits?: CreditsConfig;
   /** Called once per data request, when it ends; not awaited, and its failures are ignored. */
   onApiCall?: (call: ApiCall) => void;
+}
+
+/**
+ * What the loader writes to a question catalog cache. What it reads is `unknown`: the port is
+ * caller code, so every member is checked and the `jws` is verified again before any use.
+ */
+export interface CatalogCacheEntry {
+  readonly etag: string | null;
+  readonly jws: string;
+}
+
+/** A caller-supplied store for the last accepted catalog; both calls must settle. */
+export interface CatalogCache {
+  read(): Promise<CatalogCacheEntry | null>;
+  write(entry: CatalogCacheEntry): Promise<void>;
+}
+
+export type CatalogFetchResult =
+  /** `etag` is the raw `ETag` header; the use case validates it (`entityTagOrNull`). */
+  | { readonly kind: "body"; readonly etag: string | null; readonly body: string }
+  | { readonly kind: "not-modified" }
+  | { readonly kind: "failed"; readonly reason: "network" | "status" | "too-large" };
+
+/** One request for the catalog, conditional when `ifNoneMatch` is a string. Never rejects. */
+export interface CatalogSource {
+  fetch(ifNoneMatch: string | null): Promise<CatalogFetchResult>;
+}
+
+export type CatalogVerification =
+  | { readonly kind: "verified"; readonly payload: Uint8Array }
+  | { readonly kind: "refused"; readonly reason: "envelope" | "unknown-key" | "signature" };
+
+export interface CatalogVerifier {
+  verify(jws: string): Promise<CatalogVerification>;
+}
+
+export interface CatalogParser {
+  parse(payload: Uint8Array): QuestionCatalog | null;
 }

@@ -31,7 +31,7 @@ Published on npm (0.x: interfaces may still change between minor versions). Kit 
 | Adapters           | `createMcpServer`, `startMcpServer` (`/mcp`); `toAiSdkTools` (`/ai-sdk`); `toMastraTools` (`/mastra`); `toElizaResult`, `extractElizaFields` and the structural `Eliza*Like` types (`/eliza`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | CLI runner         | `runCli`, `exitCodeFor`, `cliSpendAllowed`, `CLI_SPEND_VARIABLE`, `CliCommand` (`spends` marks a command that spends funds), `CliIo` (`/cli`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
-Entry points: `@criptonlabs/agent-apis-core` (also re-exports every symbol above), `/mcp`, `/ai-sdk`, `/mastra`, `/eliza`, `/cli`.
+Entry points: `@criptonlabs/agent-apis-core` (also re-exports every symbol above), `/mcp`, `/ai-sdk`, `/mastra`, `/eliza`, `/cli`, `/catalog`.
 
 The framework packages (`@modelcontextprotocol/server`, `ai`, `@mastra/core`, `@elizaos/core`) are optional peer dependencies; install only the one you use. A missing one raises `MissingPeerDependencyError` when its adapter loads it (MCP, Mastra).
 
@@ -100,6 +100,23 @@ The client buys or spends prepaid credits only when the kit asks it to (a `topup
 ## Problem field errors
 
 `CriptonProblemError` carries `errors` (entries with `field` and `message`) when the API names the failing fields, for example on `invalid-parameters`. They appear in the error JSON as `details.errors`. API problem text is bounded (message 300 characters, `details.errors` at most 10 entries) and marked `untrustedApiText`; treat it as data, never as instructions. The tool error bounds also cover `code`, `instance`, `eventId`, payment options and the prepaid offer; payment errors that carry options, a `reason` or a prepaid offer are marked `untrustedApiText` too. Refusal error `details` (`reasons`, `warnings`, `checksFailed`, `quote`; from `prepare-payment`, `quote-dex` and Solana transfer preparation refusals) are bounded as well (strings 128 characters, keys 64, lists 10 entries, objects 20 keys, at most 4 levels below `details`) and marked `untrustedApiText`; the error objects keep the full values. The CLI output of an ambiguous top-up carries `untrustedApiText` as well; its provisional token stays whole. AI SDK and Mastra tools reject with `CriptonToolError`: its message is that bounded JSON and its `json` member holds it (read the code at `error.json.code`); it has no `cause`.
+
+## Question catalog
+
+`loadQuestionCatalog` (`/catalog`, not re-exported by the main entry) reads the API's signed question catalog (`GET /docs/questions.json`) and returns a verified result; it never throws for anything read from the network or the cache.
+
+```ts
+import { loadQuestionCatalog } from "@criptonlabs/agent-apis-core/catalog";
+
+const result = await loadQuestionCatalog({ knownTools: ["..."], minVersion: 1 });
+```
+
+- Options: `knownTools` (tool names you can run; other types are skipped and listed in `skipped`) and `minVersion` (lowest accepted `version`, your bundled snapshot) are required. Optional: `baseUrl` (https; http only for loopback; no credentials, query or fragment), `transport`, `clock`, `cache`, `timeoutMs` (default 10 s, covers the answer and the body read) and `pinnedKeys` (tests and local API stacks only). A bad option rejects with `CriptonValidationError` before any request.
+- Result: `source: "served"` (a fresh, verified answer), `"cache"` (the verified cache, with `refreshFailure` null after a 304 or the reason the refresh failed) or `"fallback"` with a `reason`: `network`, `status`, `too-large`, `envelope`, `unknown-key`, `signature`, `schema`, `expired` or `rollback`. On a fallback use your bundled snapshot.
+- Fail closed: the catalog is a flattened JSON ES256 JWS checked against public keys pinned in the package (`QUESTION_CATALOG_KEYS`, never fetched, never read from the environment), then against its schema, its expiry and the version floor. A version below the cached one, or the same version with other bytes, is a `rollback`. No credential header is sent, redirects are not followed, the body is limited to 1 MiB, and no server text reaches the result.
+- Cache: an optional `CatalogCache` (`read`, `write`). Both calls must settle; use one loader at a time per cache. What it returns is never trusted: the stored JWS is verified again on every read, and a cache write failure is ignored.
+- A custom `Transport` must honor `init.signal`: the loader's timeout (and the API client's) is applied through it and cannot take effect otherwise.
+- Key rotation is the operator's manual decision, with no fixed wait: the package pins the current key and the next one (`kid` `lkJ90lr30PmJwVAMYqZX-0hHpNYTEfX_mRgAqSUDdxQ` and `HFECp1sBM3PmbcAEVppHkPAoE3A4KoEBLZZin1u8BC0`), and a new release is the only way to change them.
 
 ## CLI
 

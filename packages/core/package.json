@@ -1,7 +1,7 @@
 {
   "name": "@criptonlabs/agent-apis-core",
   "version": "0.6.3",
-  "description": "Network-independent core of the Criptonlabs Agent APIs SDK: HTTP client, RFC 9457 problem errors, x402 payment flow and spend limits, and the MCP, AI SDK, Mastra, ElizaOS and CLI adapters shared by the network kits.",
+  "description": "Network-independent core of the Criptonlabs Agent APIs SDK: HTTP client, RFC 9457 problem errors, x402 payment flow and spend limits, the signed question catalog loader, and the MCP, AI SDK, Mastra, ElizaOS and CLI adapters shared by the network kits.",
   "keywords": [
     "ai-agents",
     "ai-sdk",
@@ -61,6 +61,11 @@
       "@criptonlabs/source": "./src/cli.ts",
       "types": "./dist/cli.d.ts",
       "default": "./dist/cli.js"
+    },
+    "./catalog": {
+      "@criptonlabs/source": "./src/catalog.ts",
+      "types": "./dist/catalog.d.ts",
+      "default": "./dist/catalog.js"
     }
   },
   "publishConfig": {
@@ -88,6 +93,10 @@
       "./cli": {
         "types": "./dist/cli.d.ts",
         "default": "./dist/cli.js"
+      },
+      "./catalog": {
+        "types": "./dist/catalog.d.ts",
+        "default": "./dist/catalog.js"
       }
     },
     "access": "public"
@@ -130,6 +139,6 @@
     }
   },
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.0.0"
   }
 }

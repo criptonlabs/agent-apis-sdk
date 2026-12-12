@@ -12,7 +12,7 @@ Thanks for helping. The quick path below covers most changes; the rest of this f
 
 ## Prerequisites
 
-- Node.js 24 (CI uses 24; packages support >= 22.18).
+- Node.js 24 or newer (CI uses 24; packages require >= 24).
 - pnpm 11 (pinned by `packageManager`; use Corepack).
 - gitleaks v8.30.1, installed locally. The pre-commit hook fails closed without it.
 

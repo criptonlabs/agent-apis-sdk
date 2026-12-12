@@ -100,12 +100,12 @@ End users want a network kit (`@criptonlabs/agent-apis-xrpl` or `@criptonlabs/ag
 
 ## Requirements
 
-- Node.js >= 22.18.
+- Node.js >= 24.
 - pnpm 11 for development (pinned by `packageManager`).
 
 ## Quick start
 
-Install a kit (Node.js >= 22.18), then:
+Install a kit (Node.js >= 24), then:
 
 ```bash
 pnpm add @criptonlabs/agent-apis-xrpl @criptonlabs/agent-apis-solana

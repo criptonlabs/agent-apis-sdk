@@ -105,6 +105,7 @@
               <li><a href="#payments">Payments</a></li>
               <li><a href="#untrusted-text">Untrusted text</a></li>
               <li><a href="#network">Network</a></li>
+              <li><a href="#catalog">Question catalog</a></li>
               <li><a href="#report">Report a vulnerability</a></li>
             </ul>
           </li>
@@ -222,6 +223,29 @@
             <li>
               Solana RPC requests go through <code>@solana/kit</code> and follow redirects: use an
               RPC you trust, over <code>https:</code>.
+            </li>
+          </ul>
+        </section>
+
+        <section id="catalog" aria-labelledby="catalog-h">
+          <h2 id="catalog-h">Question catalog</h2>
+
+          <ul>
+            <li>
+              The catalog is an ES256 signed document checked against public keys pinned in the
+              package. Keys are never fetched and never read from the environment; a failure
+              (signature, schema, expiry, rollback) is never an error: it returns the cached catalog
+              when a verified, fresh one exists (with the reason in
+              <code>refreshFailure</code>), else a fixed fallback reason.
+            </li>
+            <li>
+              No credential header is sent, redirects are not followed, the body is limited to 1
+              MiB, and no server text reaches the result. A cache is never trusted: its signed
+              document is verified again on every read.
+            </li>
+            <li>
+              Rotating the pinned keys is the operator’s manual decision, with no fixed wait; it
+              reaches you only in a new release of the package.
             </li>
           </ul>
         </section>

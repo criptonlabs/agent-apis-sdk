@@ -8,7 +8,7 @@ const dist = (pkg, entry) => new URL(`packages/${pkg}/dist/${entry}.js`, root);
 const load = (pkg, entry) => import(pathToFileURL(dist(pkg, entry).pathname).href);
 
 const ENTRIES = {
-  core: ["index", "mcp", "ai-sdk", "mastra", "eliza", "cli"],
+  core: ["index", "mcp", "ai-sdk", "mastra", "eliza", "cli", "catalog"],
   xrpl: ["index", "mcp", "ai-sdk", "mastra", "eliza"],
   solana: ["index", "mcp", "ai-sdk", "mastra", "eliza"],
 };
@@ -29,6 +29,7 @@ const NAMED = {
   ],
   "core/eliza": ["toElizaResult", "extractElizaFields"],
   "core/cli": ["cliSpendAllowed", "bundlesCommand"],
+  "core/catalog": ["loadQuestionCatalog", "QUESTION_CATALOG_KEYS"],
   "xrpl/index": [
     "createXrplAgentKit",
     "PaymentNotReadyError",
@@ -99,7 +100,7 @@ await test("ElizaOS peer range in every manifest", () => {
       { optional: true },
       `${pkg} peer @elizaos/core must be optional`,
     );
-    assert.equal(manifest.engines.node, ">=22.18.0", `${pkg} engines.node`);
+    assert.equal(manifest.engines.node, ">=24.0.0", `${pkg} engines.node`);
   }
 });
 

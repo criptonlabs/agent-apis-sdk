@@ -11,6 +11,7 @@ export default defineConfig({
       mastra: "src/mastra.ts",
       eliza: "src/eliza.ts",
       cli: "src/cli.ts",
+      catalog: "src/catalog.ts",
     },
     format: ["esm"],
     platform: "node",
