@@ -1,5 +1,13 @@
 # @criptonlabs/agent-apis-xrpl
 
+## 0.7.2
+
+### Patch Changes
+
+- The `@x402/*` packages move to 2.35. The Solana kit now refuses payment options that split the amount between several recipients (`extra.splits`): it never picks one, so a payment only ever reaches the option's `payTo`.
+- Updated dependencies
+  - @criptonlabs/agent-apis-core@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes
