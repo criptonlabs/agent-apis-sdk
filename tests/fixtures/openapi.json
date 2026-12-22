@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Criptonlabs Agent APIs",
-    "version": "0.40.1",
+    "version": "0.43.1",
     "description": "Agent-native, read-only XRP Ledger and Solana APIs. Errors are RFC 9457 problem+json.",
     "contact": {
       "name": "Criptonlabs",
@@ -139,6 +139,12 @@
       "status": 409,
       "retry": "Yes. `Retry-After` (also `retry_after_seconds` in the body) gives the seconds to wait; send the same request with the same payment again after that time.",
       "recovery": "Send the same request with the same payment again after the `Retry-After` time, and sign no new payment for it."
+    },
+    "question-types-unavailable": {
+      "type": "https://api.criptonlabs.com/errors/question-types-unavailable.md",
+      "status": 503,
+      "retry": "Yes, later with backoff.",
+      "recovery": "There is nothing to fix in the request. Keep using the question types you already have, such as a cached copy or the one shipped with your SDK, until the list is served again."
     }
   },
   "components": {

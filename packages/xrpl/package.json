@@ -73,8 +73,8 @@
   },
   "dependencies": {
     "@criptonlabs/agent-apis-core": "workspace:^",
-    "@x402/core": "~2.32.0",
-    "@x402/xrpl": "~2.32.0",
+    "@x402/core": "~2.35.0",
+    "@x402/xrpl": "~2.35.0",
     "xrpl": "^4.7.0",
     "zod": "^4.6.7"
   },

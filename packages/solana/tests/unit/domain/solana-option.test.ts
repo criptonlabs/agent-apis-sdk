@@ -119,3 +119,34 @@ describe("Solana option policy", () => {
     expect(selected?.extra?.["feePayer"]).toBe("CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww");
   });
 });
+
+describe("Split payments are refused", () => {
+  const SPLIT = { payTo: FEE_PAYER, amount: "100" };
+
+  function withSplits(splits: unknown, amount = "12100"): PaymentOption {
+    const option = solanaOption(MAINNET, USDC_MAINNET, amount);
+    return { ...option, extra: { ...option.extra, splits } };
+  }
+
+  it("Split option skipped for a dearer one without splits", () => {
+    const plain = solanaOption(MAINNET, USDC_MAINNET, "14520");
+    expect(selectSolanaOption([withSplits([SPLIT]), plain], "mainnet", "USDC")).toBe(plain);
+  });
+
+  it("Only split options offered", () => {
+    const options = [withSplits([SPLIT]), withSplits([SPLIT], "14520")];
+    expect(selectSolanaOption(options, "mainnet", "USDC")).toBeNull();
+  });
+
+  it.each([{ splits: "all" }, { splits: {} }])(
+    "Malformed splits refused: $splits",
+    ({ splits }) => {
+      expect(selectSolanaOption([withSplits(splits)], "mainnet", "USDC")).toBeNull();
+    },
+  );
+
+  it.each([{ splits: [] }, { splits: null }])("Empty splits accepted: $splits", ({ splits }) => {
+    const option = withSplits(splits);
+    expect(selectSolanaOption([option], "mainnet", "USDC")).toBe(option);
+  });
+});

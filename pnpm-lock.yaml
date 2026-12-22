@@ -33,8 +33,8 @@ importers:
   packages/core:
     dependencies:
       '@x402/core':
-        specifier: ~2.32.0
-        version: 2.32.0
+        specifier: ~2.35.0
+        version: 2.35.0
       big.js:
         specifier: ^7.0.1
         version: 7.0.1
@@ -73,11 +73,11 @@ importers:
         specifier: 8.6.0
         version: 8.6.0(typescript@7.0.2)
       '@x402/core':
-        specifier: ~2.32.0
-        version: 2.32.0
+        specifier: ~2.35.0
+        version: 2.35.0
       '@x402/svm':
-        specifier: ~2.32.0
-        version: 2.32.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)
+        specifier: ~2.35.0
+        version: 2.35.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -95,8 +95,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(@solana/addresses@8.6.0(typescript@7.0.2))(@solana/codecs-core@8.6.0(typescript@7.0.2))(@solana/codecs-strings@8.6.0(typescript@7.0.2))(@solana/keys@8.6.0(typescript@7.0.2))(@solana/signers@8.6.0(typescript@7.0.2))(@solana/transactions@8.6.0(typescript@7.0.2))
       '@x402/extensions':
-        specifier: ~2.32.0
-        version: 2.32.0(typescript@7.0.2)
+        specifier: ~2.35.0
+        version: 2.35.0(typescript@7.0.2)
       ai:
         specifier: ^7.1.0
         version: 7.1.0(zod@4.6.7)
@@ -107,11 +107,11 @@ importers:
         specifier: workspace:^
         version: link:../core
       '@x402/core':
-        specifier: ~2.32.0
-        version: 2.32.0
+        specifier: ~2.35.0
+        version: 2.35.0
       '@x402/xrpl':
-        specifier: ~2.32.0
-        version: 2.32.0
+        specifier: ~2.35.0
+        version: 2.35.0
       xrpl:
         specifier: ^4.7.0
         version: 4.7.0
@@ -130,7 +130,7 @@ importers:
         version: 2.4.0
       '@privy-io/node':
         specifier: ^0.42.0
-        version: 0.42.0(@solana/kit@8.6.0(typescript@7.0.2))(@x402/core@2.32.0)(@x402/svm@2.32.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2))(viem@2.58.10(typescript@7.0.2)(zod@4.6.7))
+        version: 0.42.0(@solana/kit@8.6.0(typescript@7.0.2))(@x402/core@2.35.0)(@x402/svm@2.35.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2))(viem@2.58.10(typescript@7.0.2)(zod@4.6.7))
       ai:
         specifier: ^7.1.0
         version: 7.1.0(zod@4.6.7)
@@ -1684,19 +1684,19 @@ packages:
   '@workflow/serde@4.1.0-beta.2':
     resolution: {integrity: sha512-8kkeoQKLDaKXefjV5dbhBj2aErfKp1Mc4pb6tj8144cF+Em5SPbyMbyLCHp+BVrFfFVCBluCtMx+jjvaFVZGww==}
 
-  '@x402/core@2.32.0':
-    resolution: {integrity: sha512-HyS8vbaR3XP79EIATKGMt8eL0Ql46yrfVDrtv1Inmlx4qJl4NU61cJmTh/pSGOCJIeb7ETNhWR/GQ4XsWZcQIA==}
+  '@x402/core@2.35.0':
+    resolution: {integrity: sha512-fvA+vvC+1d5cFoWyq8L0ZFe7iO/jjsqC39u7oLRN2MXDVggoCzi1kOaKaMvjFMXUcxfctnqJb3LgwD4nblttCw==}
 
-  '@x402/extensions@2.32.0':
-    resolution: {integrity: sha512-bvhqNqCjmULkjCpjM1fJvDfoL8tzp1IFcMTXN7QJTwqM22ucNe8B4UefKeQOCpjJ3tuIEbp8k9A0fR0CiYtjrQ==}
+  '@x402/extensions@2.35.0':
+    resolution: {integrity: sha512-ZBVysmkUrKeDUSFmuJtl+zf2uzPCQ5ErQaKRty3BhkHeQMrZKvr9xnNTfLKv0GfoOQP15Q9FinDeYJ4cth/hLA==}
 
-  '@x402/svm@2.32.0':
-    resolution: {integrity: sha512-Nz0l1IcV3FXvrQumFroSC4zJFJLpSeJpce6AzUXfwlWozvZDCkDxKxEy+GWJTwUifkLG5yGM6cao1zrR0Ax/4w==}
+  '@x402/svm@2.35.0':
+    resolution: {integrity: sha512-ubYyuzZWL9ULSNA41tS9P1baomc/pZNEVdOFvjUY4/1Vz1Ne0n9eSZSITozjg/uaNtN4wPCdnRoFuqaVIaWo4g==}
     peerDependencies:
       '@solana/kit': '>=8.0.0'
 
-  '@x402/xrpl@2.32.0':
-    resolution: {integrity: sha512-wM6lJBY3Zedo9bWA/nmwKAQVJcAAUzed/Qt0urqLbbHPkrFmLNOZHFyMkvHjB8T7IzZrhm1y9BMobmdrBEcvOw==}
+  '@x402/xrpl@2.35.0':
+    resolution: {integrity: sha512-wTE0Eq/Ol8d+NlHOzVLpEKRmkAIPNEs0bq+VXEJJPnTbGBYc4kGU1QR9VhSUY6TNV20KcReSHvWmVW+sVALKLQ==}
 
   '@xrplf/isomorphic@1.0.2':
     resolution: {integrity: sha512-ncZUdMXr6VlSXtdoiDi0jTH+gBrgGxwVeEidhoegII3PmyErbQsyj6e+j7acmR4LW/lvBkPkzb9QzRfJH0n3rA==}
@@ -1981,8 +1981,8 @@ packages:
     peerDependencies:
       hono: ^4.11.2
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   human-id@4.2.2:
@@ -2477,8 +2477,8 @@ packages:
   safe-regex@2.1.1:
     resolution: {integrity: sha512-rx+x8AMzKb5Q5lQ95Zoi6ZbJqwCLkqi3XuJXp5P3rT8OEc6sZCJG5AE5dU3lsgRr/F4Bs31jSlVN+j5KrsGu9A==}
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -2840,7 +2840,7 @@ snapshots:
       '@changesets/types': 7.1.0
       import-meta-resolve: 4.2.0
       jsonc-parser: 3.3.1
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/assemble-release-plan@7.1.0':
     dependencies:
@@ -2848,7 +2848,7 @@ snapshots:
       '@changesets/get-dependents-graph': 3.0.1
       '@changesets/should-skip-package': 1.0.1
       '@changesets/types': 7.1.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/changelog-git@1.0.1':
     dependencies:
@@ -2875,7 +2875,7 @@ snapshots:
       import-meta-resolve: 4.2.0
       launch-editor: 2.14.2
       package-manager-detector: 1.9.0
-      semver: 7.8.5
+      semver: 7.8.6
       tinyexec: 1.3.1
 
   '@changesets/config@4.1.0':
@@ -2896,7 +2896,7 @@ snapshots:
   '@changesets/get-dependents-graph@3.0.1':
     dependencies:
       '@changesets/types': 7.1.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/git@4.0.2':
     dependencies:
@@ -2961,10 +2961,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@hono/standard-validator@0.4.0(@standard-schema/spec@1.1.0)(hono@4.13.23)':
+  '@hono/standard-validator@0.4.0(@standard-schema/spec@1.1.0)(hono@4.13.27)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      hono: 4.13.23
+      hono: 4.13.27
 
   '@hpke/chacha20poly1305@1.8.1':
     dependencies:
@@ -3026,8 +3026,8 @@ snapshots:
       dotenv: 17.4.2
       execa: 9.6.1
       fastq: 1.20.3
-      hono: 4.13.23
-      hono-openapi: 1.5.0(hono@4.13.23)(zod@4.6.7)
+      hono: 4.13.27
+      hono-openapi: 1.5.0(hono@4.13.27)(zod@4.6.7)
       ignore: 7.0.14
       jpeg-js: 0.4.4
       json-schema: 0.4.0
@@ -3235,7 +3235,7 @@ snapshots:
 
   '@posthog/types@1.424.0': {}
 
-  '@privy-io/node@0.42.0(@solana/kit@8.6.0(typescript@7.0.2))(@x402/core@2.32.0)(@x402/svm@2.32.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2))(viem@2.58.10(typescript@7.0.2)(zod@4.6.7))':
+  '@privy-io/node@0.42.0(@solana/kit@8.6.0(typescript@7.0.2))(@x402/core@2.35.0)(@x402/svm@2.35.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2))(viem@2.58.10(typescript@7.0.2)(zod@4.6.7))':
     dependencies:
       '@hpke/chacha20poly1305': 1.8.1
       '@hpke/core': 1.10.1
@@ -3248,8 +3248,8 @@ snapshots:
       svix: 1.99.1
     optionalDependencies:
       '@solana/kit': 8.6.0(typescript@7.0.2)
-      '@x402/core': 2.32.0
-      '@x402/svm': 2.32.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)
+      '@x402/core': 2.35.0
+      '@x402/svm': 2.35.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)
       viem: 2.58.10(typescript@7.0.2)(zod@4.6.7)
 
   '@scure/base@1.2.6': {}
@@ -4141,16 +4141,16 @@ snapshots:
 
   '@workflow/serde@4.1.0-beta.2': {}
 
-  '@x402/core@2.32.0':
+  '@x402/core@2.35.0':
     dependencies:
       zod: 4.6.7
 
-  '@x402/extensions@2.32.0(typescript@7.0.2)':
+  '@x402/extensions@2.35.0(typescript@7.0.2)':
     dependencies:
       '@noble/curves': 1.9.7
       '@scure/base': 1.2.6
       '@signinwithethereum/siwe': 4.2.1(viem@2.58.10(typescript@7.0.2)(zod@4.6.7))
-      '@x402/core': 2.32.0
+      '@x402/core': 2.35.0
       ajv: 8.20.0
       jose: 5.10.0
       tweetnacl: 1.0.3
@@ -4163,7 +4163,7 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@x402/svm@2.32.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)':
+  '@x402/svm@2.35.0(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))(typescript@7.0.2)':
     dependencies:
       '@noble/hashes': 1.8.0
       '@solana-program/compute-budget': 0.18.1(@solana/kit@8.6.0(typescript@7.0.2))
@@ -4171,16 +4171,16 @@ snapshots:
       '@solana-program/token-2022': 0.16.1(@solana/kit@8.6.0(typescript@7.0.2))(@solana/sysvars@8.6.0(typescript@7.0.2))
       '@solana/kit': 8.6.0(typescript@7.0.2)
       '@solana/program-client-core': 8.6.0(typescript@7.0.2)
-      '@x402/core': 2.32.0
+      '@x402/core': 2.35.0
     transitivePeerDependencies:
       - '@solana/sysvars'
       - '@solana/zk-sdk'
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@x402/xrpl@2.32.0':
+  '@x402/xrpl@2.35.0':
     dependencies:
-      '@x402/core': 2.32.0
+      '@x402/core': 2.35.0
       xrpl: 4.7.0
     transitivePeerDependencies:
       - bufferutil
@@ -4427,14 +4427,14 @@ snapshots:
       '@sec-ant/readable-stream': 0.4.1
       is-stream: 4.0.1
 
-  hono-openapi@1.5.0(hono@4.13.23)(zod@4.6.7):
+  hono-openapi@1.5.0(hono@4.13.27)(zod@4.6.7):
     dependencies:
-      '@hono/standard-validator': 0.4.0(@standard-schema/spec@1.1.0)(hono@4.13.23)
+      '@hono/standard-validator': 0.4.0(@standard-schema/spec@1.1.0)(hono@4.13.27)
       '@standard-community/standard-json': 0.3.7(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7)
       '@standard-community/standard-openapi': 0.2.11(@standard-community/standard-json@0.3.7(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       '@types/json-schema': 7.0.15
-      hono: 4.13.23
+      hono: 4.13.27
       openapi-types: 12.1.3
     transitivePeerDependencies:
       - '@valibot/to-json-schema'
@@ -4447,7 +4447,7 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  hono@4.13.23: {}
+  hono@4.13.27: {}
 
   human-id@4.2.2: {}
 
@@ -5080,7 +5080,7 @@ snapshots:
     dependencies:
       regexp-tree: 0.1.27
 
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   shebang-command@2.0.0:
     dependencies:
