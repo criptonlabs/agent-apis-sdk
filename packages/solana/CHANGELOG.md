@@ -1,5 +1,14 @@
 # @criptonlabs/agent-apis-solana
 
+## 0.7.3
+
+### Patch Changes
+
+- CLI: a numeric option is decimal digits only. An empty `--destination-tag ""` was read as tag 0, `0x10` as 16 and `1e3` as 1000; they are now refused with `invalid-input` before any request.
+- Every tool refuses an input with an unknown field and names it. Before, the field was dropped without a word: `xrpl_prepare_payment` and `xrpl_submit_payment` called with `destination_tag` instead of `destinationTag` made a payment with no destination tag. A caller that sends extra fields now gets an input validation error.
+- Updated dependencies
+  - @criptonlabs/agent-apis-core@0.7.3
+
 ## 0.7.2
 
 ### Patch Changes

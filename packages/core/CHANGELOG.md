@@ -1,5 +1,11 @@
 # @criptonlabs/agent-apis-core
 
+## 0.7.3
+
+### Patch Changes
+
+- CLI: a numeric option is decimal digits only. An empty `--destination-tag ""` was read as tag 0, `0x10` as 16 and `1e3` as 1000; they are now refused with `invalid-input` before any request.
+
 ## 0.7.2
 
 ### Patch Changes
