@@ -258,6 +258,21 @@ describe("XRPL CLI commands map flags to requests", () => {
     expect(result.fee.tier).toBe("priority");
   });
 
+  it.each(["", " ", "0x10", "1e3", "7.0", "-1", "+7", " 7"])(
+    "prepare-payment refuses --destination-tag %j and sends nothing",
+    async (tag) => {
+      const parties = ["--from", SOURCE, "--to", DESTINATION];
+      const payment = ["--asset", "XRP", "--amount", "10", `--destination-tag=${tag}`];
+      const r = run(["prepare-payment", ...parties, ...payment, "--json"]);
+      expect(await r.done).toBe(2);
+      expect(JSON.parse(r.out.join(""))).toMatchObject({
+        code: "invalid-input",
+        details: { field: "destinationTag" },
+      });
+      expect(r.urls()).toHaveLength(0);
+    },
+  );
+
   it("prepare-payment without --amount exits 2", async () => {
     const r = run(["prepare-payment", "--from", SOURCE, "--to", DESTINATION, "--asset", "XRP"]);
     expect(await r.done).toBe(2);

@@ -312,6 +312,16 @@ describe("Solana CLI commands map flags to requests", () => {
     expect(url?.searchParams.get("signatures"), "the request carries signatures").toBe("2");
   });
 
+  it.each([
+    { option: "transaction-count", field: "transactionCount" },
+    { option: "signatures", field: "signatures" },
+  ])("Empty Solana count refused: --$option", async ({ option, field }) => {
+    const r = run(["fee-readiness", FEE_ADDRESS, `--${option}=`, "--json"]);
+    expect(await r.done).toBe(2);
+    expect(r.json()).toMatchObject({ code: "invalid-input", details: { field } });
+    expect(r.urls()).toHaveLength(0);
+  });
+
   it("Preflight command with SOL as the asset", async () => {
     expectCommand("x402-preflight");
     const r = run([

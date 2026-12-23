@@ -68,16 +68,16 @@ function define<S extends z.ZodType>(
   };
 }
 
-const empty = z.object({});
+const empty = z.strictObject({});
 
-const transfer = z.object({
+const transfer = z.strictObject({
   source: address("Sending wallet"),
   destination: address("Receiving wallet"),
   mint: transferMint,
   amount: amount("Amount to send in the asset's units"),
 });
 
-const purchase = z.object({
+const purchase = z.strictObject({
   bundle: z
     .string()
     .describe(
@@ -213,7 +213,7 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_health_history",
       "Solana network health history over a time window: time buckets with samples, uptime percent and average latency. Read-only.",
-      z.object({
+      z.strictObject({
         window: z
           .enum(["1h", "24h", "7d"])
           .optional()
@@ -224,7 +224,7 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_token",
       "SPL token mint data: token program, decimals, supply in display units and supply_atomic in base units, mint and freeze authorities, extensions, transfer fee and the API's risk verdict (safe, warn or danger, the highest level matched; a heuristic, not a guarantee) with every matched reason code. Read-only.",
-      z.object({ mint: address("Token mint (SOL is not a mint)") }),
+      z.strictObject({ mint: address("Token mint (SOL is not a mint)") }),
       async (i) => unwrap(await data.token(i.mint)),
     ),
     define(
@@ -242,19 +242,19 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_address_kind",
       "Kind of a Solana address, to decide whether a payment should go to it: a wallet, or a token account or program. Carried by kind, payment_hints and token_owner, as the API sends them. Read-only.",
-      z.object({ address: address("Address to classify") }),
+      z.strictObject({ address: address("Address to classify") }),
       async (i) => unwrap(await data.addressKind(i.address)),
     ),
     define(
       "solana_stablecoin",
       "Whether a Solana mint is the canonical stablecoin it claims to be. Carried by canonical, posture_matches_registry and posture_differences, as the API sends them. Read-only.",
-      z.object({ mint: address("Mint to check (SOL is not a mint)") }),
+      z.strictObject({ mint: address("Mint to check (SOL is not a mint)") }),
       async (i) => unwrap(await data.stablecoin(i.mint)),
     ),
     define(
       "solana_payment_verify",
       `After a Solana payment settles: was the expected amount delivered to the recipient? Carried by verdict, delivered, excess and failure_code, as the API sends them; every verdict is a result, never an error. ${RUNS_ON_REQUEST} Read-only.`,
-      z.object({
+      z.strictObject({
         signature: z
           .string()
           .describe(
@@ -284,7 +284,7 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_fee_readiness",
       "Whether a fee payer can pay the base fees of a number of transactions now. Carried by verdict, reasons and required_fee_sol; the verdict is the API's, passed through unchanged. Read-only.",
-      z.object({
+      z.strictObject({
         address: address("Fee-payer account"),
         transactionCount: count(1, 1000, "Number of transactions to pay for"),
         signatures: count(1, 10, "Signatures per transaction"),
@@ -297,13 +297,13 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_token_hygiene",
       "Token account hygiene of a Solana wallet, to weigh its risk (delegated or frozen token accounts) and the rent it can reclaim. Carried by verdict, reasons, the account counts (such as delegated_accounts and frozen_accounts) and reclaimable_rent_sol; the verdict is the API's, passed through unchanged. Read-only.",
-      z.object({ address: address("Owner wallet whose token accounts are scanned") }),
+      z.strictObject({ address: address("Owner wallet whose token accounts are scanned") }),
       async (i) => unwrap(await data.tokenHygiene(i.address)),
     ),
     define(
       "solana_x402_preflight",
       `x402 preflight, after a 402 from any x402 server and before signing: can this payer settle this payment requirement? Carried by verdict, blockers (such as pay_to_ata_missing), warnings and readiness, as the API sends them; a block verdict is a result, never an error, and a warn carrying payer_readiness_unknown is not a cleared payment. ${RUNS_ON_REQUEST} Read-only.`,
-      z.object({
+      z.strictObject({
         asset: z
           .string()
           .describe(
@@ -322,7 +322,7 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_transaction_expiry",
       `After sending a Solana transaction: did it land, can it still land (wait), or has its blockhash expired, so the API reports the earlier transaction can no longer land (re_sign)? Carried by verdict and blockhash_valid, as the API sends them; every verdict is a result, never an error. A pending solana_submit_transfer outcome is checked with its signature, blockhash and lastValidBlockHeight. Not for what a payment delivered: solana_payment_verify gives it. ${RUNS_ON_REQUEST} Read-only.`,
-      z.object({
+      z.strictObject({
         signature: z
           .string()
           .describe("Signature of the sent transaction: base58, 64 bytes once decoded."),
@@ -350,7 +350,7 @@ function readTools(kit: SolanaAgentKit): ToolDefinition<unknown, unknown>[] {
     define(
       "solana_metrics_stablecoin_supply",
       "Whether a registry stablecoin on Solana is being net minted or net burned over a window, as an input to stablecoin exposure. Carried by net_change (signed), window_range and reasons (warming_up, gap, ui_amount_scaled), as the API sends them; every reason is a result, never an error. Which mints the registry holds is the API's call. Not for the current supply or authorities (solana_token) or the canonical check (solana_stablecoin). Read-only.",
-      z.object({
+      z.strictObject({
         mint: address("Mint of a registry stablecoin (SOL is not a mint)"),
         window: z
           .enum(METRIC_WINDOWS)

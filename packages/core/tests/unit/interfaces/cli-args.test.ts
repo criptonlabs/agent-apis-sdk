@@ -44,6 +44,21 @@ describe("CLI argument helpers", () => {
     expect(read(args, "missing"), "an absent option is undefined").toBeUndefined();
   });
 
+  it.each(["", " ", " 7", "7 ", "0x10", "1e3", "7.0", "-1", "+7", "7,000", "Infinity", "\u0667"])(
+    "Other number notations refused: optionNumber gives NaN for %j",
+    (text) => {
+      expect(optionNumber()(argsOf({ tag: text }), "tag"), "not a number").toBeNaN();
+    },
+  );
+
+  it.each([
+    ["0", 0],
+    ["007", 7],
+    ["12345", 12345],
+  ])("Digits accepted: optionNumber reads %j", (text, number) => {
+    expect(optionNumber()(argsOf({ tag: text }), "tag"), "the digits as a number").toBe(number);
+  });
+
   it("withoutUndefined drops only undefined members", () => {
     const clean = withoutUndefined();
     const input = { a: undefined, b: null, c: 0, d: "", e: false, f: "kept" };

@@ -79,7 +79,7 @@ function define<S extends z.ZodType>(
 }
 
 /** The inputs of `xrpl_prepare_payment`, which `xrpl_submit_payment` takes unchanged. */
-const paymentInput = z.object({
+const paymentInput = z.strictObject({
   source: address("Sending account"),
   destination: address("Receiving account"),
   asset: asset("Asset the destination receives"),
@@ -145,7 +145,7 @@ function submitTool(kit: XrplAgentKit): ToolDefinition<unknown, unknown>[] {
   ];
 }
 
-const empty = z.object({});
+const empty = z.strictObject({});
 const RUNS_ON_REQUEST = "Runs only when called: the kit never calls it on its own.";
 
 const windowOf = <const W extends readonly [string, ...string[]]>(windows: W, what: string) =>
@@ -172,7 +172,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_health_history",
       "XRP Ledger network health history over a time window: time buckets with per-node samples, uptime percent and average latency, and each node's uptime and median latency over the window. Read-only.",
-      z.object({
+      z.strictObject({
         window: z
           .enum(["1h", "24h", "7d"])
           .optional()
@@ -189,7 +189,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_orderbook",
       "Funded order book of a market on the XRPL decentralized exchange (bids and asks with real, funded liquidity). Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset"),
         quote: asset("Quote asset"),
         depth,
@@ -200,7 +200,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_slippage",
       "Estimated slippage of buying or selling an amount of the base asset on the order book and the AMM pool, and the venue with the lower estimated cost. Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset, bought (side buy) or sold (side sell)"),
         quote: asset("Quote asset, paid (side buy) or received (side sell)"),
         amount: amount("Amount of the base asset to buy or sell"),
@@ -220,19 +220,19 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_amm",
       "AMM pool of an asset pair: the two reserves and the trading fee. Read-only.",
-      z.object({ a: asset("First asset"), b: asset("Second asset") }),
+      z.strictObject({ a: asset("First asset"), b: asset("Second asset") }),
       async (i) => unwrap(await data.amm(i.a, i.b)),
     ),
     define(
       "xrpl_account_summary",
       "Summary of an XRPL account: XRP balance, sequence, owner count, transfer fee percent and trust lines. Read-only.",
-      z.object({ address: address("Account") }),
+      z.strictObject({ address: address("Account") }),
       async (i) => unwrap(await data.accountSummary(i.address)),
     ),
     define(
       "xrpl_account_lines",
       "Trust lines of an XRPL account, paginated with a marker. Read-only.",
-      z.object({
+      z.strictObject({
         address: address("Account"),
         limit: ranged(LINES_LIMIT, "lines"),
         peer: z.string().optional().describe("Only the lines with this counterparty address."),
@@ -246,7 +246,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_account_transactions",
       "Recent transactions of an XRPL account, paginated with a marker. Read-only.",
-      z.object({
+      z.strictObject({
         address: address("Account"),
         limit: ranged(TX_LIMIT, "transactions"),
         marker: z.string().optional().describe("Opaque page marker from a previous response."),
@@ -259,13 +259,13 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_token",
       "Issued token data: issuer, currency, transfer fee, freeze and authorization flags, domain and outstanding obligations. Read-only.",
-      z.object({ asset: asset("Token") }),
+      z.strictObject({ asset: asset("Token") }),
       async (i) => unwrap(await data.token(i.asset)),
     ),
     define(
       "xrpl_payment_readiness",
       "Checks whether a payment between two accounts can succeed (trust line, reserve, destination rules) and returns a verdict with reasons. Read-only.",
-      z.object({
+      z.strictObject({
         source: address("Sending account"),
         destination: address("Receiving account"),
         asset: z.string().optional().describe(`Asset to send: ${ASSET_OR_MPT}.`),
@@ -283,7 +283,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_paths",
       "Multi-hop payment paths for a cross-currency payment: alternatives with the source amount needed. Can take up to about 25 seconds. Read-only.",
-      z.object({
+      z.strictObject({
         source: address("Sending account"),
         destination: address("Receiving account"),
         asset: asset("Asset the destination receives"),
@@ -309,7 +309,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_dex_quote",
       "Quote for buying an amount of the base asset on the XRPL DEX: filled amount, average price, slippage and the venue with the lower estimated cost. Refuses when slippage exceeds the limit. Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset"),
         quote: asset("Quote asset"),
         amount: amount("Amount of the base asset to buy"),
@@ -321,19 +321,19 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_address_kind",
       "Kind of an XRPL address, to decide whether to pay or list it: does it exist, is it a pseudo-account that rejects payments, does it need a destination tag or preauthorization. Carried by kind, payment_hints, flags and blackholed, as the API sends them. Read-only.",
-      z.object({ address: address("Address to classify") }),
+      z.strictObject({ address: address("Address to classify") }),
       async (i) => unwrap(await data.addressKind(i.address)),
     ),
     define(
       "xrpl_stablecoin",
       "Whether an issued token is the stablecoin it claims to be, to decide whether to accept or hold it. Carried by canonical, impersonation_risk, canonical_issuer, posture_matches_registry and posture_differences, as the API sends them. Read-only.",
-      z.object({ asset: asset("Issued token to check (XRP is not an issued asset)") }),
+      z.strictObject({ asset: asset("Issued token to check (XRP is not an issued asset)") }),
       async (i) => unwrap(await data.stablecoin(i.asset)),
     ),
     define(
       "xrpl_mpt",
       "Multi-Purpose Token (MPT) issuance, to decide whether to hold or send it. Carried by transferable, flags, immutable_flags, headroom and transfer_fee_pct, as the API sends them. Read-only.",
-      z.object({
+      z.strictObject({
         mptIssuanceId: z
           .string()
           .describe(
@@ -345,7 +345,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_payment_verify",
       `After a payment settles: did the expected amount reach the expected account, and is the answer definitive? Carried by verdict, delivered, excess, failure_code and valuation, as the API sends them; every verdict is a result, never an error. ${RUNS_ON_REQUEST} Read-only.`,
-      z.object({
+      z.strictObject({
         hash: z.string().describe("Transaction hash of the payment to verify: 64 hex characters."),
         destination: address("Account the payment had to reach"),
         asset: z.string().describe(`Asset the payment had to deliver: ${ASSET_OR_MPT}.`),
@@ -373,7 +373,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_x402_preflight",
       `After a 402 from any x402 server and before signing: can this payer settle this payment requirement? Carried by verdict, blockers, warnings and readiness, as the API sends them; a block verdict is a result, never an error, and a warn carrying payer_readiness_unknown is not a cleared payment. ${RUNS_ON_REQUEST} Read-only.`,
-      z.object({
+      z.strictObject({
         asset: z
           .string()
           .describe(
@@ -400,7 +400,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_domain_eligibility",
       "Eligibility of an account in a permissioned domain, to decide whether to trade in it or send to it. Carried by dex_verdict, credential_verdict, matched_credential and credentials, as the API sends them. Read-only.",
-      z.object({
+      z.strictObject({
         domainId: z.string().describe("PermissionedDomain id: 64 hex characters."),
         account: address("Account to check, the subject of the credentials the domain accepts"),
       }),
@@ -409,7 +409,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_account_offers",
       "Open DEX offers of an XRPL account, to decide which to cancel or replace: which can still execute. Carried by each offer's funded_ratio, expired and the totals, as the API sends them; paginated with a marker. Read-only.",
-      z.object({
+      z.strictObject({
         address: address("Account whose open offers are read"),
         limit: ranged(OFFERS_LIMIT, "offers"),
         marker: z.string().optional().describe("Opaque page marker from a previous response."),
@@ -422,13 +422,13 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_account_commitments",
       "Open obligations of an XRPL account, to decide whether it can be deleted or to weigh what it still owes. Carried by deletion_blockers, owner_reserve_xrp, escrows, payment_channels and checks, as the API sends them. Read-only.",
-      z.object({ address: address("Account") }),
+      z.strictObject({ address: address("Account") }),
       async (i) => unwrap(await data.accountCommitments(i.address)),
     ),
     define(
       "xrpl_metrics_pressure",
       "Buy or sell pressure of a pair's funded order book, to time a trade. Carried by score, band, bands and spread_bps; the score and band are the API's, passed through unchanged. Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset of the pair"),
         quote: asset("Quote asset of the pair, different from base"),
       }),
@@ -437,7 +437,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_metrics_peg",
       "How far a registry stablecoin trades from its peg on the XRPL DEX, to decide whether to settle in it. Carried by status, deviation_bps, routes and depth_at_peg_50; the status is the API's, passed through unchanged. Read-only.",
-      z.object({
+      z.strictObject({
         asset: asset("Stablecoin of the API's registry whose peg is measured"),
         against: asset(
           "USD stablecoin of the API's registry the asset is priced in; omit it for the API's peg default",
@@ -454,7 +454,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_metrics_arbitrage",
       "Whether a pair's AMM pool and its order book are apart after fees: is there an executable gap? Carried by amm_to_clob, clob_to_amm and, when requested, triangles, as the API sends them. Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset of the pair"),
         quote: asset("Quote asset of the pair, different from base"),
         includeTriangles: z
@@ -469,7 +469,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_metrics_liquidity_stress",
       "How stressed a registry stablecoin's liquidity is against its peg default, to size exposure to it. Carried by score, band and components; the score and band are the API's, passed through unchanged. Read-only.",
-      z.object({
+      z.strictObject({
         asset: asset("Stablecoin of the API's registry whose liquidity stress is measured"),
       }),
       async (i) => unwrap(await data.metricsLiquidityStress(i)),
@@ -477,19 +477,19 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_metrics_network",
       "Whether the XRP Ledger is under unusual fee pressure now, to decide whether to wait or accept fee escalation before a fee-sensitive submission, and how much XRP the ledger is destroying. Carried by fee.escalated, fee.open_ledger_fee_multiplier, fee.queue_fill_ratio, fee.ledger_fill_ratio, fee_regime, burn.burned_xrp and burn.burned_xrp_per_hour (burn.close_time_error_ratio is their precision), baseline and reasons; the regime and reasons are the API's, passed through unchanged. It gives no fee to set on a transaction: xrpl_fee does. Read-only.",
-      z.object({ window: windowOf(METRIC_WINDOWS, "the figures cover") }),
+      z.strictObject({ window: windowOf(METRIC_WINDOWS, "the figures cover") }),
       async (i) => unwrap(await data.metricsNetwork(strip(i))),
     ),
     define(
       "xrpl_metrics_network_history",
       "On which days XRP Ledger fees escalated and how much XRP was burned per day, for cost planning and timing. Carried by day_columns, which name the cells of each row, and days (burned_xrp, escalated_slot_ratio, coverage points and per-day reasons), as the API sends them. Not for live signals: xrpl_metrics_network gives them. Read-only.",
-      z.object({ window: windowOf(NETWORK_HISTORY_WINDOWS, "the daily rows cover") }),
+      z.strictObject({ window: windowOf(NETWORK_HISTORY_WINDOWS, "the daily rows cover") }),
       async (i) => unwrap(await data.metricsNetworkHistory(strip(i))),
     ),
     define(
       "xrpl_metrics_amm_flow",
       "Liquidity flows and LP yield of an AMM pool over a window, to decide whether to provide, keep or withdraw liquidity, and whether the pool is being drained. Carried by flows (liquidity against trades), yield.lp_vs_hold_pct, yield.impermanent_loss_pct, yield.lp_token_growth_pct, drain.band, reserves, lp_supply and trading_fee_pct; the band is the API's, passed through unchanged, and every band is a result, never an error. Not for the current reserves or price (xrpl_amm) or the cost of a trade (xrpl_slippage). Read-only.",
-      z.object({
+      z.strictObject({
         a: asset("First asset of the pool"),
         b: asset("Second asset of the pool"),
         window: windowOf(METRIC_WINDOWS, "the flows cover"),
@@ -499,7 +499,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
     define(
       "xrpl_metrics_book_trend",
       "Spread and depth of a pair's order book by UTC hour over a window, to decide when to trade it: the hours with a tighter spread and a deeper book. Carried by bucket_columns and buckets, profile_columns and hourly_profile, and reasons (not_tracked when the API does not track the pair), as the API sends them. Not for the book now: xrpl_orderbook gives it. Read-only.",
-      z.object({
+      z.strictObject({
         base: asset("Base asset of the pair"),
         quote: asset("Quote asset of the pair"),
         window: windowOf(TREND_WINDOWS, "the trend covers"),
