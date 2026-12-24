@@ -12,10 +12,27 @@ function asksForSplits(option: PaymentOption): boolean {
   return !Array.isArray(splits) || splits.length > 0;
 }
 
+/**
+ * Whether the option could make `wallet` pay the network fee. A fee payer that is not a string
+ * counts: signing turns it into text, so a list holding the address would name the wallet.
+ */
+function mayChargeFeeTo(option: PaymentOption, wallet: string | undefined): boolean {
+  const feePayer = option.extra?.["feePayer"];
+  if (wallet === undefined || feePayer === undefined) return false;
+  return typeof feePayer !== "string" || feePayer === wallet;
+}
+
+/**
+ * The cheapest `exact` option of the asset on the network, the first among equals, or `null`.
+ * Options whose `extra.feePayer` is `wallet`, the paying wallet, or is not a string are skipped:
+ * signing one could spend the wallet's SOL outside the spend limits. Without `wallet` that check is
+ * not made.
+ */
 export function selectSolanaOption(
   accepts: readonly PaymentOption[],
   network: SolanaNetworkName,
   asset: SolanaPayAsset,
+  wallet?: string,
 ): PaymentOption | null {
   const caip2 = SOLANA_CAIP2[network];
   const mint = PAY_ASSET_MINTS[asset][network];
@@ -24,7 +41,8 @@ export function selectSolanaOption(
       option.scheme === "exact" &&
       option.network === caip2 &&
       option.asset === mint &&
-      !asksForSplits(option),
+      !asksForSplits(option) &&
+      !mayChargeFeeTo(option, wallet),
   );
   return matching.reduce<PaymentOption | null>(
     (best, option) => (best === null || cmp(option.amount, best.amount) < 0 ? option : best),

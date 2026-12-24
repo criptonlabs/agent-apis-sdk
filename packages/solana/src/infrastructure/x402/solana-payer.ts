@@ -7,6 +7,7 @@ import {
 } from "@criptonlabs/agent-apis-core";
 import {
   createKeyPairSignerFromBytes,
+  getAddressDecoder,
   type KeyPairSigner,
   type MessagePartialSigner,
   type TransactionPartialSigner,
@@ -61,8 +62,12 @@ export type SolanaPayerConfig = SolanaWalletCommon &
       }
   );
 
-/** The payment signer, derived when first used, and the transaction versions it signs. */
+/** Where the public key starts in a 64-byte Solana secret key. */
+const PUBLIC_KEY_OFFSET = 32;
+
+/** The payment signer, derived when first used, its address and the transaction versions it signs. */
 interface PaymentSigner {
+  address: string;
   signer: () => Promise<TransactionPartialSigner>;
   versions: readonly TransactionVersion[];
 }
@@ -91,10 +96,15 @@ function paymentSignerOf(cfg: SolanaPayerConfig): PaymentSigner {
     const checked = checkedPartialSigner("wallet.signer", cfg.signer);
     const versions = checkedTransactionVersions(cfg.transactionVersions);
     const guarded = guardedTransactionSigner(checked);
-    return { signer: () => Promise.resolve(guarded), versions };
+    return { address: checked.address, signer: () => Promise.resolve(guarded), versions };
   }
   const bytes = parsePayerKey(cfg.key, "key");
-  return { signer: () => signerFrom(bytes), versions: DEFAULT_TRANSACTION_VERSIONS };
+  return {
+    // Read from the public half; `signerFrom` refuses a key whose halves do not match.
+    address: getAddressDecoder().decode(bytes, PUBLIC_KEY_OFFSET),
+    signer: () => signerFrom(bytes),
+    versions: DEFAULT_TRANSACTION_VERSIONS,
+  };
 }
 
 async function createClients(
@@ -119,7 +129,8 @@ async function createClients(
 
 /**
  * Signs x402 Solana payments with the wallet key or the guarded external signer; the facilitator
- * submits them, this never sends.
+ * submits them, this never sends. `selectOption` holds the option checks (asset, splits, fee
+ * payer): `createPaymentHeaders` signs the option it is given.
  */
 export function createSolanaPayer(cfg: SolanaPayerConfig): X402Payer {
   const paymentSigner = paymentSignerOf(cfg);
@@ -134,7 +145,7 @@ export function createSolanaPayer(cfg: SolanaPayerConfig): X402Payer {
     return clients;
   };
   return {
-    selectOption: (accepts) => selectSolanaOption(accepts, network, asset),
+    selectOption: (accepts) => selectSolanaOption(accepts, network, asset, paymentSigner.address),
     decimalAmount: (option) => divPow10(option.amount, PAY_ASSET_DECIMALS[asset]),
     async createPaymentHeaders(paymentRequired: unknown, option: PaymentOption) {
       const { client, http } = await getClients();

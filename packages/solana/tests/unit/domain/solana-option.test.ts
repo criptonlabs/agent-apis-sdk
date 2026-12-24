@@ -150,3 +150,57 @@ describe("Split payments are refused", () => {
     expect(selectSolanaOption([option], "mainnet", "USDC")).toBe(option);
   });
 });
+
+describe("The paying wallet never pays the network fee", () => {
+  const WALLET = PAY_TO;
+
+  function selfPaid(amount = "12100", feePayer: unknown = WALLET): PaymentOption {
+    const option = solanaOption(MAINNET, USDC_MAINNET, amount);
+    return { ...option, extra: { feePayer } };
+  }
+
+  it("Self-paid option skipped for a dearer one", () => {
+    const other = solanaOption(MAINNET, USDC_MAINNET, "14520");
+    expect(selectSolanaOption([selfPaid(), other], "mainnet", "USDC", WALLET)).toBe(other);
+  });
+
+  it("Only a self-paid option offered", () => {
+    expect(selectSolanaOption([selfPaid()], "mainnet", "USDC", WALLET)).toBeNull();
+  });
+
+  it("Option with another fee payer returned when a wallet is given", () => {
+    const other = solanaOption(MAINNET, USDC_MAINNET);
+    expect(selectSolanaOption([other], "mainnet", "USDC", WALLET)).toBe(other);
+  });
+
+  it("Policy without a wallet address", () => {
+    const cheaper = selfPaid();
+    const dearer = solanaOption(MAINNET, USDC_MAINNET, "14520");
+    expect(selectSolanaOption([dearer, cheaper], "mainnet", "USDC")).toBe(cheaper);
+  });
+
+  it("Policy without a wallet address: option without a fee payer", () => {
+    const { extra: _extra, ...bare } = solanaOption(MAINNET, USDC_MAINNET);
+    expect(selectSolanaOption([bare], "mainnet", "USDC")).toBe(bare);
+  });
+
+  it.each([
+    { name: "a one-item list of the wallet", feePayer: [WALLET] },
+    { name: "a nested list of the wallet", feePayer: [[WALLET]] },
+    { name: "an object", feePayer: {} },
+    { name: "null", feePayer: null },
+  ])("Fee payer that is not a string: $name", ({ feePayer }) => {
+    const option = selfPaid("12100", feePayer);
+    expect(selectSolanaOption([option], "mainnet", "USDC", WALLET)).toBeNull();
+  });
+
+  it("Option without a fee payer returned when a wallet is given", () => {
+    const { extra: _extra, ...bare } = solanaOption(MAINNET, USDC_MAINNET);
+    expect(selectSolanaOption([bare], "mainnet", "USDC", WALLET)).toBe(bare);
+  });
+
+  it("Policy without a wallet address: fee payer that is not a string", () => {
+    const option = selfPaid("12100", [WALLET]);
+    expect(selectSolanaOption([option], "mainnet", "USDC")).toBe(option);
+  });
+});

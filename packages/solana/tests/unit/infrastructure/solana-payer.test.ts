@@ -939,3 +939,73 @@ describe("x402-payment: every read of a Solana signer's answer is guarded", () =
     expect(fake.requests, "exactly one request").toHaveLength(1);
   });
 });
+
+/** A USDC entry whose `extra.feePayer` is `feePayer`, of any JSON shape. */
+function feePayerOption(feePayer: unknown, amount: string): PaymentOption {
+  const option = usdcOption(amount);
+  return { ...option, extra: { feePayer } };
+}
+
+/** A paid readiness call challenged with two USDC entries, both with `feePayer` as fee payer. */
+async function feePayerReadinessCall(wallet: KitWallet, feePayer: unknown) {
+  const accepts = [feePayerOption(feePayer, "12100"), feePayerOption(feePayer, "14520")];
+  const body = { x402Version: 2, resource: { url: RESOURCE_URL }, accepts };
+  const header = Buffer.from(JSON.stringify(body)).toString("base64");
+  const fake = new FakeTransport()
+    .respond(problem("payment-required", 402, { "PAYMENT-REQUIRED": header }))
+    .respond(paidReadiness());
+  const error = await paidReadinessCall(fake, wallet).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  const signed = fake.requests.filter((request) => "payment-signature" in request.headers);
+  return { error, signed };
+}
+
+function expectNoSupportedOption(error: unknown): void {
+  expect(error, "the paid call's error").toBeInstanceOf(CriptonPaymentError);
+  expect(error).toMatchObject({ code: "no-supported-payment-option" });
+}
+
+describe("The paying wallet never pays the network fee", () => {
+  it("Self-paid option skipped for a dearer one", () => {
+    const key = throwawayKey();
+    const payer = createSolanaPayer({ key: key.base58, network: "devnet", rpcUrl: rpc.url });
+    const other = usdcOption("14520");
+
+    const selected = payer.selectOption([feePayerOption(key.address, "12100"), other]);
+
+    expect(selected, "the option with another fee payer").toBe(other);
+  });
+
+  it("Only self-paid options offered to a key wallet", async () => {
+    const key = throwawayKey();
+    const wallet: KitWallet = { key: key.base58, network: "devnet", rpcUrl: rpc.url };
+
+    const { error, signed } = await feePayerReadinessCall(wallet, key.address);
+
+    expect(signed, "requests carrying PAYMENT-SIGNATURE").toHaveLength(0);
+    expectNoSupportedOption(error);
+  });
+
+  it("Only self-paid options offered to an external signer", async () => {
+    const external = recordingSigner();
+    const wallet: KitWallet = { signer: external.signer, network: "devnet", rpcUrl: rpc.url };
+
+    const { error, signed } = await feePayerReadinessCall(wallet, external.address);
+
+    expect(external.record.transactionCalls, "signTransactions calls").toBe(0);
+    expect(signed, "requests carrying PAYMENT-SIGNATURE").toHaveLength(0);
+    expectNoSupportedOption(error);
+  });
+
+  it("Fee payer that is not a string", async () => {
+    const key = throwawayKey();
+    const wallet: KitWallet = { key: key.base58, network: "devnet", rpcUrl: rpc.url };
+
+    const { error, signed } = await feePayerReadinessCall(wallet, [key.address]);
+
+    expect(signed, "requests carrying PAYMENT-SIGNATURE").toHaveLength(0);
+    expectNoSupportedOption(error);
+  });
+});
