@@ -1,5 +1,11 @@
 # @criptonlabs/agent-apis-solana
 
+## 0.7.4
+
+### Patch Changes
+
+- The Solana kit now refuses payment options that name the paying wallet as `extra.feePayer`: it never picks one, so an x402 payment never spends the wallet's SOL on the network fee. `selectSolanaOption` takes the wallet address as an optional fourth argument for this check.
+
 ## 0.7.3
 
 ### Patch Changes
