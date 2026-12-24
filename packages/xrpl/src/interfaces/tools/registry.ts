@@ -365,7 +365,7 @@ export function createXrplTools(kit: XrplAgentKit): ToolDefinition<unknown, unkn
           .int()
           .optional()
           .describe(
-            "LastLedgerSequence of the transaction the payer submitted, 1 to 4294967295; pass it to get a definitive answer when the transaction is absent.",
+            "The LastLedgerSequence signed in that transaction, 1 to 4294967295; not_found is definitive only with that value.",
           ),
       }),
       async (i) => unwrap(await data.paymentVerify(strip(i))),

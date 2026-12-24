@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import {
   CriptonNetworkError,
@@ -38,6 +38,10 @@ const schema = z.object({
 });
 
 describe("api client", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("Paid tier route", async () => {
     const fake = new FakeTransport().respond({ body });
     const client = new ApiClient(descriptor, { tier: "pro", transport: fake.transport });
@@ -104,6 +108,18 @@ describe("api client", () => {
     expect(error).toBeInstanceOf(CriptonNetworkError);
     expect(error).toMatchObject({ code: "timeout" });
     expect(fake.requests).toHaveLength(1);
+  });
+
+  it("Each timeout in its order", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const routed = { ...descriptor, routeTimeoutsMs: { slow: 15_000 } };
+    const { transport } = new FakeTransport().respond({ body }).respond({ body }).respond({ body });
+    const slow = { route: "slow", schema };
+    await new ApiClient(routed, { transport }).request(slow);
+    const client = new ApiClient(routed, { transport, timeoutMs: 60_000 });
+    await client.request(slow);
+    await client.request({ ...slow, timeoutMs: 20_000 });
+    expect(spy.mock.calls.map(([ms]) => ms)).toEqual([15_000, 60_000, 20_000]);
   });
 
   it("Connection failure", async () => {

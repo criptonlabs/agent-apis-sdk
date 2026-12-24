@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Criptonlabs Agent APIs",
-    "version": "0.43.1",
+    "version": "0.45.0",
     "description": "Agent-native, read-only XRP Ledger and Solana APIs. Errors are RFC 9457 problem+json.",
     "contact": {
       "name": "Criptonlabs",
@@ -36,7 +36,7 @@
       "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
       "status": 400,
       "retry": "No. The same request fails again.",
-      "recovery": "Correct the listed fields (positive decimal `amount`, `depth` a positive integer (rounded up to 10, 50 or 100), valid `window`) and call again. Currency and asset format: `XRP`, or `CODE.issuer`: `CODE` is a 3-character standard code or 40 hexadecimal digits, and `issuer` is a classic XRPL address. Standard codes are case-sensitive: `usd` and `USD` are different tokens, so send the exact code. A standard code uses letters, digits or `?!@#$%^&*<>(){}[]|` and is never `XRP`; percent-encode the symbols in a URL (for example `%3F` for `?`). A 40-hex code is read in any case, and the 40-hex form of a standard code means that code. For header and credential fields, send one valid `Idempotency-Key` header, one `Authorization: Bearer` token, and a SIWX proof in only one place: either `_meta` or the `SIGN-IN-WITH-X` header, never both."
+      "recovery": "Correct or remove any unknown name, using the accepted names in its message. Correct the listed fields (positive decimal `amount`, `depth` a positive integer (rounded up to 10, 50 or 100), valid `window`) and call again. Currency and asset format: `XRP`, or `CODE.issuer`: `CODE` is a 3-character standard code or 40 hexadecimal digits, and `issuer` is a classic XRPL address. Standard codes are case-sensitive: `usd` and `USD` are different tokens, so send the exact code. A standard code uses letters, digits or `?!@#$%^&*<>(){}[]|` and is never `XRP`; percent-encode the symbols in a URL (for example `%3F` for `?`). A 40-hex code is read in any case, and the 40-hex form of a standard code means that code. For header and credential fields, send one valid `Idempotency-Key` header, one `Authorization: Bearer` token, and a SIWX proof in only one place: either `_meta` or the `SIGN-IN-WITH-X` header, never both."
     },
     "bad-request": {
       "type": "https://api.criptonlabs.com/errors/bad-request.md",
@@ -7413,6 +7413,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "headers": {
@@ -7611,6 +7646,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "headers": {
@@ -7806,6 +7876,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -8233,6 +8338,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/LedgerResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -12053,7 +12193,7 @@
     "/v1/xrpl/payment/verify": {
       "get": {
         "summary": "Did this settled payment deliver the expected asset and amount to the expected account?",
-        "description": "Reads the transaction `hash` once and compares what it delivered with what you expected, returning a derived `verdict` and nothing else about the account. The answer is never an error when the transaction is absent: `not_found` (definitive, the transaction was never validated and no longer can be), `not_found_recent` (not found in the server's history window, not definitive), `beyond_history` (the searched range falls outside the server's history, not definitive) and `not_final` (it can still be validated) are verdicts with a 200. The other verdicts are `not_a_payment`, `failed` (the result was not `tesSUCCESS`), `wrong_recipient`, `wrong_sender` (only with `source`), `wrong_destination_tag` (only with `destination_tag`), `unverifiable` (the ledger does not state what was delivered), `wrong_asset`, `underpaid` (less than `amount` was delivered) and `paid`. The first verdict that matches, in that order, is the one returned.\n\n| Verdict | What settles it | Definitive |\n|---|---|---|\n| `not_found` | `txnNotFound` with `last_ledger_sequence` given, at or below the latest validated ledger, and the whole range searched: the transaction was never validated and can no longer be | definitive |\n| `not_found_recent` | `txnNotFound` without `last_ledger_sequence`: not found in the server's history window | not definitive |\n| `beyond_history` | `txnNotFound` with `last_ledger_sequence` at or below the latest validated ledger, but the answer does not confirm the whole range was searched | not definitive |\n| `not_final` | the transaction is not validated yet, or `last_ledger_sequence` is above the latest validated ledger: it can still be validated | not definitive |\n| `not_a_payment` | the transaction is not a `Payment` | definitive |\n| `failed` | the result is not `tesSUCCESS` | definitive |\n| `wrong_recipient` | `Destination` differs from `destination` | definitive |\n| `wrong_sender` | `source` is given and `Account` differs | definitive |\n| `wrong_destination_tag` | `destination_tag` is given and the transaction carries none or another | definitive |\n| `unverifiable` | the ledger does not state what was delivered | definitive |\n| `wrong_asset` | the delivered asset differs from `asset` | definitive |\n| `underpaid` | less than `amount` was delivered | definitive |\n| `paid` | none of the above applies | definitive |\n\n`failure_code` is the `TransactionResult` of a validated transaction that did not succeed (not `tesSUCCESS`), such as `tecPATH_DRY`, whatever the verdict, so a failed transaction that is not a `Payment` carries it too; a result that does not match `^[A-Za-z0-9_]{1,40}$` is reported as `unknown_error`. It is `null` when there is no transaction, when the transaction is not validated yet (`not_final`) and when it succeeded. `delivered` is always the amount the ledger says was delivered, never the amount the payer asked to send, so a partial payment is reported as it settled and `partial_payment` says whether the payment allowed one. `excess` is what was delivered above `amount` on a `paid` verdict, the same `{asset, value}` amount object as `expected` and `delivered`, and `null` otherwise. An MPT `expected`, `delivered` or `excess` also carries `value_atomic`, its exact base units, and a `value` of `null`, since the verify reads no MPT issuance and so no `AssetScale`. `settled_at` is the close time of the ledger holding the transaction (`ledger_index`), `null` when the node's answer carries no readable close time; with no transaction to read, `delivered`, `excess`, `ledger_index` and `settled_at` are `null`. `valuation` is an informative EUR and USD reference value given only on a `paid` or `underpaid` verdict for a registry stablecoin when an ECB rate on or before the payment date is stored; otherwise it is `null`. The value is an informative reference, not a tax figure. Source: ECB statistics. The transaction's own `DestinationTag` is `transaction_destination_tag` and its `InvoiceID` is `invoice_id` (64-hex as the ledger holds it), each `null` when absent or when there is no transaction. After `valuation` the body echoes the queried `hash`, `destination`, `destination_tag`, `source` and `last_ledger_sequence` (each optional one `null` when the request sent none). Pass the `LastLedgerSequence` you signed as `last_ledger_sequence`: without it an absent transaction can only answer `not_found_recent`, which is not definitive. A validated transaction never changes and a definitive `not_found` cannot change, so those answers are fresh for 86400 seconds and served stale for up to 604800; `not_found_recent`, `beyond_history` and `not_final` are fresh for 4 seconds and served stale for up to 30. If the upstream read fails, an answer cached within its stale window is served instead of a 503. When the node's answer for a found transaction names no ledger, `ledger_index` and `meta.ledger_index` are `null`, never 0.\n\nWhen to use: After a payment has been submitted: to confirm from the ledger that it delivered the asset and amount you expected to the account you expected, including the partial-payment case.\n\nWhen not to use: Before sending a payment (use `/v1/xrpl/payment-readiness`), or to list an account's recent payments (use `/v1/xrpl/account/{address}/transactions`).",
+        "description": "Reads the transaction `hash` and compares what it delivered with what you expected, returning a derived `verdict` and nothing else about the account. The answer is never an error when the transaction is absent: `not_found` (not in the ledger, and it can no longer be validated if `last_ledger_sequence` is the `LastLedgerSequence` signed in that transaction), `not_found_recent` (not found, and without `last_ledger_sequence` it may still be validated), `beyond_history` (not found, but the full history search did not confirm it: ask again) and `not_final` (it can still be validated) are verdicts with a 200. The other verdicts are `not_a_payment`, `failed` (the result was not `tesSUCCESS`), `wrong_recipient`, `wrong_sender` (only with `source`), `wrong_destination_tag` (only with `destination_tag`), `unverifiable` (the ledger does not state what was delivered), `wrong_asset`, `underpaid` (less than `amount` was delivered) and `paid`. The first verdict that matches, in that order, is the one returned.\n\n| Verdict | What settles it | Definitive |\n|---|---|---|\n| `not_found` | neither the recent nor the full history has the transaction, every ledger of the 1,000 that end at `last_ledger_sequence` was searched, and that sequence is at or below the latest validated ledger | definitive only if `last_ledger_sequence` is the one signed in that transaction |\n| `not_found_recent` | not found, and the request sent no `last_ledger_sequence` | not definitive |\n| `beyond_history` | not found with a `last_ledger_sequence` at or below the latest validated ledger, but the full history search did not answer or did not confirm the whole range | not definitive |\n| `not_final` | the transaction is not validated yet, or it was not found and `last_ledger_sequence` is above the latest validated ledger | not definitive |\n| `not_a_payment` | the transaction is not a `Payment` | definitive |\n| `failed` | the result is not `tesSUCCESS` | definitive |\n| `wrong_recipient` | `Destination` differs from `destination` | definitive |\n| `wrong_sender` | `source` is given and `Account` differs | definitive |\n| `wrong_destination_tag` | `destination_tag` is given and the transaction carries none or another | definitive |\n| `unverifiable` | the ledger does not state what was delivered | definitive |\n| `wrong_asset` | the delivered asset differs from `asset` | definitive |\n| `underpaid` | less than `amount` was delivered | definitive |\n| `paid` | none of the above applies | definitive |\n\nThe service cannot check that `last_ledger_sequence` is the signed value. With a lower one the transaction can still be validated after a `not_found`, and a transaction signed without a `LastLedgerSequence` never gets a definitive `not_found`. If you are the payee, ask the payer for the value. Do not pay again on `not_found_recent`, `beyond_history` or `not_final`.\n\n`failure_code` is the `TransactionResult` of a validated transaction that did not succeed (not `tesSUCCESS`), such as `tecPATH_DRY`, whatever the verdict, so a failed transaction that is not a `Payment` carries it too; a result that does not match `^[A-Za-z0-9_]{1,40}$` is reported as `unknown_error`. It is `null` when there is no transaction, when the transaction is not validated yet (`not_final`) and when it succeeded. `delivered` is always the amount the ledger says was delivered, never the amount the payer asked to send, so a partial payment is reported as it settled and `partial_payment` says whether the payment allowed one. `excess` is what was delivered above `amount` on a `paid` verdict, the same `{asset, value}` amount object as `expected` and `delivered`, and `null` otherwise. An MPT `expected`, `delivered` or `excess` also carries `value_atomic`, its exact base units, and a `value` of `null`, since the verify reads no MPT issuance and so no `AssetScale`. `settled_at` is the close time of the ledger holding the transaction (`ledger_index`), `null` when the node's answer carries no readable close time; with no transaction to read, `delivered`, `excess`, `ledger_index` and `settled_at` are `null`. `valuation` is an informative EUR and USD reference value given only on a `paid` or `underpaid` verdict for a registry stablecoin when an ECB rate on or before the payment date is stored; otherwise it is `null`. The value is an informative reference, not a tax figure. Source: ECB statistics. The transaction's own `DestinationTag` is `transaction_destination_tag` and its `InvoiceID` is `invoice_id` (64-hex as the ledger holds it), each `null` when absent or when there is no transaction. After `valuation` the body echoes the queried `hash`, `destination`, `destination_tag`, `source` and `last_ledger_sequence` (each optional one `null` when the request sent none). Pass the `LastLedgerSequence` you signed as `last_ledger_sequence`: without it an absent transaction can only answer `not_found_recent`, which is not definitive. A validated transaction never changes, so that answer is fresh for 86400 seconds and served stale for up to 604800; `not_found`, `not_found_recent`, `beyond_history` and `not_final` are fresh for 4 seconds and served stale for up to 30. If the upstream read fails, an answer cached within its stale window is served instead of a 503. When the node's answer for a found transaction names no ledger, `ledger_index` and `meta.ledger_index` are `null`, never 0.\n\nWhen to use: After a payment has been submitted: to confirm from the ledger that it delivered the asset and amount you expected to the account you expected, including the partial-payment case.\n\nWhen not to use: Before sending a payment (use `/v1/xrpl/payment-readiness`), or to list an account's recent payments (use `/v1/xrpl/account/{address}/transactions`).",
         "operationId": "getXrplPaymentVerify",
         "tags": ["Data"],
         "x-ttl-seconds": 4,
@@ -12130,11 +12270,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "The `LastLedgerSequence` of the transaction the payer submitted. Pass it to get a definitive answer when the transaction is absent.",
+              "description": "The `LastLedgerSequence` signed in the transaction with this `hash`. Without it an absent transaction cannot answer `not_found`; with any other value that answer is not definitive.",
               "example": "108267504"
             },
             "required": false,
-            "description": "The `LastLedgerSequence` of the transaction the payer submitted. Pass it to get a definitive answer when the transaction is absent.",
+            "description": "The `LastLedgerSequence` signed in the transaction with this `hash`. Without it an absent transaction cannot answer `not_found`; with any other value that answer is not definitive.",
             "name": "last_ledger_sequence",
             "in": "query"
           }
@@ -16241,6 +16381,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "402": {
             "description": "Payment Required (only while paid access is active; while payments are off the route returns free data): no payment, or a payment that was not accepted (`payment-required`), a settlement that failed (`payment-settlement-failed`) or a payment that was already used for another request, or whose redelivery window or limit has passed (`payment-already-used`). Nothing is served and nothing is kept for the caller; sign a new payment from the options in `PAYMENT-REQUIRED`.",
             "headers": {
@@ -16553,6 +16728,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "402": {
             "description": "Payment Required (only while paid access is active; while payments are off the route returns free data): no payment, or a payment that was not accepted (`payment-required`), a settlement that failed (`payment-settlement-failed`) or a payment that was already used for another request, or whose redelivery window or limit has passed (`payment-already-used`). Nothing is served and nothing is kept for the caller; sign a new payment from the options in `PAYMENT-REQUIRED`.",
             "headers": {
@@ -16862,6 +17072,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -17515,6 +17760,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/LedgerResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -22775,7 +23055,7 @@
     "/v1/pro/xrpl/payment/verify": {
       "get": {
         "summary": "Did this settled payment deliver the expected asset and amount to the expected account?",
-        "description": "Reads the transaction `hash` once and compares what it delivered with what you expected, returning a derived `verdict` and nothing else about the account. The answer is never an error when the transaction is absent: `not_found` (definitive, the transaction was never validated and no longer can be), `not_found_recent` (not found in the server's history window, not definitive), `beyond_history` (the searched range falls outside the server's history, not definitive) and `not_final` (it can still be validated) are verdicts with a 200. The other verdicts are `not_a_payment`, `failed` (the result was not `tesSUCCESS`), `wrong_recipient`, `wrong_sender` (only with `source`), `wrong_destination_tag` (only with `destination_tag`), `unverifiable` (the ledger does not state what was delivered), `wrong_asset`, `underpaid` (less than `amount` was delivered) and `paid`. The first verdict that matches, in that order, is the one returned.\n\n| Verdict | What settles it | Definitive |\n|---|---|---|\n| `not_found` | `txnNotFound` with `last_ledger_sequence` given, at or below the latest validated ledger, and the whole range searched: the transaction was never validated and can no longer be | definitive |\n| `not_found_recent` | `txnNotFound` without `last_ledger_sequence`: not found in the server's history window | not definitive |\n| `beyond_history` | `txnNotFound` with `last_ledger_sequence` at or below the latest validated ledger, but the answer does not confirm the whole range was searched | not definitive |\n| `not_final` | the transaction is not validated yet, or `last_ledger_sequence` is above the latest validated ledger: it can still be validated | not definitive |\n| `not_a_payment` | the transaction is not a `Payment` | definitive |\n| `failed` | the result is not `tesSUCCESS` | definitive |\n| `wrong_recipient` | `Destination` differs from `destination` | definitive |\n| `wrong_sender` | `source` is given and `Account` differs | definitive |\n| `wrong_destination_tag` | `destination_tag` is given and the transaction carries none or another | definitive |\n| `unverifiable` | the ledger does not state what was delivered | definitive |\n| `wrong_asset` | the delivered asset differs from `asset` | definitive |\n| `underpaid` | less than `amount` was delivered | definitive |\n| `paid` | none of the above applies | definitive |\n\n`failure_code` is the `TransactionResult` of a validated transaction that did not succeed (not `tesSUCCESS`), such as `tecPATH_DRY`, whatever the verdict, so a failed transaction that is not a `Payment` carries it too; a result that does not match `^[A-Za-z0-9_]{1,40}$` is reported as `unknown_error`. It is `null` when there is no transaction, when the transaction is not validated yet (`not_final`) and when it succeeded. `delivered` is always the amount the ledger says was delivered, never the amount the payer asked to send, so a partial payment is reported as it settled and `partial_payment` says whether the payment allowed one. `excess` is what was delivered above `amount` on a `paid` verdict, the same `{asset, value}` amount object as `expected` and `delivered`, and `null` otherwise. An MPT `expected`, `delivered` or `excess` also carries `value_atomic`, its exact base units, and a `value` of `null`, since the verify reads no MPT issuance and so no `AssetScale`. `settled_at` is the close time of the ledger holding the transaction (`ledger_index`), `null` when the node's answer carries no readable close time; with no transaction to read, `delivered`, `excess`, `ledger_index` and `settled_at` are `null`. `valuation` is an informative EUR and USD reference value given only on a `paid` or `underpaid` verdict for a registry stablecoin when an ECB rate on or before the payment date is stored; otherwise it is `null`. The value is an informative reference, not a tax figure. Source: ECB statistics. The transaction's own `DestinationTag` is `transaction_destination_tag` and its `InvoiceID` is `invoice_id` (64-hex as the ledger holds it), each `null` when absent or when there is no transaction. After `valuation` the body echoes the queried `hash`, `destination`, `destination_tag`, `source` and `last_ledger_sequence` (each optional one `null` when the request sent none). Pass the `LastLedgerSequence` you signed as `last_ledger_sequence`: without it an absent transaction can only answer `not_found_recent`, which is not definitive. A validated transaction never changes and a definitive `not_found` cannot change, so those answers are fresh for 86400 seconds and served stale for up to 604800; `not_found_recent`, `beyond_history` and `not_final` are fresh for 4 seconds and served stale for up to 30. If the upstream read fails, an answer cached within its stale window is served instead of a 503. When the node's answer for a found transaction names no ledger, `ledger_index` and `meta.ledger_index` are `null`, never 0.\n\nWhen to use: After a payment has been submitted: to confirm from the ledger that it delivered the asset and amount you expected to the account you expected, including the partial-payment case.\n\nWhen not to use: Before sending a payment (use `/v1/xrpl/payment-readiness`), or to list an account's recent payments (use `/v1/xrpl/account/{address}/transactions`). Per call: 0.0121 EUR at the default regime. With prepaid credits, debit per call: 0.0025 EUR-denominated units (approx 400 calls per bundle) or 0.003 USD-denominated units (approx 273 calls per bundle).",
+        "description": "Reads the transaction `hash` and compares what it delivered with what you expected, returning a derived `verdict` and nothing else about the account. The answer is never an error when the transaction is absent: `not_found` (not in the ledger, and it can no longer be validated if `last_ledger_sequence` is the `LastLedgerSequence` signed in that transaction), `not_found_recent` (not found, and without `last_ledger_sequence` it may still be validated), `beyond_history` (not found, but the full history search did not confirm it: ask again) and `not_final` (it can still be validated) are verdicts with a 200. The other verdicts are `not_a_payment`, `failed` (the result was not `tesSUCCESS`), `wrong_recipient`, `wrong_sender` (only with `source`), `wrong_destination_tag` (only with `destination_tag`), `unverifiable` (the ledger does not state what was delivered), `wrong_asset`, `underpaid` (less than `amount` was delivered) and `paid`. The first verdict that matches, in that order, is the one returned.\n\n| Verdict | What settles it | Definitive |\n|---|---|---|\n| `not_found` | neither the recent nor the full history has the transaction, every ledger of the 1,000 that end at `last_ledger_sequence` was searched, and that sequence is at or below the latest validated ledger | definitive only if `last_ledger_sequence` is the one signed in that transaction |\n| `not_found_recent` | not found, and the request sent no `last_ledger_sequence` | not definitive |\n| `beyond_history` | not found with a `last_ledger_sequence` at or below the latest validated ledger, but the full history search did not answer or did not confirm the whole range | not definitive |\n| `not_final` | the transaction is not validated yet, or it was not found and `last_ledger_sequence` is above the latest validated ledger | not definitive |\n| `not_a_payment` | the transaction is not a `Payment` | definitive |\n| `failed` | the result is not `tesSUCCESS` | definitive |\n| `wrong_recipient` | `Destination` differs from `destination` | definitive |\n| `wrong_sender` | `source` is given and `Account` differs | definitive |\n| `wrong_destination_tag` | `destination_tag` is given and the transaction carries none or another | definitive |\n| `unverifiable` | the ledger does not state what was delivered | definitive |\n| `wrong_asset` | the delivered asset differs from `asset` | definitive |\n| `underpaid` | less than `amount` was delivered | definitive |\n| `paid` | none of the above applies | definitive |\n\nThe service cannot check that `last_ledger_sequence` is the signed value. With a lower one the transaction can still be validated after a `not_found`, and a transaction signed without a `LastLedgerSequence` never gets a definitive `not_found`. If you are the payee, ask the payer for the value. Do not pay again on `not_found_recent`, `beyond_history` or `not_final`.\n\n`failure_code` is the `TransactionResult` of a validated transaction that did not succeed (not `tesSUCCESS`), such as `tecPATH_DRY`, whatever the verdict, so a failed transaction that is not a `Payment` carries it too; a result that does not match `^[A-Za-z0-9_]{1,40}$` is reported as `unknown_error`. It is `null` when there is no transaction, when the transaction is not validated yet (`not_final`) and when it succeeded. `delivered` is always the amount the ledger says was delivered, never the amount the payer asked to send, so a partial payment is reported as it settled and `partial_payment` says whether the payment allowed one. `excess` is what was delivered above `amount` on a `paid` verdict, the same `{asset, value}` amount object as `expected` and `delivered`, and `null` otherwise. An MPT `expected`, `delivered` or `excess` also carries `value_atomic`, its exact base units, and a `value` of `null`, since the verify reads no MPT issuance and so no `AssetScale`. `settled_at` is the close time of the ledger holding the transaction (`ledger_index`), `null` when the node's answer carries no readable close time; with no transaction to read, `delivered`, `excess`, `ledger_index` and `settled_at` are `null`. `valuation` is an informative EUR and USD reference value given only on a `paid` or `underpaid` verdict for a registry stablecoin when an ECB rate on or before the payment date is stored; otherwise it is `null`. The value is an informative reference, not a tax figure. Source: ECB statistics. The transaction's own `DestinationTag` is `transaction_destination_tag` and its `InvoiceID` is `invoice_id` (64-hex as the ledger holds it), each `null` when absent or when there is no transaction. After `valuation` the body echoes the queried `hash`, `destination`, `destination_tag`, `source` and `last_ledger_sequence` (each optional one `null` when the request sent none). Pass the `LastLedgerSequence` you signed as `last_ledger_sequence`: without it an absent transaction can only answer `not_found_recent`, which is not definitive. A validated transaction never changes, so that answer is fresh for 86400 seconds and served stale for up to 604800; `not_found`, `not_found_recent`, `beyond_history` and `not_final` are fresh for 4 seconds and served stale for up to 30. If the upstream read fails, an answer cached within its stale window is served instead of a 503. When the node's answer for a found transaction names no ledger, `ledger_index` and `meta.ledger_index` are `null`, never 0.\n\nWhen to use: After a payment has been submitted: to confirm from the ledger that it delivered the asset and amount you expected to the account you expected, including the partial-payment case.\n\nWhen not to use: Before sending a payment (use `/v1/xrpl/payment-readiness`), or to list an account's recent payments (use `/v1/xrpl/account/{address}/transactions`). Per call: 0.0121 EUR at the default regime. With prepaid credits, debit per call: 0.0025 EUR-denominated units (approx 400 calls per bundle) or 0.003 USD-denominated units (approx 273 calls per bundle).",
         "operationId": "proGetXrplPaymentVerify",
         "tags": ["pro"],
         "x-ttl-seconds": 4,
@@ -22852,11 +23132,11 @@
           {
             "schema": {
               "type": "string",
-              "description": "The `LastLedgerSequence` of the transaction the payer submitted. Pass it to get a definitive answer when the transaction is absent.",
+              "description": "The `LastLedgerSequence` signed in the transaction with this `hash`. Without it an absent transaction cannot answer `not_found`; with any other value that answer is not definitive.",
               "example": "108267504"
             },
             "required": false,
-            "description": "The `LastLedgerSequence` of the transaction the payer submitted. Pass it to get a definitive answer when the transaction is absent.",
+            "description": "The `LastLedgerSequence` signed in the transaction with this `hash`. Without it an absent transaction cannot answer `not_found`; with any other value that answer is not definitive.",
             "name": "last_ledger_sequence",
             "in": "query"
           },
@@ -29110,6 +29390,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "headers": {
@@ -29287,6 +29602,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/SolanaHealthResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -31612,6 +31962,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "headers": {
@@ -32896,6 +33281,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "402": {
             "description": "Payment Required (only while paid access is active; while payments are off the route returns free data): no payment, or a payment that was not accepted (`payment-required`), a settlement that failed (`payment-settlement-failed`) or a payment that was already used for another request, or whose redelivery window or limit has passed (`payment-already-used`). Nothing is served and nothing is kept for the caller; sign a new payment from the options in `PAYMENT-REQUIRED`.",
             "headers": {
@@ -33188,6 +33608,41 @@
                   }
                 },
                 "schema": { "$ref": "#/components/schemas/SolanaHealthResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -36532,6 +36987,41 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
           "402": {
             "description": "Payment Required (only while paid access is active; while payments are off the route returns free data): no payment, or a payment that was not accepted (`payment-required`), a settlement that failed (`payment-settlement-failed`) or a payment that was already used for another request, or whose redelivery window or limit has passed (`payment-already-used`). Nothing is served and nothing is kept for the caller; sign a new payment from the options in `PAYMENT-REQUIRED`.",
             "headers": {
@@ -37550,7 +38040,39 @@
             }
           },
           "400": {
-            "description": "Bad Request: the request carries a query string; the credit summary takes no input (`invalid-parameters`)."
+            "description": "Bad Request: the request carries a query string; the credit summary takes no input (`invalid-parameters`).",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://api.criptonlabs.com/errors/invalid-parameters.md",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "One or more parameters are invalid.",
+                  "instance": "/v1/example"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string" },
+                    "title": { "type": "string" },
+                    "status": { "type": "integer" },
+                    "detail": { "type": "string" },
+                    "upstream_code": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_]{1,40}$",
+                      "description": "The upstream error code of a problem caused by one (400 `bad-request`, 404 `not-found`), such as `actNotFound`; a code that does not match ^[A-Za-z0-9_]{1,40}$ is reported as `upstream_error`. Absent on every other problem"
+                    },
+                    "retry_after_seconds": {
+                      "type": "integer",
+                      "description": "Seconds to wait before retrying, the same value as the `Retry-After` header, on every problem sent with that header (such as 429 `rate-limited` and 503 `upstream-unavailable`), so a client that cannot read headers, like an MCP tool result, still gets the delay. Absent on every other problem"
+                    },
+                    "instance": { "type": "string" }
+                  },
+                  "required": ["type", "title", "status", "detail", "instance"],
+                  "additionalProperties": {}
+                }
+              }
+            }
           },
           "402": {
             "description": "Payment Required, with nothing to pay (`accepts` is empty): no credential (a sign-in challenge to sign), a refused `clc_` token (`credits_invalid`) or sign-in proof (`siwx_invalid`), or a wallet without lots (`credits_insufficient`).",

@@ -22,6 +22,7 @@ import txFixture from "../../fixtures/responses/account-transactions.json" with 
 import tokenFixture from "../../fixtures/responses/token.json" with { type: "json" };
 import readinessFixture from "../../fixtures/responses/payment-readiness.json" with { type: "json" };
 import pathsFixture from "../../fixtures/responses/paths.json" with { type: "json" };
+import verifyFixture from "../../fixtures/responses/payment-verify.json" with { type: "json" };
 import formerFeeFixture from "../../fixtures/derived/fee-0.21.0.json" with { type: "json" };
 import mptPathsFixture from "../../fixtures/derived/paths-mpt-alternative.json" with { type: "json" };
 import mptReadinessFixture from "../../fixtures/derived/payment-readiness-mpt.json" with { type: "json" };
@@ -171,6 +172,26 @@ describe("XRPL data client", () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CriptonNetworkError);
     expect(error).toMatchObject({ code: "timeout" });
+  });
+
+  it.each([
+    { name: "Payment verify with default timeouts", config: {}, expected: 15_000 },
+    {
+      name: "Payment verify with a client timeout",
+      config: { timeoutMs: 60_000 },
+      expected: 60_000,
+    },
+  ])("$name", async ({ config, expected }) => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const { transport } = new FakeTransport().respond({ body: verifyFixture });
+    const kit = createXrplAgentKit({ transport, ...config });
+    await kit.data.paymentVerify({
+      hash: "002C12C53476173ABC1001505C40A24CCC90F642480C924C1B748E339FA1B069",
+      destination: OTHER,
+      asset: "XRP",
+      amount: "1",
+    });
+    expect(spy.mock.calls.map(([ms]) => ms)).toEqual([expected]);
   });
 
   it("Invalid address rejected locally", async () => {

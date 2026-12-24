@@ -92,6 +92,7 @@ export interface ApiCall {
 export interface NetworkDescriptor {
   network: string;
   productToken: string;
+  /** Default timeouts by route; the client's `timeoutMs` goes before them. */
   routeTimeoutsMs?: Record<string, number>;
 }
 

@@ -198,8 +198,8 @@ export class ApiClient {
   private timeoutFor(call: RouteCall<unknown>): number {
     return (
       call.timeoutMs ??
-      this.descriptor.routeTimeoutsMs?.[call.route] ??
       this.config.timeoutMs ??
+      this.descriptor.routeTimeoutsMs?.[call.route] ??
       DEFAULT_TIMEOUT_MS
     );
   }

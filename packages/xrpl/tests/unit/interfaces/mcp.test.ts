@@ -373,6 +373,16 @@ describe("XRPL MCP server", () => {
     expect(fake.requests, "the handler does not run, so no request is sent").toHaveLength(0);
   });
 
+  it("Condition of a definitive not_found", async () => {
+    const client = await connect(kitOver(routeFake({})));
+    const tools = await expectListed(client, "xrpl_payment_verify");
+    const verify = tools.find((t) => t.name === "xrpl_payment_verify");
+    expect(verify?.inputSchema.properties?.["lastLedgerSequence"]).toMatchObject({
+      description:
+        "The LastLedgerSequence signed in that transaction, 1 to 4294967295; not_found is definitive only with that value.",
+    });
+  });
+
   it("Invalid hash through MCP", async () => {
     const fake = routeFake({ "/v1/xrpl/payment/verify": paymentVerify });
     const client = await connect(kitOver(fake));
