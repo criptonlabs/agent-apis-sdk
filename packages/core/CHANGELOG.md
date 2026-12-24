@@ -1,5 +1,11 @@
 # @criptonlabs/agent-apis-core
 
+## 0.7.4
+
+### Patch Changes
+
+- The `timeoutMs` of the client now goes before a kit's own timeout for a route.
+
 ## 0.7.3
 
 ### Patch Changes
