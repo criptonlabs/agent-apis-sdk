@@ -128,6 +128,19 @@ function sendFrom(env: NodeJS.ProcessEnv): Pick<SolanaKitConfig, "send"> {
   return Object.keys(send).length === 0 ? {} : { send };
 }
 
+/** The per-call payment settings; nothing without `CRIPTON_MAX_PER_CALL`. */
+function paymentFrom(common: CommonEnv): Pick<SolanaKitConfig, "payment"> {
+  const { maxPerCall, sessionBudget, payAfterFreeQuota } = common;
+  if (maxPerCall === undefined) return {};
+  return {
+    payment: {
+      maxPerCall,
+      ...(sessionBudget !== undefined ? { sessionBudget } : {}),
+      ...(payAfterFreeQuota === true ? { afterFreeQuota: true } : {}),
+    },
+  };
+}
+
 export function readSolanaEnv(env: NodeJS.ProcessEnv): SolanaKitConfig {
   const common = readCommonEnv(env);
   const network = parseNetwork(env.CRIPTON_SOLANA_NETWORK);
@@ -153,10 +166,5 @@ export function readSolanaEnv(env: NodeJS.ProcessEnv): SolanaKitConfig {
     ...(rpcUrl !== undefined ? { rpcUrl } : {}),
   };
   // Per-call payment is configured only when the key and the cap are both set.
-  if (common.maxPerCall === undefined) return config;
-  config.payment = {
-    maxPerCall: common.maxPerCall,
-    ...(common.sessionBudget !== undefined ? { sessionBudget: common.sessionBudget } : {}),
-  };
-  return config;
+  return { ...config, ...paymentFrom(common) };
 }

@@ -12,6 +12,7 @@ import {
   withBodyMembers,
 } from "../../support/credit-fixtures.js";
 import { FakeTransport } from "../../support/fake-transport.js";
+import { expectedFree, spentQuota } from "../../support/free-quota-fixtures.js";
 import { resetRuns, runs, testTools } from "../../support/test-tools.js";
 
 const closers: Array<() => Promise<void>> = [];
@@ -25,6 +26,28 @@ function creditRefusedTool(token: string, fake: FakeTransport): ToolDefinition<u
   return {
     name: "credit_fee",
     description: "Reads the fee on the paid tier with a credit token.",
+    inputSchema: z.object({}),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    async run() {
+      return (await client.request({ route: "fee", schema: z.object({}).passthrough() })).data;
+    },
+  };
+}
+
+/** A read tool over an `ApiClient` without any configuration. */
+function unconfiguredTool(fake: FakeTransport): ToolDefinition<unknown, unknown> {
+  const client = new ApiClient(
+    { network: "xrpl", productToken: "agent-apis-xrpl/0.1.0" },
+    { transport: fake.transport },
+  );
+  return {
+    name: "free_fee",
+    description: "Reads the fee on the free tier.",
     inputSchema: z.object({}),
     annotations: {
       readOnlyHint: true,
@@ -164,6 +187,21 @@ describe("MCP adapter", () => {
       destructiveHint: true,
       idempotentHint: false,
       openWorldHint: true,
+    });
+  });
+});
+
+describe("Free quota in tool errors", () => {
+  it("MCP tool on a spent quota", async () => {
+    const fake = new FakeTransport().respond(spentQuota());
+    const client = await connect([unconfiguredTool(fake)]);
+    const result = await client.callTool({ name: "free_fee", arguments: {} });
+    expect(result.isError).toBe(true);
+    const content = result.content as Array<{ type: string; text: string }>;
+    expect(JSON.parse(content[0]?.text ?? "")).toMatchObject({
+      code: "payment-disabled",
+      retryAfterSeconds: 3600,
+      details: { free: expectedFree, untrustedApiText: true },
     });
   });
 });

@@ -3,8 +3,9 @@ import type { XrplClientFactory } from "@x402/xrpl";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Wallet } from "xrpl";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
+import { apiFree } from "../../../../core/tests/support/free-quota-fixtures.js";
 import { challenge, paid, xrplOption } from "../../../../core/tests/support/x402-fixtures.js";
-import type { XrplAgentKit, XrplKitConfig } from "../../../src/index.js";
+import { createXrplAgentKit, type XrplAgentKit, type XrplKitConfig } from "../../../src/index.js";
 import { main } from "../../../src/interfaces/cli/main.js";
 import { createFakeXrplClientFactory } from "../../support/fake-xrpl-client-factory.js";
 import feeFixture from "../../fixtures/responses/fee.json" with { type: "json" };
@@ -47,6 +48,8 @@ vi.mock("@criptonlabs/agent-apis-core/mcp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@criptonlabs/agent-apis-core/mcp")>()),
   startMcpServer: async () => {},
 }));
+
+const FREE_URL = "https://api.criptonlabs.com/v1/xrpl/fee";
 
 /** A per-call route answering 402 with a mainnet RLUSD option, then 200 with a receipt. */
 function paidRoute(): {
@@ -287,5 +290,128 @@ describe("agent-interfaces: long-running entries from the environment need a ses
       details: { field: "CRIPTON_SESSION_BUDGET" },
     });
     expect(fake.requests, "no request is sent").toHaveLength(0);
+  });
+});
+
+/** A free route answering 402 with `free` in the body only, then 200 with a receipt. */
+function spentQuotaRoute(): ReturnType<typeof paidRoute> {
+  const first = challenge(xrplOption("0.012"));
+  const fake = new FakeTransport()
+    .respond({ ...first, body: { ...(first.body as object), free: apiFree } })
+    .respond({ ...paid(), body: feeFixture });
+  harness.transport = fake.transport;
+  const node = createFakeXrplClientFactory();
+  harness.clientFactory = node.factory;
+  return { fake, node };
+}
+
+/** The free tier with the payer, the cap and the option to pay after the free quota. */
+function quotaEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return freeTierEnv(payingEnv({ CRIPTON_PAY_AFTER_FREE_QUOTA: "on", ...extra }));
+}
+
+/** The kit of the `mcp` command; the command never returns, so its kit is recorded instead. */
+async function mcpKit(env: NodeJS.ProcessEnv): Promise<XrplAgentKit> {
+  const { io } = capture();
+  void main(["mcp"], env, io);
+  await until(() => harness.kits.length > 0);
+  const kit = harness.kits.at(-1);
+  expect(kit, "the mcp command built its kit").toBeDefined();
+  return kit as XrplAgentKit;
+}
+
+/** The result of the kit's free route call, or the error it raised. */
+function feeCall(kit: XrplAgentKit): Promise<unknown> {
+  return kit.data.fee().then(
+    (value) => value,
+    (e: unknown) => e,
+  );
+}
+
+/** Paid once: the 402, then the signed retry, both on the free address. */
+function expectPaidOnce(fake: FakeTransport): void {
+  expect(
+    fake.requests.map((request) => request.url),
+    "both requests go to the free address",
+  ).toEqual([FREE_URL, FREE_URL]);
+  expect(fake.requests[1]?.headers, "the second carries the payment").toHaveProperty(
+    "payment-signature",
+  );
+  expect(signedRequests(fake), "one signed retry").toBe(1);
+}
+
+describe("agent-interfaces: paying after the free quota", () => {
+  it("Option to pay after the free quota from the environment", async () => {
+    const { fake } = spentQuotaRoute();
+
+    const kit = await mcpKit(quotaEnv({ CRIPTON_SESSION_BUDGET: "0.5" }));
+    const result = await feeCall(kit);
+
+    expect(result, "the paid call's result").toHaveProperty("data.fee");
+    expectPaidOnce(fake);
+  });
+
+  it("One-shot command still needs the spend opt-in", async () => {
+    const { fake, node } = spentQuotaRoute();
+    const { io, out } = capture();
+
+    const code = await main(["fee", "--json"], quotaEnv(), io);
+
+    expect(code, "exit code").toBe(3);
+    expect(JSON.parse(out.join("") || "{}")).toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(node.autofills, "nothing is signed").toEqual([]);
+  });
+
+  it("One-shot command with the spend opt-in pays after the free quota", async () => {
+    const { fake } = spentQuotaRoute();
+    const { io, out, err } = capture();
+
+    const code = await main(["fee", "--json"], quotaEnv({ CRIPTON_CLI_ALLOW_SPEND: "1" }), io);
+
+    expect(code, `exit code (stderr: ${err.join("")})`).toBe(0);
+    expect(JSON.parse(out.join(""))).toHaveProperty("fee");
+    expectPaidOnce(fake);
+  });
+
+  it("Invalid option to pay after the free quota", async () => {
+    const { fake } = spentQuotaRoute();
+    const { io, out, err } = capture();
+
+    const code = await main(
+      ["fee", "--json"],
+      quotaEnv({ CRIPTON_PAY_AFTER_FREE_QUOTA: "yes" }),
+      io,
+    );
+
+    expect(code, "exit code").toBe(2);
+    expect(out.join("") + err.join("")).toContain("CRIPTON_PAY_AFTER_FREE_QUOTA");
+    expect(fake.requests, "no request is sent").toHaveLength(0);
+  });
+
+  it("Option on without a maximum per call", async () => {
+    const { fake, node } = spentQuotaRoute();
+    const { CRIPTON_MAX_PER_CALL: _max, ...env } = quotaEnv();
+
+    const result = await feeCall(await mcpKit(env));
+
+    expect(result, "the refused call").toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(node.autofills, "nothing is signed").toEqual([]);
+  });
+
+  it("Option on in code reaches the client", async () => {
+    const { fake } = spentQuotaRoute();
+    const kit = createXrplAgentKit({
+      wallet: { seed: Wallet.generate().seed as string },
+      payment: { maxPerCall: "0.05", afterFreeQuota: true },
+    });
+
+    const result = await feeCall(kit);
+
+    expect(result, "the paid call's result").toHaveProperty("data.fee");
+    expectPaidOnce(fake);
   });
 });

@@ -10,6 +10,8 @@ export interface CommonEnv {
   tier: "free" | "pro";
   maxPerCall?: string;
   sessionBudget?: string;
+  /** Present only when `CRIPTON_PAY_AFTER_FREE_QUOTA` is `on`. */
+  payAfterFreeQuota?: true;
   creditsToken?: string;
   topupMax?: string;
   topupBudget?: string;
@@ -30,6 +32,16 @@ function parseTier(tier: string | undefined): CommonEnv["tier"] {
     throw new CriptonValidationError("CRIPTON_TIER", "CRIPTON_TIER must be either 'free' or 'pro'");
   }
   return parsed.data;
+}
+
+/** `{ payAfterFreeQuota: true }` when the variable is `on`; nothing when it is `off` or not set. */
+function parseAfterFreeQuota(raw: string | undefined): Pick<CommonEnv, "payAfterFreeQuota"> {
+  if (!present(raw) || raw === "off") return {};
+  if (raw === "on") return { payAfterFreeQuota: true };
+  throw new CriptonValidationError(
+    "CRIPTON_PAY_AFTER_FREE_QUOTA",
+    "CRIPTON_PAY_AFTER_FREE_QUOTA must be either 'on' or 'off'",
+  );
 }
 
 /** The credit token when it has the API grammar and the tier is `pro`; errors never carry the value. */
@@ -69,7 +81,7 @@ function readCreditEnv(env: NodeJS.ProcessEnv, tier: CommonEnv["tier"]): CreditE
 }
 
 export function readCommonEnv(env: NodeJS.ProcessEnv): CommonEnv {
-  // Validation order (URL, tier, cap, budget, credits) decides which field an error names.
+  // Validation order (URL, tier, cap, budget, after-quota option, credits) decides which field an error names.
   const url = env.CRIPTON_API_URL;
   const baseUrl = present(url) ? assertSecureUrl("CRIPTON_API_URL", url, "https:") : undefined;
   const common: CommonEnv = { tier: parseTier(env.CRIPTON_TIER) };
@@ -77,7 +89,8 @@ export function readCommonEnv(env: NodeJS.ProcessEnv): CommonEnv {
   const { CRIPTON_MAX_PER_CALL: maxPerCall, CRIPTON_SESSION_BUDGET: budget } = env;
   if (present(maxPerCall)) common.maxPerCall = assertDecimal("CRIPTON_MAX_PER_CALL", maxPerCall);
   if (present(budget)) common.sessionBudget = assertDecimal("CRIPTON_SESSION_BUDGET", budget);
-  return { ...common, ...readCreditEnv(env, common.tier) };
+  const afterQuota = parseAfterFreeQuota(env.CRIPTON_PAY_AFTER_FREE_QUOTA);
+  return { ...common, ...afterQuota, ...readCreditEnv(env, common.tier) };
 }
 
 export function buildPaymentConfig(
@@ -88,6 +101,7 @@ export function buildPaymentConfig(
   return {
     maxPerCall: common.maxPerCall,
     ...(common.sessionBudget === undefined ? {} : { sessionBudget: common.sessionBudget }),
+    ...(common.payAfterFreeQuota === true ? { afterFreeQuota: true } : {}),
   };
 }
 

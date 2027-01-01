@@ -127,6 +127,19 @@ function sendFrom(env: NodeJS.ProcessEnv): Pick<XrplKitConfig, "send"> {
   return Object.keys(send).length === 0 ? {} : { send };
 }
 
+/** The per-call payment settings; nothing without `CRIPTON_MAX_PER_CALL`. */
+function paymentFrom(common: CommonEnv): Pick<XrplKitConfig, "payment"> {
+  const { maxPerCall, sessionBudget, payAfterFreeQuota } = common;
+  if (maxPerCall === undefined) return {};
+  return {
+    payment: {
+      maxPerCall,
+      ...(sessionBudget !== undefined ? { sessionBudget } : {}),
+      ...(payAfterFreeQuota === true ? { afterFreeQuota: true } : {}),
+    },
+  };
+}
+
 export function readXrplEnv(env: NodeJS.ProcessEnv): XrplKitConfig {
   const common = readCommonEnv(env);
   const config: XrplKitConfig = { tier: common.tier, ...creditsFrom(common), ...sendFrom(env) };
@@ -145,10 +158,5 @@ export function readXrplEnv(env: NodeJS.ProcessEnv): XrplKitConfig {
     ...payFeeCap,
   };
   // Per-call payment is configured only when the seed and the cap are both set.
-  if (common.maxPerCall === undefined) return config;
-  config.payment = {
-    maxPerCall: common.maxPerCall,
-    ...(common.sessionBudget !== undefined ? { sessionBudget: common.sessionBudget } : {}),
-  };
-  return config;
+  return { ...config, ...paymentFrom(common) };
 }

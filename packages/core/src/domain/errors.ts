@@ -1,3 +1,4 @@
+import type { FreeQuota } from "./free-quota.js";
 import type { PaymentOptionSummary } from "./payment-option.js";
 import type { PrepaidOffer } from "./prepaid-offer.js";
 
@@ -7,11 +8,16 @@ export interface ProblemFieldError {
   message: string;
 }
 
-/** Signals of an API answer: the problem's `error` member, the prepaid offer and the field errors. */
+/**
+ * Signals of an API answer: the problem's `error` member, the prepaid offer, the field errors, the
+ * spent free quota and, for a payment error, the seconds to wait.
+ */
 export interface PrepaidSignals {
   reason?: string;
   prepaidOffer?: PrepaidOffer;
   errors?: readonly ProblemFieldError[];
+  free?: FreeQuota;
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -94,6 +100,8 @@ export class CriptonProblemError extends CriptonKitError {
   readonly reason?: string;
   readonly prepaidOffer?: PrepaidOffer;
   readonly errors?: readonly ProblemFieldError[];
+  /** The spent daily free quota, when the API says so. */
+  declare readonly free?: FreeQuota;
   readonly eventId?: string;
   /** The provisional credit token: non-enumerable and never serialized. */
   declare readonly pendingToken?: string;
@@ -112,6 +120,7 @@ export class CriptonProblemError extends CriptonKitError {
     if (signals.reason !== undefined) this.reason = signals.reason;
     if (signals.prepaidOffer !== undefined) this.prepaidOffer = signals.prepaidOffer;
     if (signals.errors !== undefined) this.errors = signals.errors;
+    if (signals.free !== undefined) this.free = signals.free;
     if (settlement.eventId !== undefined) this.eventId = settlement.eventId;
     hidePendingToken(this, settlement.pendingToken);
   }
@@ -126,6 +135,7 @@ export class CriptonProblemError extends CriptonKitError {
       reason: this.reason,
       prepaidOffer: this.prepaidOffer,
       errors: this.errors,
+      free: this.free,
       eventId: this.eventId,
     };
   }
@@ -143,6 +153,10 @@ export class CriptonNetworkError extends CriptonKitError {
 export class CriptonPaymentError extends CriptonKitError {
   readonly reason?: string;
   readonly prepaidOffer?: PrepaidOffer;
+  /** The spent daily free quota: present when this 402 took the place of a free answer. */
+  declare readonly free?: FreeQuota;
+  /** The seconds of the 402's `Retry-After`; with `free`, calls are free again after them. */
+  declare readonly retryAfterSeconds?: number;
 
   constructor(
     readonly code:
@@ -161,10 +175,21 @@ export class CriptonPaymentError extends CriptonKitError {
     super(code);
     if (signals.reason !== undefined) this.reason = signals.reason;
     if (signals.prepaidOffer !== undefined) this.prepaidOffer = signals.prepaidOffer;
+    if (signals.free !== undefined) this.free = signals.free;
+    if (signals.retryAfterSeconds !== undefined) this.retryAfterSeconds = signals.retryAfterSeconds;
+  }
+
+  protected override topMembers(): Record<string, unknown> {
+    return { retryAfterSeconds: this.retryAfterSeconds };
   }
 
   protected override detailMembers(): Record<string, unknown> {
-    return { options: this.options, reason: this.reason, prepaidOffer: this.prepaidOffer };
+    return {
+      options: this.options,
+      reason: this.reason,
+      prepaidOffer: this.prepaidOffer,
+      free: this.free,
+    };
   }
 }
 

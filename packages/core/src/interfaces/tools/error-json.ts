@@ -6,6 +6,7 @@ import {
   type KitErrorJson,
   type ProblemFieldError,
 } from "../../domain/errors.js";
+import type { FreeQuota } from "../../domain/free-quota.js";
 import type { PaymentOptionSummary } from "../../domain/payment-option.js";
 import type { PrepaidBundle, PrepaidOffer } from "../../domain/prepaid-offer.js";
 
@@ -23,6 +24,7 @@ const INSTANCE_MAX = 256;
 const EVENT_ID_MAX = 128;
 const OPTIONS_MAX = 10;
 const OPTION_FIELD_MAX = 64;
+const QUOTA_TEXT_MAX = 64;
 const OFFER_TEXT_MAX = 64;
 const OFFER_URL_MAX = 256;
 const OFFER_LIST_MAX = 10;
@@ -116,6 +118,18 @@ function boundedOffer(offer: PrepaidOffer | undefined): { prepaidOffer?: Prepaid
   };
 }
 
+/** The spent free quota with its API text bounded. */
+function boundedFree(free: FreeQuota | undefined): { free?: FreeQuota } {
+  if (free === undefined) return {};
+  return {
+    free: {
+      requests: free.requests,
+      per: boundedApiText(free.per, QUOTA_TEXT_MAX),
+      resetsAt: boundedApiText(free.resetsAt, QUOTA_TEXT_MAX),
+    },
+  };
+}
+
 function boundedErrors(
   errors: readonly ProblemFieldError[] | undefined,
 ): Record<string, ProblemFieldError[]> {
@@ -141,19 +155,20 @@ function problemJson(error: CriptonProblemError): KitErrorJson {
       ...boundedReason(error.reason),
       ...boundedOffer(error.prepaidOffer),
       ...boundedErrors(error.errors),
+      ...boundedFree(error.free),
       ...optionalText("eventId", error.eventId, EVENT_ID_MAX),
       untrustedApiText: true,
     },
   };
 }
 
-/** Whether a payment error carries API data: a reason, options or a prepaid offer. */
-function hasApiText(error: CriptonPaymentError): boolean {
-  return error.reason !== undefined || error.options.length > 0 || error.prepaidOffer !== undefined;
+/** Whether a payment error carries API data: options, a reason, a prepaid offer or the free quota. */
+function hasApiText({ options, reason, prepaidOffer, free }: CriptonPaymentError): boolean {
+  return options.length > 0 || [reason, prepaidOffer, free].some((part) => part !== undefined);
 }
 
 /**
- * A payment error's JSON: one with API data (reason, options, prepaid offer) has it bounded and is
+ * A payment error's JSON: one with API data (see `hasApiText`) has it bounded and is
  * marked; a kit refusal without any stays unmarked.
  */
 function paymentJson(error: CriptonPaymentError): KitErrorJson {
@@ -166,6 +181,7 @@ function paymentJson(error: CriptonPaymentError): KitErrorJson {
       options: boundedOptions(error.options),
       ...boundedReason(error.reason),
       ...boundedOffer(error.prepaidOffer),
+      ...boundedFree(error.free),
       untrustedApiText: true,
     },
   };

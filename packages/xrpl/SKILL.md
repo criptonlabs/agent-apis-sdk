@@ -77,6 +77,7 @@ Tool inputs:
 ## Route families
 
 - `/v1/xrpl/*`: free tier, the default.
+  When its daily quota is spent, the answer is `rate-limited`, or `payment-disabled` with `details.free` (`requests`, `per`, `resetsAt`). Both carry `retryAfterSeconds`: tell the user that they can wait, or that the operator can enable payment. Do not retry before then.
 - `/v1/pro/xrpl/*`: paid tier, same data, paid per call with x402 or with prepaid credits; production (API 0.38.0) has no credits-only route.
 - `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`), used only by an explicit top-up, and the free credit summary (`GET /v1/pro/credits/summary`), read only on request.
 - `/v1/pro/requirements`: the price index of the paid routes, free to read.
@@ -91,6 +92,7 @@ Payment is off unless configured. The free tier needs no configuration. To use t
 - `CRIPTON_XRPL_PAYER_SEED`: the payer seed (RLUSD on the XRP Ledger only).
 - `CRIPTON_MAX_PER_CALL`: mandatory cap per call, decimal string, compared with the gross amount the API offers.
 - `CRIPTON_SESSION_BUDGET`: total budget for the process; optional for one-shot use, required for long-running entries.
+- `CRIPTON_PAY_AFTER_FREE_QUOTA`: `off` (default) or `on`. With `on`, the payer and `CRIPTON_MAX_PER_CALL`, and without `CRIPTON_TIER=pro`, calls refused because the daily free quota is spent are paid, within the same limits. Only the operator sets it.
 - `CRIPTON_XRPL_NETWORK`: `mainnet` (default) or `testnet`.
 - `CRIPTON_XRPL_WS_URL`: optional XRPL WebSocket node used while paying.
 

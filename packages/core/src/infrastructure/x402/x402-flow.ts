@@ -8,7 +8,7 @@ import {
 } from "../../domain/errors.js";
 import { isDecimal } from "../../domain/money.js";
 import type { PaymentOption, PaymentOptionSummary } from "../../domain/payment-option.js";
-import { parseProblem, readJson, signalsOf } from "../http/problem.js";
+import { parseProblem, readJson, retryAfter, signalsOf } from "../http/problem.js";
 import { readPrepaidOffer } from "./prepaid-offer.js";
 
 export interface PaidRetry {
@@ -54,6 +54,8 @@ export interface PaymentContext {
   isRefusal?: RefusalCheck;
   /** Absent: a tracker that does nothing. */
   tracker?: PaymentTracker;
+  /** Pay only a challenge whose body says that the daily free quota is spent. */
+  onlyAfterFreeQuota?: boolean;
 }
 
 /**
@@ -125,27 +127,36 @@ function pickOption(
 }
 
 /**
- * The challenge's prepaid offer and the problem's `error` member as `reason`: a credit refusal
- * reaches every payment error raised for this challenge.
+ * The challenge's prepaid offer, the problem's `error` member as `reason`, its `free` member and
+ * the `Retry-After` seconds: they reach every payment error raised for this challenge.
  */
 async function challengeSignals(
   response: Response,
   required: PaymentRequired,
 ): Promise<PrepaidSignals> {
   const prepaidOffer = readPrepaidOffer(required.extensions);
-  const { reason } = signalsOf(await readJson(response));
+  const retryAfterSeconds = retryAfter(response);
+  const { reason, free } = signalsOf(await readJson(response));
   return {
     ...(prepaidOffer !== undefined ? { prepaidOffer } : {}),
     ...(reason !== undefined ? { reason } : {}),
+    ...(free !== undefined ? { free } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   };
+}
+
+/** Whether the context refuses this challenge: it pays only a spent free quota, and this is none. */
+function awaitsFreeQuota(context: PaymentContext, { free }: PrepaidSignals): boolean {
+  return context.onlyAfterFreeQuota === true && free === undefined;
 }
 
 /** Picks the option to pay, or raises the payment error that explains why nothing is paid. */
 async function chooseOption(
   response: Response,
   required: PaymentRequired,
-  { payer, ledger, tracker = NO_TRACKER }: PaymentContext,
+  context: PaymentContext,
 ): Promise<Chosen> {
+  const { payer, ledger, tracker = NO_TRACKER } = context;
   const accepts = required.accepts as unknown as PaymentOption[];
   const signals = await challengeSignals(response, required);
   // A credits-only route offers no per-call option, only prepaid credits (API prepaid-credits D0b).
@@ -153,20 +164,23 @@ async function chooseOption(
     throw new CriptonPaymentError("credits-required", [], signals);
   }
   // Paying needs both the wallet (payer) and limits (ledger): per-call opt-in or the top-up's own.
-  if (payer === undefined || ledger === undefined) {
+  if (payer === undefined || ledger === undefined || awaitsFreeQuota(context, signals)) {
     throw new CriptonPaymentError("payment-disabled", summaries(accepts), signals);
   }
   return { ...pickOption(payer, accepts, signals), payer, ledger, signals, tracker };
 }
 
-/** Reserves the amount; a limit refusal also carries the challenge's `reason`, nothing else changes. */
+/**
+ * Reserves the amount; a limit refusal also carries the challenge's `reason`, `free` and wait, so
+ * the caller can still choose to wait. The prepaid offer stays out, as before.
+ */
 function reserve(chosen: Chosen): string {
   try {
     return chosen.ledger.reserve(chosen.amount);
   } catch (error) {
-    const { reason } = chosen.signals;
-    if (reason === undefined || !(error instanceof CriptonPaymentError)) throw error;
-    throw new CriptonPaymentError(error.code, error.options, { reason });
+    if (!(error instanceof CriptonPaymentError)) throw error;
+    const { prepaidOffer: _offer, ...signals } = chosen.signals;
+    throw new CriptonPaymentError(error.code, error.options, signals);
   }
 }
 
@@ -227,6 +241,28 @@ function readReceipt(paid: Response, chosen: Chosen): PaymentReceipt | null {
   }
 }
 
+/** Whether the free quota or the wait is known. */
+function hasWait({ free, retryAfterSeconds }: PrepaidSignals): boolean {
+  return free !== undefined || retryAfterSeconds !== undefined;
+}
+
+/**
+ * A payer's refusal with the challenge's free quota and wait, keeping its code and message: a new
+ * error, since the payer's own may be frozen. Any other error is returned as is.
+ */
+function withWait(error: unknown, signals: PrepaidSignals): unknown {
+  if (!(error instanceof CriptonPaymentError) || !hasWait(signals)) return error;
+  const { reason, prepaidOffer } = error;
+  const { free, retryAfterSeconds } = signals;
+  const refusal = new CriptonPaymentError(error.code, error.options, {
+    ...(reason !== undefined ? { reason } : {}),
+    ...(prepaidOffer !== undefined ? { prepaidOffer } : {}),
+    ...(free !== undefined ? { free } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  });
+  return Object.assign(refusal, { message: error.message });
+}
+
 /**
  * Signs and sends the paid retry; a throw before an answer (signing, the exclusive section, or no
  * answer, which `sendSigned` already counted) releases what is still reserved.
@@ -241,7 +277,7 @@ async function paidAnswer(
     return await signAndSend(required, chosen, retry, reservation);
   } catch (error) {
     chosen.ledger.release(reservation);
-    throw error;
+    throw withWait(error, chosen.signals);
   }
 }
 

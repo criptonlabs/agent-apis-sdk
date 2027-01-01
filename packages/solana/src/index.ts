@@ -46,7 +46,12 @@ export type SolanaWalletConfig = SolanaPayerConfig;
 
 export interface SolanaKitConfig extends Omit<KitConfig, "wallet" | "payment" | "credits"> {
   wallet?: SolanaWalletConfig;
-  payment?: { maxPerCall: string; sessionBudget?: string | SharedSessionBudget };
+  payment?: {
+    maxPerCall: string;
+    sessionBudget?: string | SharedSessionBudget;
+    /** On the free tier, pay a call refused because the daily free quota is spent. Off by default. */
+    afterFreeQuota?: boolean;
+  };
   credits?: { token?: string; siwx?: boolean; topupBudget?: string };
   send?: {
     max?: Record<string, string>;
@@ -304,6 +309,7 @@ function corePayment(payment: SolanaKitConfig["payment"]): Pick<KitConfig, "paym
     payment: {
       maxPerCall: payment.maxPerCall,
       ...(payment.sessionBudget !== undefined ? { sessionBudget: payment.sessionBudget } : {}),
+      ...(payment.afterFreeQuota === true ? { afterFreeQuota: true } : {}),
     },
   };
 }

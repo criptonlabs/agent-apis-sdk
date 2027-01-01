@@ -1,8 +1,13 @@
 import type { PaymentOption, Transport } from "@criptonlabs/agent-apis-core";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { FakeTransport } from "../../../../core/tests/support/fake-transport.js";
+import { apiFree } from "../../../../core/tests/support/free-quota-fixtures.js";
 import { challenge } from "../../../../core/tests/support/x402-fixtures.js";
-import type { SolanaAgentKit, SolanaKitConfig } from "../../../src/index.js";
+import {
+  createSolanaAgentKit,
+  type SolanaAgentKit,
+  type SolanaKitConfig,
+} from "../../../src/index.js";
 import { main } from "../../../src/interfaces/cli/main.js";
 import { startFakeSolanaRpc, type FakeSolanaRpc } from "../../support/fake-solana-rpc.js";
 import { DESTINATION, slotFixture } from "../../support/interface-kit.js";
@@ -42,6 +47,8 @@ vi.mock("@criptonlabs/agent-apis-core/mcp", async (importOriginal) => ({
 
 const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
 const DEVNET_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+
+const FREE_URL = "https://api.criptonlabs.com/v1/solana/slot/latest";
 
 /** A devnet USDC entry of `amount` atomic units. */
 function usdcOption(amount = "14520"): PaymentOption {
@@ -311,5 +318,130 @@ describe("agent-interfaces: long-running entries from the environment need a ses
       details: { field: "CRIPTON_SESSION_BUDGET" },
     });
     expect(fake.requests, "no request is sent").toHaveLength(0);
+  });
+});
+
+/** A free route answering 402 with `free` in the body only, then 200 with a receipt. */
+async function spentQuotaRoute(): ReturnType<typeof paidRoute> {
+  const first = challenge(usdcOption());
+  const fake = new FakeTransport()
+    .respond({ ...first, body: { ...(first.body as object), free: apiFree } })
+    .respond(paidSlot());
+  harness.transport = fake.transport;
+  return { fake, rpc: await fakeRpc() };
+}
+
+/** The free tier with the payer, the cap and the option to pay after the free quota. */
+function quotaEnv(rpc: FakeSolanaRpc, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return freeTierEnv(payingEnv(rpc, { CRIPTON_PAY_AFTER_FREE_QUOTA: "on", ...extra }));
+}
+
+/** The kit of the `mcp` command; the command never returns, so its kit is recorded instead. */
+async function mcpKit(env: NodeJS.ProcessEnv): Promise<SolanaAgentKit> {
+  const { io } = capture();
+  void main(["mcp"], env, io);
+  await until(() => harness.kits.length > 0);
+  const kit = harness.kits.at(-1);
+  expect(kit, "the mcp command built its kit").toBeDefined();
+  return kit as SolanaAgentKit;
+}
+
+/** The result of the kit's free route call, or the error it raised. */
+function slotCall(kit: SolanaAgentKit): Promise<unknown> {
+  return kit.data.latestSlot().then(
+    (value) => value,
+    (e: unknown) => e,
+  );
+}
+
+/** Paid once: the 402, then the signed retry, both on the free address. */
+function expectPaidOnce(fake: FakeTransport): void {
+  expect(
+    fake.requests.map((request) => request.url),
+    "both requests go to the free address",
+  ).toEqual([FREE_URL, FREE_URL]);
+  expect(fake.requests[1]?.headers, "the second carries the payment").toHaveProperty(
+    "payment-signature",
+  );
+  expect(signedRequests(fake), "one signed retry").toBe(1);
+}
+
+describe("agent-interfaces: paying after the free quota", () => {
+  it("Option to pay after the free quota from the environment", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+
+    const kit = await mcpKit(quotaEnv(rpc, { CRIPTON_SESSION_BUDGET: "0.5" }));
+    const result = await slotCall(kit);
+
+    expect(result, "the paid call's result").toHaveProperty("data.slot");
+    expectPaidOnce(fake);
+  });
+
+  it("One-shot command still needs the spend opt-in", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+    const { io, out } = capture();
+
+    const code = await main(["slot", "--json"], quotaEnv(rpc), io);
+
+    expect(code, "exit code").toBe(3);
+    expect(JSON.parse(out.join("") || "{}")).toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(rpc.methods, "nothing is signed").toEqual([]);
+  });
+
+  it("One-shot command with the spend opt-in pays after the free quota", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+    const { io, out, err } = capture();
+
+    const code = await main(
+      ["slot", "--json"],
+      quotaEnv(rpc, { CRIPTON_CLI_ALLOW_SPEND: "1" }),
+      io,
+    );
+
+    expect(code, `exit code (stderr: ${err.join("")})`).toBe(0);
+    expect(JSON.parse(out.join(""))).toHaveProperty("slot");
+    expectPaidOnce(fake);
+  });
+
+  it("Invalid option to pay after the free quota", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+    const { io, out, err } = capture();
+
+    const code = await main(
+      ["slot", "--json"],
+      quotaEnv(rpc, { CRIPTON_PAY_AFTER_FREE_QUOTA: "yes" }),
+      io,
+    );
+
+    expect(code, "exit code").toBe(2);
+    expect(out.join("") + err.join("")).toContain("CRIPTON_PAY_AFTER_FREE_QUOTA");
+    expect(fake.requests, "no request is sent").toHaveLength(0);
+  });
+
+  it("Option on without a maximum per call", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+    const { CRIPTON_MAX_PER_CALL: _max, ...env } = quotaEnv(rpc);
+
+    const result = await slotCall(await mcpKit(env));
+
+    expect(result, "the refused call").toMatchObject({ code: "payment-disabled" });
+    expect(fake.requests, "exactly one request").toHaveLength(1);
+    expect(signedRequests(fake), "no signed retry").toBe(0);
+    expect(rpc.methods, "nothing is signed").toEqual([]);
+  });
+
+  it("Option on in code reaches the client", async () => {
+    const { fake, rpc } = await spentQuotaRoute();
+    const kit = createSolanaAgentKit({
+      wallet: { key: throwawayKey().base58, network: "devnet", rpcUrl: rpc.url },
+      payment: { maxPerCall: "0.05", afterFreeQuota: true },
+    });
+
+    const result = await slotCall(kit);
+
+    expect(result, "the paid call's result").toHaveProperty("data.slot");
+    expectPaidOnce(fake);
   });
 });

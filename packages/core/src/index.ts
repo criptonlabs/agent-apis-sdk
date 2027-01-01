@@ -10,6 +10,7 @@ export {
   MissingPeerDependencyError,
 } from "./domain/errors.js";
 export type { KitErrorJson, PrepaidSignals, ProblemFieldError } from "./domain/errors.js";
+export type { FreeQuota } from "./domain/free-quota.js";
 export type { PrepaidBundle, PrepaidOffer } from "./domain/prepaid-offer.js";
 export type { Meta } from "./domain/meta.js";
 export type {

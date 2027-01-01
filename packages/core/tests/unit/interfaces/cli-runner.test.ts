@@ -13,7 +13,8 @@ import {
   withBodyMembers,
 } from "../../support/credit-fixtures.js";
 import { FakePayer } from "../../support/fake-payer.js";
-import { FakeTransport } from "../../support/fake-transport.js";
+import { FakeTransport, type ScriptedResponse } from "../../support/fake-transport.js";
+import { spentQuota } from "../../support/free-quota-fixtures.js";
 import { problem, TX_HASH } from "../../support/x402-fixtures.js";
 
 const descriptor = { network: "xrpl", productToken: "agent-apis-xrpl/0.1.0" };
@@ -447,5 +448,39 @@ describe("CLI runner", () => {
     expect(code).toBe(2);
     expect([...out, ...err].join("")).toContain("CRIPTON_CLI_ALLOW_SPEND");
     expect(ran, "the command did not run").toEqual([]);
+  });
+});
+
+/** The spent-quota answer without its `Retry-After` header. */
+function withoutWait(): ScriptedResponse {
+  const answer = spentQuota();
+  const { "Retry-After": _wait, ...headers } = answer.headers ?? {};
+  return { ...answer, headers };
+}
+
+describe("Free quota in plain CLI errors", () => {
+  it.each([
+    [
+      "Plain CLI error on a spent quota",
+      spentQuota(),
+      "payment-disabled: payment-disabled (free quota spent; free again in 3600 s)\n",
+    ],
+    [
+      "Plain CLI error on a spent quota without Retry-After",
+      withoutWait(),
+      "payment-disabled: payment-disabled (free quota spent)\n",
+    ],
+    [
+      "Plain CLI error without the free quota is unchanged",
+      spentQuota({}),
+      "payment-disabled: payment-disabled\n",
+    ],
+  ])("%s", async (_name, answer, expected) => {
+    const fake = new FakeTransport().respond(answer);
+    const { io, out, err } = capture();
+    const code = await runCli([apiCommand(fake)], ["fee"], {}, io);
+    expect(err.join("")).toBe(expected);
+    expect(out.join("")).toBe("");
+    expect(code).toBe(3);
   });
 });

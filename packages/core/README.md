@@ -39,15 +39,16 @@ The framework packages (`@modelcontextprotocol/server`, `ai`, `@mastra/core`, `@
 
 Read by `readCommonEnv`:
 
-| Variable                 | Default                       | Meaning                                                                                                                              |
-| ------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `CRIPTON_API_URL`        | `https://api.criptonlabs.com` | API base URL; `https:` (`http:` only for `localhost`, `127.0.0.1` and `[::1]`).                                                      |
-| `CRIPTON_TIER`           | `free`                        | `free` or `pro`.                                                                                                                     |
-| `CRIPTON_MAX_PER_CALL`   | unset                         | Per-call spend cap, decimal string. Mandatory to pay, with tier `pro`.                                                               |
-| `CRIPTON_SESSION_BUDGET` | unset                         | Total spend cap for the session, decimal string. Required for long-running entries built from the environment with per-call payment. |
-| `CRIPTON_CREDITS_TOKEN`  | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`; an invalid value fails without echoing it.                                       |
-| `CRIPTON_TOPUP_MAX`      | unset                         | Per-purchase cap for credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_BUDGET`.                                       |
-| `CRIPTON_TOPUP_BUDGET`   | unset                         | Cap on a process's credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_MAX`.                                            |
+| Variable                       | Default                       | Meaning                                                                                                                                      |
+| ------------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CRIPTON_API_URL`              | `https://api.criptonlabs.com` | API base URL; `https:` (`http:` only for `localhost`, `127.0.0.1` and `[::1]`).                                                              |
+| `CRIPTON_TIER`                 | `free`                        | `free` or `pro`.                                                                                                                             |
+| `CRIPTON_MAX_PER_CALL`         | unset                         | Per-call spend cap, decimal string. Mandatory to pay, with tier `pro`.                                                                       |
+| `CRIPTON_SESSION_BUDGET`       | unset                         | Total spend cap for the session, decimal string. Required for long-running entries built from the environment with per-call payment.         |
+| `CRIPTON_PAY_AFTER_FREE_QUOTA` | `off`                         | `on`: on the free tier, pay per call once the daily free quota is spent, within the same limits. Needs the payer and `CRIPTON_MAX_PER_CALL`. |
+| `CRIPTON_CREDITS_TOKEN`        | unset                         | Prepaid credit token (`clc_...`). Needs tier `pro`; an invalid value fails without echoing it.                                               |
+| `CRIPTON_TOPUP_MAX`            | unset                         | Per-purchase cap for credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_BUDGET`.                                               |
+| `CRIPTON_TOPUP_BUDGET`         | unset                         | Cap on a process's credit top-ups, decimal string. Set together with `CRIPTON_TOPUP_MAX`.                                                    |
 
 Network-specific variables (payer seed and so on) are defined by each kit.
 
@@ -72,7 +73,7 @@ const client = new ApiClient(descriptor, {
 
 ## Spend limits
 
-Payment is opt-in. Without tier `pro`, a payer and `maxPerCall` the client never pays a data request: on the free tier a 402 raises `payment-disabled` and nothing is signed. Top-ups have their own maximum and work on any tier. It refuses a call whose price exceeds `maxPerCall` or would exceed `sessionBudget`. The price compared is the amount the API offers, which is the gross price (VAT included when the API quotes it). Prices are read from the API at runtime and are never stored in the package. `maxPerCall` and `sessionBudget` (a decimal string or a shared session budget) must be valid, checked when the client is created. An offered payment entry whose amount is not a positive decimal is skipped before the policy (another valid entry may still be chosen) and is never signed.
+Payment is opt-in. Without tier `pro`, a payer and `maxPerCall` the client never pays a data request: on the free tier a 402 raises `payment-disabled` and nothing is signed, unless `payment.afterFreeQuota` is `true` (see [Spent free quota](#spent-free-quota)). Top-ups have their own maximum and work on any tier. It refuses a call whose price exceeds `maxPerCall` or would exceed `sessionBudget`. The price compared is the amount the API offers, which is the gross price (VAT included when the API quotes it). Prices are read from the API at runtime and are never stored in the package. `maxPerCall` and `sessionBudget` (a decimal string or a shared session budget) must be valid, checked when the client is created. An offered payment entry whose amount is not a positive decimal is skipped before the policy (another valid entry may still be chosen) and is never signed.
 
 A session budget can be shared by several clients, for example an XRPL kit and a Solana kit of one agent. `createSharedSessionBudget(limit)` returns a `SharedSessionBudget`; give the same object as `payment.sessionBudget` of each client. Apps that depend on the kits import `createSharedSessionBudget` from a kit (`@criptonlabs/agent-apis-xrpl` or `@criptonlabs/agent-apis-solana`), so there is only one core copy. Before every per-call payment each client checks its own `maxPerCall` first, then the joint spend and reservations of all clients sharing the budget against `limit`. Amounts are compared in nominal asset units: 1 RLUSD = 1 USDC = 1 EURC, with no exchange rate. `budget.spent()` returns what every client sharing it has committed; `kit.spent()` stays the spend of that kit alone.
 
@@ -90,12 +91,18 @@ If an external signer fails or refuses, its answer cannot be read, or its result
 
 A signed per-call payment counts as spent unless the API definitively refuses it (`payment-already-used`, `payment-required`, `payer-blocked`, `payer-limit-reached`). A 2xx without a receipt, a server error and `payment-settlement-failed` count. Limits last one process.
 
+## Spent free quota
+
+When the daily free quota of an IP is spent, the API answers 429 `rate-limited` (`CriptonProblemError`) or, once it sells the call on the free address, a 402 that raises `CriptonPaymentError`. That error carries `free` (`requests`, `per`, `resetsAt`) and `retryAfterSeconds`; in the error JSON they are `details.free` and `retryAfterSeconds`. `free` is what tells a spent quota from any other payment error, so check it besides the code `rate-limited`.
+
+By default nothing is paid and the code is `payment-disabled`. With `payment.afterFreeQuota: true` (or `CRIPTON_PAY_AFTER_FREE_QUOTA=on`), a payer and `maxPerCall`, a free-tier client pays each call refused that way, on the same free address and within the same `maxPerCall` and `sessionBudget`. While free calls are left nothing is paid. A 402 without a valid `free` is never paid on the free tier. Credit tokens and SIWX spending still need tier `pro`.
+
 ## Prepaid credits signals
 
 The client buys or spends prepaid credits only when the kit asks it to (a `topup` call, a configured credit token or SIWX spending), and it reports the API's prepaid answers:
 
 - A route paid only with prepaid credits raises `CriptonPaymentError` with code `credits-required`, whatever the payment configuration; nothing is signed. A credit summary or token rotation refused for lack of usable credits raises the same code with the refusal in `details.reason`.
-- `CriptonPaymentError` and `CriptonProblemError` carry `prepaidOffer` (bundle version, top-up URL, bundles with id, amount, credited units and approximate calls) when the API offers credits, for example on an exhausted daily free quota (429 `rate-limited`), and `reason` with the problem's `error` member (for example `credits_insufficient`). Both appear in the error JSON `details`. `CriptonPaymentError` codes include `fee-over-cap` (the payer refused a network fee above its cap; nothing is signed).
+- `CriptonPaymentError` and `CriptonProblemError` carry `prepaidOffer` (bundle version, top-up URL, bundles with id, amount, credited units and approximate calls) when the API offers credits, for example on an exhausted daily free quota, and `reason` with the problem's `error` member (for example `credits_insufficient`). Both appear in the error JSON `details`. `CriptonPaymentError` codes include `fee-over-cap` (the payer refused a network fee above its cap; nothing is signed).
 
 ## Problem field errors
 

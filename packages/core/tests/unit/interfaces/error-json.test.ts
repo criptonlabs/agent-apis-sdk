@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { z } from "zod";
 import {
   CriptonPaymentError,
   CriptonProblemError,
@@ -8,7 +9,11 @@ import {
 import type { PaymentOptionSummary } from "../../../src/domain/payment-option.js";
 import type { PrepaidOffer } from "../../../src/domain/prepaid-offer.js";
 import * as core from "../../../src/index.js";
+import { ApiClient } from "../../../src/infrastructure/http/api-client.js";
 import { toErrorJson } from "../../../src/interfaces/tools/error-json.js";
+import { FakePayer } from "../../support/fake-payer.js";
+import { FakeTransport } from "../../support/fake-transport.js";
+import { apiFree, spentQuota } from "../../support/free-quota-fixtures.js";
 
 const TRUNCATED = "[truncated]";
 const SIGNER_ADDRESS = "rrrrrrrrrrrrrrrrrrrrBZbvji";
@@ -485,5 +490,53 @@ describe("tool error JSON: refusal details are bounded and marked", () => {
     expect(refusal.quote?.text, "the error keeps the whole string").toBe(apiText(200, 11));
     expect(Object.keys(refusal.quote?.wide ?? {}), "the error keeps all 30 keys").toHaveLength(30);
     expect(refusal.quote?.wide).toStrictEqual(wideObject());
+  });
+});
+
+describe("Free quota in tool errors", () => {
+  it("Long text in the free quota", async () => {
+    const per = apiText(100);
+    const resetsAt = apiText(100, 3);
+    const fake = new FakeTransport().respond(
+      spentQuota({ free: { ...apiFree, per, resets_at: resetsAt } }),
+    );
+    const client = new ApiClient(
+      { network: "xrpl", productToken: "agent-apis-xrpl/0.1.0" },
+      { transport: fake.transport },
+    );
+    const error = await client
+      .request({ route: "fee", schema: z.object({}) })
+      .catch((e: unknown) => e);
+    const json = await toolErrorJson(error);
+    expect(json.details?.free).toStrictEqual({
+      requests: 100,
+      per: `${per.slice(0, 64)}${TRUNCATED}`,
+      resetsAt: `${resetsAt.slice(0, 64)}${TRUNCATED}`,
+    });
+    expect(json.details?.untrustedApiText).toBe(true);
+  });
+
+  it("Limit refusal after the free quota is marked", async () => {
+    const per = apiText(100);
+    const fake = new FakeTransport().respond(spentQuota({ free: { ...apiFree, per } }));
+    const client = new ApiClient(
+      { network: "xrpl", productToken: "agent-apis-xrpl/0.1.0" },
+      {
+        transport: fake.transport,
+        wallet: new FakePayer(),
+        payment: { maxPerCall: "0.01", afterFreeQuota: true },
+      },
+    );
+    const error = await client
+      .request({ route: "fee", schema: z.object({}) })
+      .catch((e: unknown) => e);
+    const json = await toolErrorJson(error);
+    expect(json).toMatchObject({ code: "payment-over-cap", retryAfterSeconds: 3600 });
+    expect(json.details?.free).toStrictEqual({
+      requests: 100,
+      per: `${per.slice(0, 64)}${TRUNCATED}`,
+      resetsAt: apiFree.resets_at,
+    });
+    expect(json.details?.untrustedApiText).toBe(true);
   });
 });

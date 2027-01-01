@@ -371,10 +371,16 @@ export class ApiClient {
     return this.#topups.spent;
   }
 
-  /** Who pays a data request's 402: nobody unless the tier is pro. Top-ups do not use it. */
+  /**
+   * Who pays a data request's 402: the wallet with tier pro; on the free tier nobody, or with
+   * `afterFreeQuota` the wallet once the free quota is spent. Top-ups do not use it.
+   */
   private perCallPayment(): PaymentContext {
-    if (this.config.tier !== "pro") return { payer: undefined, ledger: undefined };
-    return { payer: this.config.wallet, ledger: this.ledger };
+    const wallet = { payer: this.config.wallet, ledger: this.ledger };
+    if (this.config.tier === "pro") return wallet;
+    if (this.config.payment?.afterFreeQuota === true)
+      return { ...wallet, onlyAfterFreeQuota: true };
+    return { payer: undefined, ledger: undefined };
   }
 
   /** The JSON body of `GET /v1/pro/requirements<query>`, sent without credentials. */

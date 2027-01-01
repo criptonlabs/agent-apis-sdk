@@ -66,6 +66,7 @@ Before building, it verifies the readiness against the intent: `source`, `destin
 ## Route families
 
 - `/v1/solana/*`: free tier, the default.
+  When its daily quota is spent, the answer is `rate-limited`, or `payment-disabled` with `details.free` (`requests`, `per`, `resetsAt`). Both carry `retryAfterSeconds`: tell the user that they can wait, or that the operator can enable payment. Do not retry before then.
 - `/v1/pro/solana/*`: paid tier, same data. Every route is paid per call with x402 (USDC or EURC on Solana) or with prepaid credits; production (API 0.38.0) has no credits-only route. When the kit cannot pay (no payer or no `maxPerCall`), a paid answer raises `payment-disabled` carrying the API's credit offer in `details.prepaidOffer` and its `details.reason` when sent.
 - `/v1/pro/credits/*`: prepaid credit purchases (`POST /v1/pro/credits/{bundle}`), token rotation (`POST /v1/pro/credits/token`) and the free credit summary (`GET /v1/pro/credits/summary`), used only on an explicit call.
 - `/v1/pro/requirements`: the price index of the paid routes, free to read.
@@ -80,6 +81,7 @@ Payment is off unless configured. The free tier needs no configuration. To use t
 - `CRIPTON_SOLANA_PAYER_KEY`: the payer secret key, base58 (64 bytes) or a JSON array of 64 integers, for example `CRIPTON_SOLANA_PAYER_KEY="$(cat id.json)"` for a `solana-keygen` file.
 - `CRIPTON_MAX_PER_CALL`: mandatory cap per call, decimal string in the payment asset's units, compared with the gross amount the API offers (VAT included when the API quotes it).
 - `CRIPTON_SESSION_BUDGET`: total budget for the process; optional for one-shot use, required for long-running entries.
+- `CRIPTON_PAY_AFTER_FREE_QUOTA`: `off` (default) or `on`. With `on`, the payer and `CRIPTON_MAX_PER_CALL`, and without `CRIPTON_TIER=pro`, calls refused because the daily free quota is spent are paid, within the same limits. Only the operator sets it.
 - `CRIPTON_SOLANA_PAY_ASSET`: `USDC` (default) or `EURC`. The kit never switches asset.
 - `CRIPTON_SOLANA_NETWORK`: `mainnet` (default) or `devnet`.
 - `CRIPTON_SOLANA_RPC_URL`: optional Solana RPC used while paying. The public RPC is rate-limited; use your own in production.

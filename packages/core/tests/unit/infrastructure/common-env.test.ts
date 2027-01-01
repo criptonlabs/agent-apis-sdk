@@ -136,6 +136,32 @@ describe("common environment", () => {
     expect(String((error as Error | undefined)?.message)).not.toContain("api.example.com");
   });
 
+  it("Invalid option to pay after the free quota", () => {
+    const error = thrown(() => readCommonEnv({ CRIPTON_PAY_AFTER_FREE_QUOTA: "yes" }));
+    expect(error).toBeInstanceOf(CriptonValidationError);
+    expect(error).toMatchObject({ field: "CRIPTON_PAY_AFTER_FREE_QUOTA" });
+    expect((error as Error).message).not.toContain("yes");
+  });
+
+  it("Option on reaches the payment configuration", () => {
+    const common = readCommonEnv({
+      CRIPTON_MAX_PER_CALL: "0.05",
+      CRIPTON_PAY_AFTER_FREE_QUOTA: "on",
+    });
+    expect(buildPaymentConfig(common, new FakePayer())).toStrictEqual({
+      maxPerCall: "0.05",
+      afterFreeQuota: true,
+    });
+  });
+
+  it.each(["off", "", undefined])("Option left out of the payment configuration (%j)", (value) => {
+    const common = readCommonEnv({
+      CRIPTON_MAX_PER_CALL: "0.05",
+      CRIPTON_PAY_AFTER_FREE_QUOTA: value,
+    });
+    expect(buildPaymentConfig(common, new FakePayer())).toStrictEqual({ maxPerCall: "0.05" });
+  });
+
   it("Local API stack over http", () => {
     const common = readCommonEnv({ CRIPTON_API_URL: "http://localhost:8787" });
     expect(common.baseUrl).toBe("http://localhost:8787");

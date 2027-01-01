@@ -4,6 +4,7 @@ import {
   type ProblemFieldError,
   type SettlementSignals,
 } from "../../domain/errors.js";
+import type { FreeQuota } from "../../domain/free-quota.js";
 import { readPrepaidOffer } from "../x402/prepaid-offer.js";
 import { readBodyText } from "./body.js";
 
@@ -24,10 +25,12 @@ function slugOf(type: string): string | undefined {
   return slug === "" ? undefined : slug;
 }
 
-function retryAfter(response: Response): number | undefined {
+/** The seconds of `Retry-After`, or `undefined` when it is absent, not digits or not a safe integer. */
+export function retryAfter(response: Response): number | undefined {
   const raw = response.headers.get("retry-after");
   if (raw === null || !/^\d+$/.test(raw.trim())) return undefined;
-  return Number(raw.trim());
+  const seconds = Number(raw.trim());
+  return Number.isSafeInteger(seconds) ? seconds : undefined;
 }
 
 function fieldErrorOf(entry: unknown): ProblemFieldError | undefined {
@@ -46,7 +49,16 @@ function fieldErrorsOf(value: unknown): ProblemFieldError[] | undefined {
   return errors.length > 0 ? errors : undefined;
 }
 
-/** The problem's `error` member and the prepaid offer of its `extensions` member, when valid. */
+/** The problem's `free` member, or `undefined` unless every part of it has its announced type. */
+function freeQuotaOf(value: unknown): FreeQuota | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { requests, per, resets_at: resetsAt } = value as Record<string, unknown>;
+  if (!Number.isSafeInteger(requests) || (requests as number) <= 0) return undefined;
+  if (typeof per !== "string" || typeof resetsAt !== "string") return undefined;
+  return { requests: requests as number, per, resetsAt };
+}
+
+/** The problem's `error`, `errors` and `free` members and its prepaid offer, when valid. */
 export function signalsOf(body: unknown): PrepaidSignals {
   const record =
     typeof body === "object" && body !== null ? (body as Record<string, unknown>) : undefined;
@@ -54,10 +66,12 @@ export function signalsOf(body: unknown): PrepaidSignals {
   const reason = str(record.error);
   const prepaidOffer = readPrepaidOffer(record.extensions);
   const errors = fieldErrorsOf(record.errors);
+  const free = freeQuotaOf(record.free);
   return {
     ...(reason !== undefined ? { reason } : {}),
     ...(prepaidOffer !== undefined ? { prepaidOffer } : {}),
     ...(errors !== undefined ? { errors } : {}),
+    ...(free !== undefined ? { free } : {}),
   };
 }
 

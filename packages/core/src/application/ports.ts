@@ -96,11 +96,19 @@ export interface NetworkDescriptor {
   routeTimeoutsMs?: Record<string, number>;
 }
 
-/** Per-call payment opt-in, used only with tier `pro`; the payer is `KitConfig.wallet`. */
+/**
+ * Per-call payment opt-in, used with tier `pro` or with `afterFreeQuota`; the payer is
+ * `KitConfig.wallet`.
+ */
 export interface PaymentConfig {
   maxPerCall: string;
   /** This client's own budget, or one shared with other clients (`createSharedSessionBudget`). */
   sessionBudget?: string | SharedSessionBudget;
+  /**
+   * On the free tier, pay a call that the API refuses because the daily free quota is spent, within
+   * the same limits. Off unless it is exactly `true`; nothing changes with tier `pro`.
+   */
+  afterFreeQuota?: boolean;
 }
 
 export interface CreditsConfig {

@@ -1,5 +1,9 @@
 import { parseArgs } from "node:util";
-import { CriptonProblemError, CriptonValidationError } from "../../domain/errors.js";
+import {
+  CriptonProblemError,
+  CriptonValidationError,
+  type KitErrorJson,
+} from "../../domain/errors.js";
 import { boundedApiText, optionalText, toErrorJson } from "../tools/error-json.js";
 import { exitCodeFor } from "./exit-codes.js";
 
@@ -108,6 +112,13 @@ function ambiguousTopupJson(error: CriptonProblemError, pendingToken: string): u
   };
 }
 
+/** The kit's own words on a spent free quota for plain output; empty for any other error. */
+function freeQuotaNote({ details, retryAfterSeconds }: KitErrorJson): string {
+  if (details?.["free"] === undefined) return "";
+  const wait = retryAfterSeconds === undefined ? "" : `; free again in ${retryAfterSeconds} s`;
+  return ` (free quota spent${wait})`;
+}
+
 /** Prints an error and returns its exit code; an ambiguous top-up reveals its provisional token once. */
 function printError(error: unknown, json: boolean, io: CliIo): number {
   if (error instanceof CriptonProblemError && error.pendingToken !== undefined) {
@@ -117,7 +128,7 @@ function printError(error: unknown, json: boolean, io: CliIo): number {
   }
   const errorJson = toErrorJson(error);
   if (json) io.stdout(`${JSON.stringify(errorJson)}\n`);
-  else io.stderr(`${errorJson.code}: ${errorJson.message}\n`);
+  else io.stderr(`${errorJson.code}: ${errorJson.message}${freeQuotaNote(errorJson)}\n`);
   return exitCodeFor(error);
 }
 
