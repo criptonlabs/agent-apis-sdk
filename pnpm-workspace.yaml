@@ -4,3 +4,8 @@ minimumReleaseAge: 1440
 blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds: {}
+overrides:
+  # ws below 8.23.4 has four high advisories (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 and two
+  # more). viem (development only, through @x402/extensions and @privy-io/node) pins 8.23.1 up to
+  # 2.58.18. Remove this once the lockfile has viem 2.58.19 or later. Review by 2027-01-15.
+  "ws@>=8.0.0 <8.23.4": ^8.23.4
