@@ -137,11 +137,15 @@
             calls and A2A skill calls share the same daily quota. It resets at 00:00 UTC.
           </p>
           <p>
-            When the quota is spent the API answers <code>429 rate-limited</code>, never 402, with
-            <code>Retry-After</code> running to the next 00:00 UTC. While prepaid credits are on
-            sale, that answer also carries the offer of bundles. The kits keep it in
-            <code>details.prepaidOffer</code>, and the starter prints an invitation: pay per call,
-            buy credits, or wait until 00:00 UTC. The current limits are in the API’s
+            When the quota is spent, a free route answers <code>402</code>, with
+            <code>Retry-After</code> running to the next 00:00 UTC. A tool of the API’s own MCP
+            server still answers <code>rate-limited</code>. The kits raise the 402 as
+            <code>payment-disabled</code>, with the quota in <code>details.free</code> and the wait
+            in <code>retryAfterSeconds</code>, and pay nothing unless you
+            <a href="#after-quota">turn that on</a>. While prepaid credits are on sale, the answer
+            also carries the offer of bundles, which the kits keep in
+            <code>details.prepaidOffer</code>. The starter prints an invitation: pay per call, buy
+            credits, or wait until 00:00 UTC. The current limits are in the API’s
             <a href="https://api.criptonlabs.com/docs/guides/rate-limits.md">rate limits guide</a>.
           </p>
         </section>
@@ -214,6 +218,15 @@
             settlement. It is sent once and <b>never retried</b>: if it gets no answer, the kit
             counts the amount as spent and raises <code>payment-outcome-unknown</code>. A kit never
             switches the tier or the asset on its own.
+          </p>
+          <h3 id="after-quota">Pay only after the free quota</h3>
+          <p>
+            With <code>CRIPTON_PAY_AFTER_FREE_QUOTA=on</code> (<code>payment.afterFreeQuota</code>
+            in code), a kit on the free tier uses the free calls first and then pays each call
+            refused because the quota is spent, on the same free address. It is off by default. It
+            needs the payer and <code>maxPerCall</code>, and the same limits apply. The starter does
+            not support it: its plans show the free tier as free, so it refuses to start with that
+            option unless <code>CRIPTON_TIER=pro</code> is set.
           </p>
           <h3>In the starter</h3>
           <p>
@@ -458,8 +471,9 @@ CRIPTON_CREDITS_TOKEN=<span>&lt;</span>clc_ token from your secret store&gt;</co
                   <th scope="row"><code>payment-disabled</code></th>
                   <td>
                     The route needs payment and the kit is not set to pay: tier <code>free</code>,
-                    no payer or no <code>maxPerCall</code>. <code>details.options</code> and, when
-                    sent, <code>details.prepaidOffer</code> say how to go on
+                    no payer or no <code>maxPerCall</code>. With <code>details.free</code>, the free
+                    daily quota is spent. <code>details.options</code> and, when sent,
+                    <code>details.prepaidOffer</code> say how to go on
                   </td>
                 </tr>
                 <tr>
@@ -496,7 +510,8 @@ CRIPTON_CREDITS_TOKEN=<span>&lt;</span>clc_ token from your secret store&gt;</co
                 <tr>
                   <th scope="row"><code>rate-limited</code> (429)</th>
                   <td>
-                    The free quota or a per-minute limit is spent. Wait for
+                    A per-minute limit is spent or, on the API’s own MCP server, the free quota.
+                    Wait for
                     <code>Retry-After</code>, or pay
                   </td>
                 </tr>
